@@ -330,8 +330,8 @@ importers:
         specifier: ^0.2.5
         version: 0.2.5(@typescript-eslint/parser@8.72.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       '@slip-stream-kit/eslint-plugin':
-        specifier: ^0.50.0
-        version: 0.50.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
+        specifier: ^0.52.0
+        version: 0.52.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -3892,8 +3892,8 @@ packages:
       vite:
         optional: true
 
-  '@slip-stream-kit/eslint-plugin@0.50.0':
-    resolution: {integrity: sha512-DAs8/lGRxQqf2m2FwAYE38NRTbcJHV/qNzE4H1cb6vQr+KeJtXho7M5wtHnuOGape+24VWBohAM2SEO7PR7Uxg==}
+  '@slip-stream-kit/eslint-plugin@0.52.0':
+    resolution: {integrity: sha512-tB9JnX6mxlXmF1Izh25r3H1XkBkRL45efY5gADfFd0I68H1DnwWaQF2O4s00NEXh/0ECiweqJ6wFvDEhc0iSUQ==}
     engines: {node: '>=24.x'}
     peerDependencies:
       eslint: '>=9'
@@ -12793,7 +12793,7 @@ snapshots:
     optionalDependencies:
       vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1)
 
-  '@slip-stream-kit/eslint-plugin@0.50.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))':
+  '@slip-stream-kit/eslint-plugin@0.52.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
 
