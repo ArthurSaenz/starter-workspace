@@ -7,9 +7,6 @@ with `ik audit --fix --root` in starter-workspace; other repos receive them thro
 The map — every lane, what it refuses, which way it fails, and where each rule switch lives — is in the
 infra-kit repository: `apps/infra-kit/cli/src/lib/claude-hooks/README.md`.
 
-The `.mjs` files beside this one are the legacy hooks. They are no longer registered and have no runtime
-effect.
-
 ## Recovery runbook: every Bash call is denied
 
 **Symptom.** Every Bash call (and every Edit/Write) is denied with "infra-kit … got no verdict from

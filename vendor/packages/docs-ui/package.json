@@ -41,7 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@slip-stream-kit/config": "^0.50.0",
+    "@slip-stream-kit/config": "^0.52.0",
     "@tailwindcss/vite": "catalog:",
     "@types/mdx": "2.0.14",
     "@types/node": "catalog:",

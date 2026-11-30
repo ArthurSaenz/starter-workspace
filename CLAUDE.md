@@ -51,11 +51,10 @@ do not change how a person deploys.
 
 ## .claude test suite
 
-Everything under `.claude/**/__tests__/` — hooks and skill scripts alike — is covered by
-`pnpm run test:claude`, deliberately **not** part of `pnpm run qa`: the quality-gates hook runs `qa`
-on every task completion, so folding its own suite in made each completion pay ~65s to re-verify the
-hooks. CI runs it as a separate step. If you change a hook or a skill script, run
-`pnpm run test:claude` yourself — nothing else will.
+Skill-script tests under `.claude/**/__tests__/` are covered by `pnpm run test:claude`, deliberately
+**not** part of `pnpm run qa`: the `task-qa` hook runs `qa` on every task completion. CI runs it as a
+separate step. If you change a skill script, run `pnpm run test:claude` yourself — nothing else will.
+The guardrail hooks are not tested here: their lanes and tests live in the infra-kit CLI.
 
 One glob, one script: a second parallel convention would mean two CI concerns and two places to
 forget. New project skills that ship scripts get picked up by putting their tests in
