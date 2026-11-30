@@ -1,4 +1,4 @@
-// `zod-v4` (npm:zod@4.5.4), not `zod`: the tool schemas need zod 4 (`z.toJSONSchema`), but
+// `zod-v4` (the catalog's zod 4), not `zod`: the tool schemas need zod 4 (`z.toJSONSchema`), but
 // @copilotkit/runtime pins zod 3 and wins the deploy's hoisting — see apps/ai/ARCHITECTURE.md
 // "Packaging invariant".
 import { z } from 'zod-v4'

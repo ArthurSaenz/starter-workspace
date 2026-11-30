@@ -36,7 +36,7 @@ packageExtensions:
 
 catalog:
   '@ag-ui/client': 1.0.5
-  '@langchain/core': ^1.5.0
+  '@langchain/core': ^1.5.1
   '@langchain/langgraph': ^1.7.5
   '@playwright/test': ^1.59.1
   '@tailwindcss/vite': ^4.3.5
@@ -47,29 +47,31 @@ catalog:
   '@tanstack/router-vite-plugin': 1.166.27
   '@types/aws-lambda': ^8.10.162
   '@types/jsonwebtoken': ^9.0.10
-  '@types/node': ^26.6.10
-  '@types/react': 19.3.1
+  '@types/node': ^26.6.11
+  '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 6.3.0
-  '@vitest/browser': ^5.1.1
-  '@vitest/browser-playwright': ^5.1.1
-  '@vitest/coverage-v8': ^5.1.1
-  '@vitest/ui': ^5.1.1
+  '@vitest/browser': ^5.1.2
+  '@vitest/browser-playwright': ^5.1.2
+  '@vitest/coverage-v8': ^5.1.2
+  '@vitest/ui': ^5.1.2
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   date-fns: ^4.1.0
 
   jotai: 3.0.2
   jsonwebtoken: ^9.0.3
-  lucide-react: ^1.78.0
+  lucide-react: ^1.83.0
   playwright: ^1.65.1
   react: 19.3.1
   react-dom: 19.3.1
   rollup-plugin-visualizer: ^7.0.0
+  # Exact, and the one @ag-ui/client and @copilotkit/* pin: a second rxjs gives @wl/ai-chat-be an
+  # Observable that AbstractAgent.run does not accept.
   rxjs: 7.8.1
   sass-embedded: ^1.99.0
-  streamdown: 1.6.11
-  tailwind-merge: ^3.7.0
+  streamdown: 2.8.1
+  tailwind-merge: ^3.7.1
 
   tailwindcss: ^4.3.5
   tw-animate-css: ^1.4.0
@@ -77,13 +79,15 @@ catalog:
   typescript: ^6.0.3
   typescript-plugin-css-modules: ^5.3.1
 
-  vite: 8.3.8
+  vite: 8.4.0
   vite-plugin-dts: ^5.1.2
-  vitest: ^5.1.1
+  vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
   vite-tsconfig-paths: ^6.1.1
-  zod: 3.25.76
-  zod-v4: npm:zod@4.5.4
+  # zod 4 is the default. zod 3 exists only for CopilotKit (`catalog:agui` below, `zod-v3` in
+  # @wl/ai-chat-fe); `zod-v4` is the same 4.x under a name @wl/ai-chat-be can hold next to it.
+  zod: 4.6.7
+  zod-v4: npm:zod@4.6.7
 
 catalogs:
   # @copilotkit/* must be exact AND identical on both sides of the wire (react-core in
