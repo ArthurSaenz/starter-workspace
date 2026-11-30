@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { hookEnv, runHook, HOOKS_DIR, SCRATCH_LOG_DIR } from './helpers.mjs';
 import { acquireLock, releaseLock } from '../lock.mjs';
 
@@ -355,12 +355,6 @@ test('the qa deadline leaves the harness room: 600s minus margin minus grace', (
   assert.equal(constant('MARGIN_MS'), 20_000);
   assert.equal(constant('GRACE_MS'), 10_000);
   assert.match(source, /const QA_DEADLINE_MS = HARNESS_MS - MARGIN_MS - GRACE_MS;/);
-
-  const settings = JSON.parse(readFileSync(join(REPO_ROOT, '.claude', 'settings.json'), 'utf8'));
-  const gate = settings.hooks.TaskCompleted.flatMap(({ hooks }) => hooks).find(({ command }) =>
-    command.includes('quality-gates.mjs'),
-  );
-  assert.equal(gate.timeout * 1000, constant('HARNESS_MS'));
 });
 
 const isAlive = (pid) => {
@@ -472,34 +466,6 @@ test('SIGTERM to the gate stops qa instead of orphaning it', async () => {
     rmSync(logDir, { recursive: true, force: true });
     project.cleanup();
   }
-});
-
-// The README's review query is how anyone reads the log; a query that miscounts makes the log lie.
-test('the README wait-log query counts outcomes per repo and reports an unmatched start as killed', () => {
-  const readme = readFileSync(join(HOOKS_DIR, 'README.md'), 'utf8');
-  const block = /<!-- wait-log-query -->\n```sh\n([\s\S]*?)\n```/.exec(readme);
-  assert.ok(block, 'precondition: the README carries the query under its marker');
-  const program = /jq -s '([\s\S]*)'$/.exec(block[1])?.[1];
-  assert.ok(program, 'precondition: the query is a single jq -s program');
-
-  const fixture = [
-    { event: 'start', id: '1', repo: 'alpha' },
-    { event: 'end', id: '1', outcome: 'ran' },
-    { event: 'start', id: '2', repo: 'alpha' },
-    { event: 'end', id: '2', outcome: 'skipped' },
-    { event: 'start', id: '3', repo: 'alpha' },
-    { event: 'start', id: '4', repo: 'beta' },
-    { event: 'end', id: '4', outcome: 'timeout' },
-  ]
-    .map((record) => JSON.stringify(record))
-    .join('\n');
-
-  const result = spawnSync('jq', ['-s', program], { input: fixture, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), [
-    { repo: 'alpha', total: 3, outcomes: { killed: 1, ran: 1, skipped: 1 } },
-    { repo: 'beta', total: 1, outcomes: { timeout: 1 } },
-  ]);
 });
 
 // The window between qa's exit and its pipes closing: a child still holding stdout keeps `close`

@@ -515,16 +515,12 @@ test('the pipeline skips all stages while the lock is held externally, and says 
 // PER CALL SITE, not global. Quantifying over CONSTANTS instead passes while a 600s site sits on a
 // 120s staleMs, so this enumerates the sites.
 test('every acquireLock call site has staleMs above its own harness timeout', () => {
-  const settings = JSON.parse(readFileSync(join(REPO_ROOT, '.claude', 'settings.json'), 'utf8'));
-
-  // Read from settings.json, so the two can never drift apart silently.
-  const timeouts = new Map();
-  for (const group of Object.values(settings.hooks).flat()) {
-    for (const hook of group.hooks ?? []) {
-      const match = /hooks\/([\w-]+\.mjs)/.exec(hook.command ?? '');
-      if (match) timeouts.set(match[1], hook.timeout);
-    }
-  }
+  // Hard-coded: settings.json now registers `ik-hook` lanes, not these files. The lane table pins the
+  // successor (`lock.test.ts`); these legacy files are deleted in Phase 5.
+  const timeouts = new Map([
+    ['edit-pipeline.mjs', 90],
+    ['quality-gates.mjs', 600],
+  ]);
 
   // DISCOVERED, never hardcoded: a fixed list lets a new hook pass over in silence. The window is
   // bounded by length, not by `)` — `[^)]*staleMs:` would hide `acquireLock(findPackageDir(f), {…})`.
@@ -555,7 +551,7 @@ test('every acquireLock call site has staleMs above its own harness timeout', ()
 
   for (const site of sites) {
     const harnessTimeout = timeouts.get(site.file);
-    assert.ok(harnessTimeout, `${site.file} must declare a harness timeout in settings.json`);
+    assert.ok(harnessTimeout, `${site.file} has no known harness timeout`);
     assert.ok(
       site.staleMs > harnessTimeout * 1000,
       `${site.file}: staleMs ${site.staleMs}ms must exceed its OWN harness timeout ${harnessTimeout}s`,

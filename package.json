@@ -20,7 +20,7 @@
     "docs": "pnpm --filter @wl/docs-ui dev",
     "storybook": "pnpm exec turbo run storybook --concurrency=24 --env-mode=loose",
     "storybook-build": "pnpm exec turbo run storybook-build --env-mode=loose",
-    "qa": "pnpm exec turbo run test ts-check prettier-check eslint-check infra-kit-check --continue --output-logs=errors-only --log-prefix=task --log-order=grouped",
+    "qa": "pnpm exec turbo run test ts-check prettier-check eslint-check infra-kit-check --continue --output-logs=errors-only --log-prefix=task --log-order=grouped && pnpm run infra-kit-check-root",
     "test:claude": "node --test --test-concurrency=1 '.claude/**/__tests__/*.test.mjs'",
     "fix": "pnpm run eslint-fix && pnpm run prettier-fix",
     "vendor:check": "infra-kit vendor check",
