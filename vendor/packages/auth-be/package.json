@@ -28,6 +28,8 @@
     "test-watch": "pnpm exec vitest --watch --silent passed-only",
     "test-ui": "pnpm exec vitest --ui --silent passed-only",
     "test-report": "pnpm exec vitest run --coverage --silent passed-only",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
     "infra-kit-check": "infra-kit audit"
   },
   "dependencies": {

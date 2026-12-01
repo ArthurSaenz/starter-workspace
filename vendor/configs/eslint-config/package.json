@@ -37,6 +37,8 @@
     "prettier-check": "pnpm exec prettier **/* --check --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
     "ts-check": "tsc --noEmit",
     "test": "pnpm exec vitest run --reporter=minimal",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
     "test-watch": "pnpm exec vitest --watch",
     "qa": "pnpm run prettier-check && pnpm run ts-check && pnpm run test && echo ✅ Success",
     "fix": "pnpm run prettier-fix && pnpm run qa"

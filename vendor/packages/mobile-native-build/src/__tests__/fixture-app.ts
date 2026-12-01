@@ -10,7 +10,15 @@ export const readFixture = (name: string): string => {
   return readFileSync(resolve(import.meta.dirname, 'fixtures', name), 'utf8')
 }
 
-const ISOLATED_GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+const ISOLATED_GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  // A mutant that drops `cwd` runs git in the test cwd; without a ceiling git walks up into
+  // this repository and fetches from its real remote.
+  GIT_CEILING_DIRECTORIES: dirname(process.cwd()),
+  GIT_TERMINAL_PROMPT: '0',
+}
 
 /** The real exec, isolated from the developer's global git config so signing or hooks cannot interfere. */
 export const isolatedExec: Exec = (file, args, options) => {

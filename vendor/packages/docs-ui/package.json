@@ -20,6 +20,8 @@
     "eslint-fix": "eslint --cache --quiet --report-unused-disable-directives ./src --fix",
     "ts-check": "fumadocs-mdx && tsc --noEmit",
     "test": "vitest run --reporter=minimal",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
     "test-watch": "vitest --watch --silent passed-only",
     "test-ui": "vitest --ui --silent passed-only",
     "test-report": "vitest run --coverage --silent passed-only",

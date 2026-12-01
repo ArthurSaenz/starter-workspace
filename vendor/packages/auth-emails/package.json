@@ -21,6 +21,8 @@
     "eslint-check": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src",
     "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src --fix",
     "test": "pnpm exec vitest run --reporter=minimal",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
     "test-watch": "pnpm exec vitest --watch --silent passed-only",
     "test-ui": "pnpm exec vitest --ui --silent passed-only",
     "test-report": "pnpm exec vitest run --coverage --silent passed-only",
