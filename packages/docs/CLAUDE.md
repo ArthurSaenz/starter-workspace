@@ -6,13 +6,15 @@ This repo's docs site. The `@wl/docs-ui` engine renders it: this package's own p
 ## Rules
 
 - Pages of this package live in `content/` only. `content/index.mdx` is `/docs`; `content/a/b.md`
-  is `/docs/a/b`. A `.md` anywhere else in this package is not a page, by design: the engine
-  excludes the rest of the caller dir.
+  is `/docs/a/b`. A `.md` anywhere else in this package is not a page, by design, not even one in a
+  `docs/` dir: the engine excludes everything in the caller dir outside `content/`.
 - Never rename a page file without a redirect: the file path is the URL.
 - `dev` and `build` call `docs-engine` with `--content content --out .output`. Do not add a
   `vite.config.ts` here; the engine owns the Vite config.
 - `react`, `react-dom`, `@tanstack/react-start` and `@tanstack/react-router` are engine peers.
-  Keep them at the engine's versions; `docs-engine` refuses to run when one is missing.
+  Keep them at the engine's versions; `docs-engine` refuses to run when one is missing or off its
+  range (the exact version for the pinned TanStack peers).
+- `--out .output` is emptied on every build; never point it at a dir with other files.
 - `.output`, `.nitro`, `.source` and `.tanstack` are generated; never commit them.
 
 ## Checks

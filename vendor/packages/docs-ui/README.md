@@ -21,9 +21,13 @@ The caller runs the `docs-engine` bin from its own directory:
 ```
 
 - `--content <dir>` — the caller's own pages; `<dir>/index.mdx` is `/docs`, `<dir>/a/b.md` is
-  `/docs/a/b`. Nothing else in the caller dir is published.
+  `/docs/a/b`. Nothing else in the caller dir is published, not even a `docs/` dir in it; a `docs/`
+  dir inside `<dir>` is an ordinary content path. Its path segments use only letters, digits,
+  `-`, `_` and `.`.
 - `--out <dir>` — the build output; the static site is `<dir>/public`. `build` copies the SPA
-  shell `_shell.html` to `index.html` and fails when it is missing.
+  shell `_shell.html` to `index.html` and fails when it is missing. The build empties this dir, so
+  it must not overlap `--content` and must be absent, empty, or an earlier engine output (it holds
+  `nitro.json`).
 - `--port <n>` — the dev server port (default `3030`).
 
 Both paths resolve against the caller and must stay inside it. The Vite root is the caller, so
@@ -34,7 +38,8 @@ there; the engine dir is never written.
 
 Vite resolves `react`, `react-dom`, `@tanstack/react-start` and `@tanstack/react-router` from its
 root, so the caller must install them at the versions in this package's `peerDependencies`.
-`docs-engine` checks each one before it starts and names the line to add when one is missing.
+`docs-engine` checks each one before it starts (the exact version for a pinned peer, the major for a
+caret range) and names the line to add when one is missing.
 
 ## How aggregation works
 
@@ -50,6 +55,9 @@ root, so the caller must install them at the versions in this package's `peerDep
 - **Prerendering** — every doc URL is enumerated and seeded into the static build.
 
 The repo root is found by walking up from the caller to `pnpm-workspace.yaml`.
+
+`src/routeTree.gen.ts` is committed only for the engine's own `tsc`; a build generates its route tree in
+`<caller>/.tanstack`.
 
 Pure path→slug logic lives in `src/lib/slugs.ts` (no `node:fs`), so it can be bundled into the
 client via the fumadocs loader without leaking node built-ins into the browser bundle.
