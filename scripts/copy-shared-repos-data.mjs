@@ -176,13 +176,6 @@ const COPY_CONFIG = [
     type: 'directory',
     vendored: true,
   },
-  {
-    name: 'Docs UI template',
-    source: 'vendor/packages/docs-ui',
-    target: `${VENDOR_DIR}/packages/docs-ui`,
-    type: 'directory',
-    vendored: true,
-  },
   // {
   //   name: 'Deploy and E2E scripts lib',
   //   source: 'devops/scripts/lib',
