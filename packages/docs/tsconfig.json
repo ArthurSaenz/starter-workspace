@@ -1,0 +1,16 @@
+{
+  "extends": "@wl/ts-config/tsconfig.service.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    // Bundler, as in the engine: the published @slip-stream-kit/config .d.ts re-exports without
+    // extensions, which NodeNext cannot follow, so `DeployScript` would type nothing.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts", "__tests__"],
+  "exclude": ["node_modules", ".output", ".nitro", ".source", ".tanstack"]
+}

@@ -52,12 +52,12 @@ node_modules, dist, build, .turbo, .source, .output, .nitro, .tanstack, coverage
 
 A file path is mapped to a grouped sidebar slug by `pathToSlugs`. Examples:
 
-| File path                             | URL                          |
-| ------------------------------------- | ---------------------------- |
-| `packages/docs/content/index.mdx`     | `/docs`                      |
+| File path                                      | URL                         |
+| ---------------------------------------------- | --------------------------- |
+| `packages/docs/content/index.mdx`              | `/docs`                     |
 | `packages/docs/content/docs-ui/adding-docs.md` | `/docs/docs-ui/adding-docs` |
-| `apps/ai/agent/docs/draft.md`         | `/docs/ai-agent/draft`       |
-| `packages/web-toolkit/docs/README.md` | `/docs/web-toolkit`          |
+| `apps/ai/agent/docs/draft.md`                  | `/docs/ai-agent/draft`      |
+| `packages/web-toolkit/docs/README.md`          | `/docs/web-toolkit`         |
 
 A single `README.md` or `index.md` directly under a package's `docs/` folder
 collapses to the group URL itself — there is no trailing `/readme` segment.

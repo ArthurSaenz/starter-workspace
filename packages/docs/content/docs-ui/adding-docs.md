@@ -37,11 +37,11 @@ file placed in a recognised location is picked up on the next build.
 
 ## Frontmatter overrides
 
-| Field         | Default                              | Notes                                           |
-| ------------- | ------------------------------------ | ----------------------------------------------- |
-| `title`       | Derived from the file path           | Overrides the auto-derived heading.             |
-| `description` | (none)                               | Used in search results and page metadata.       |
-| `slug`        | Derived from the file path           | Use to force a specific URL (e.g. `api/v2/auth`). |
+| Field         | Default                    | Notes                                             |
+| ------------- | -------------------------- | ------------------------------------------------- |
+| `title`       | Derived from the file path | Overrides the auto-derived heading.               |
+| `description` | (none)                     | Used in search results and page metadata.         |
+| `slug`        | Derived from the file path | Use to force a specific URL (e.g. `api/v2/auth`). |
 
 ## Sidebar ordering
 

@@ -16,11 +16,11 @@ pages: `packages/docs` runs it with `docs-engine dev|build --content content --o
 
 ## Where content lives
 
-| Location                       | Purpose                                                     |
-| ------------------------------ | ----------------------------------------------------------- |
-| `packages/docs/content/**`     | The repo's landing and cross-cutting pages (this folder).   |
-| `apps/<app>/**/docs/**`        | App-specific documentation.                                 |
-| `packages/<pkg>/**/docs/**`    | Package-specific documentation.                             |
+| Location                    | Purpose                                                   |
+| --------------------------- | --------------------------------------------------------- |
+| `packages/docs/content/**`  | The repo's landing and cross-cutting pages (this folder). |
+| `apps/<app>/**/docs/**`     | App-specific documentation.                               |
+| `packages/<pkg>/**/docs/**` | Package-specific documentation.                           |
 
 The aggregation logic lives in the engine's
 `src/lib/docs-aggregation.ts` and is the single source of truth
