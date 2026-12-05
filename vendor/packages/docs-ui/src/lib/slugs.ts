@@ -30,9 +30,8 @@ export const titleCase = (value: string): string => {
 }
 
 /**
- * Build the path -> grouped-slug mapper, bound to the app's content dir (relative to the repo
- * root). Ported from the original docs-aggregation `pathToSlugs`, reading `appContentRel` from
- * the closure instead of a module constant so it works regardless of where the app lives.
+ * Build the path -> grouped-slug mapper, bound to the caller's content dir (relative to the repo
+ * root), which `docs-engine` receives as `--content`.
  *
  *  - apps/ai/agent/docs/draft.md             -> ['ai-agent', 'draft']
  *  - packages/lib-fe-hooks/docs/use-x.md     -> ['lib-fe-hooks', 'use-x']
@@ -41,7 +40,7 @@ export const titleCase = (value: string): string => {
  *  - a folder readme/index                   -> ['<group>']  (group landing)
  *
  * @example
- *     const pathToSlugs = makePathToSlugs({ appContentRel: 'spec/docs' })
+ *     const pathToSlugs = makePathToSlugs({ appContentRel: 'packages/docs/content' })
  *     pathToSlugs('apps/ai/agent/docs/draft.md') // => ['ai-agent', 'draft']
  */
 export const makePathToSlugs = (params: { appContentRel: string }) => {
@@ -50,7 +49,7 @@ export const makePathToSlugs = (params: { appContentRel: string }) => {
   return (filePath: string): string[] => {
     const noExt = toPosix(filePath).replace(/\.(mdx|md)$/i, '')
 
-    // The docs app's own landing content (repo-root `content/`) maps directly under /docs.
+    // The caller's content root maps directly under /docs.
     // PREFIX match — not indexOf — so a generic content-rel like 'content' never false-matches
     // an unrelated path such as 'packages/foo/docs/content-guide'.
     if (noExt === `${appContentRel}/index`) return []
@@ -100,7 +99,7 @@ export const makePathToSlugs = (params: { appContentRel: string }) => {
  * Build the path -> human-readable title fallback, bound to the same app content dir.
  *
  * @example
- *     const deriveTitle = makeDeriveTitle({ appContentRel: 'spec/docs' })
+ *     const deriveTitle = makeDeriveTitle({ appContentRel: 'packages/docs/content' })
  *     deriveTitle('apps/ai/agent/docs/use-hook.md') // => 'Use Hook'
  */
 export const makeDeriveTitle = (params: { appContentRel: string }) => {

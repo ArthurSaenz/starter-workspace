@@ -5,7 +5,7 @@ import { slugsFromData } from 'fumadocs-core/source/plugins/slugs'
 type LoaderSource = Parameters<typeof loader>[0]['source']
 
 /**
- * Build the fumadocs source for a docs app. The consuming app injects its generated
+ * Build the fumadocs source for the docs site. The caller injects its generated
  * `source` (from `collections/server`), its docs base URL, and the path -> slug mapper
  * (from the pure `./slugs` helpers — keep node-only modules out of the client bundle).
  *
@@ -13,7 +13,7 @@ type LoaderSource = Parameters<typeof loader>[0]['source']
  *     const docsSource = createDocsSource({
  *         source,
  *         baseUrl: '/docs',
- *         pathToSlugs: makePathToSlugs({ appContentRel: 'spec/docs' }),
+ *         pathToSlugs: makePathToSlugs({ appContentRel: 'packages/docs/content' }),
  *     })
  */
 export const createDocsSource = (params: {
@@ -23,7 +23,7 @@ export const createDocsSource = (params: {
 }) => {
   const { source, baseUrl, pathToSlugs } = params
 
-  // Frontmatter `slug` (declared in the app's source.config.ts) lets a doc choose its own URL.
+  // Frontmatter `slug` (declared in the engine's source.config.ts) lets a doc choose its own URL.
   // Returns undefined when absent, so we fall back to the package-grouped path slug.
   const slugFromFrontmatter = slugsFromData('slug')
 

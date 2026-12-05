@@ -5,9 +5,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createDocsAggregation } from '../docs-aggregation.ts'
 
-// readDocSlugOverride is pure frontmatter parsing (independent of repoRoot/appDir), exposed via
-// the factory. Resolve against this package's own dir — resolveRepoRoot walks up to the workspace.
-const { readDocSlugOverride } = createDocsAggregation({ appDir: import.meta.dirname })
+// readDocSlugOverride is pure frontmatter parsing (independent of the caller), exposed via the
+// factory. Resolve against this package's own dir — resolveRepoRoot walks up to the workspace.
+const { readDocSlugOverride } = createDocsAggregation({ callerDir: import.meta.dirname, contentRel: 'content' })
 
 describe('readDocSlugOverride', () => {
   let dir: string
@@ -65,6 +65,8 @@ describe('readDocSlugOverride', () => {
   })
 })
 
+const CONTENT_REL = 'packages/docs/content'
+
 describe('getAllDocUrls', () => {
   let repoRoot: string
 
@@ -76,7 +78,10 @@ describe('getAllDocUrls', () => {
   }
 
   const getAllDocUrls = () => {
-    return createDocsAggregation({ appDir: repoRoot }).getAllDocUrls()
+    return createDocsAggregation({
+      callerDir: path.join(repoRoot, 'packages/docs'),
+      contentRel: CONTENT_REL,
+    }).getAllDocUrls()
   }
 
   beforeEach(async () => {
@@ -89,7 +94,7 @@ describe('getAllDocUrls', () => {
   })
 
   it('lists one URL per doc', async () => {
-    await writeRepoFile('spec/docs/index.mdx')
+    await writeRepoFile(`${CONTENT_REL}/index.mdx`)
     await writeRepoFile('packages/lib-fe-hooks/docs/use-x.md')
     await writeRepoFile('apps/ai/agent/docs/guide.md', '---\nslug: guides/agent\n---\n')
 
@@ -140,7 +145,7 @@ describe('getAllDocRelPaths', () => {
     await writeFile(path.join(docs, 'real.md'), '# real\n', 'utf8')
     await symlink(path.join(docs, 'missing.md'), path.join(docs, 'foo.md'))
 
-    const { getAllDocRelPaths } = createDocsAggregation({ appDir: root })
+    const { getAllDocRelPaths } = createDocsAggregation({ callerDir: root, contentRel: 'content' })
 
     expect(await getAllDocRelPaths()).toEqual(['packages/a/docs/real.md'])
   })

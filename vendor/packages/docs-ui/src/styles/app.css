@@ -1,4 +1,7 @@
-@import 'tailwindcss';
+/* source(none): the Vite root is the caller package, whose build output Tailwind would otherwise
+   scan mid-build, giving the SSR and client CSS different hashes (prerendered pages link a 404). */
+@import 'tailwindcss' source(none);
+@source '../';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 

@@ -1,11 +1,22 @@
 import { defineConfig, defineDocs, frontmatterSchema } from 'fumadocs-mdx/config'
 import { z } from 'zod'
 
-import { createDocsAggregation } from './src/lib/docs-aggregation'
+import { createDocsAggregation } from './src/lib/docs-aggregation.ts'
 
-const { repoRoot, includeGlobs, ignoreGlobs, metaGlobs, deriveTitle } = createDocsAggregation({
-  appDir: import.meta.dirname,
-})
+const callerDir = process.env.DOCS_ENGINE_CALLER_DIR
+const contentRel = process.env.DOCS_ENGINE_CONTENT_REL
+
+if ((callerDir === undefined) !== (contentRel === undefined)) {
+  throw new Error('[@wl/docs-ui] DOCS_ENGINE_CALLER_DIR and DOCS_ENGINE_CONTENT_REL are set together, by docs-engine')
+}
+
+// Without a caller (the engine's own ts-check runs the fumadocs-mdx bin to get the generated
+// types) there is no content root, so the collections stay empty instead of guessing one.
+const aggregation =
+  callerDir !== undefined && contentRel !== undefined ? createDocsAggregation({ callerDir, contentRel }) : undefined
+const dir = aggregation?.repoRoot ?? import.meta.dirname
+const ignoreGlobs = aggregation?.ignoreGlobs ?? []
+const deriveTitle = aggregation?.deriveTitle ?? (() => 'Overview')
 
 /**
  * Read docs in-place from across the monorepo (no copying). `dir` is the repo root and
@@ -13,9 +24,9 @@ const { repoRoot, includeGlobs, ignoreGlobs, metaGlobs, deriveTitle } = createDo
  * fall back to a path-derived title so every page renders with a heading.
  */
 export const docs = defineDocs({
-  dir: repoRoot,
+  dir,
   docs: {
-    files: [...includeGlobs, ...ignoreGlobs],
+    files: aggregation ? [...aggregation.includeGlobs, ...ignoreGlobs] : [],
     postprocess: {
       includeProcessedMarkdown: true,
     },
@@ -31,7 +42,7 @@ export const docs = defineDocs({
   },
   meta: {
     // Scope meta scanning to doc dirs only — otherwise it scans every JSON in the repo.
-    files: [...metaGlobs, ...ignoreGlobs],
+    files: aggregation ? [...aggregation.metaGlobs, ...ignoreGlobs] : [],
   },
 })
 

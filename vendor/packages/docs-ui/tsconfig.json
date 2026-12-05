@@ -21,7 +21,8 @@
     "verbatimModuleSyntax": true,
     "paths": {
       "@/*": ["./src/*"],
-      "collections/*": ["./.source/*"]
+      "collections/*": ["./.source/*"],
+      "#docs-route-tree": ["./src/routeTree.gen.ts"]
     },
     "noEmit": true
   }

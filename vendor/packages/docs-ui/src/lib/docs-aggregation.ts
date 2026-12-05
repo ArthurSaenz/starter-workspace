@@ -8,18 +8,17 @@ import { makeDeriveTitle, makePathToSlugs, toPosix } from './slugs.ts'
  * @fileoverview In-place documentation aggregation for a monorepo (RELOCATION-SAFE).
  *
  * Docs are read where they live (no copying). This module is the single source of truth
- * shared by the consuming app's:
- *  - source.config.ts  (fumadocs-mdx: which files to parse + per-file title default)
- *  - src/lib/source.ts (fumadocs loader: file path -> grouped slug — via the pure slugs module)
- *  - vite.config.ts    (prerender: enumerate every doc URL up front)
+ * shared by:
+ *  - source.config.ts         (fumadocs-mdx: which files to parse + per-file title default)
+ *  - src/lib/source.ts        (fumadocs loader: file path -> grouped slug — via the pure slugs module)
+ *  - src/engine/vite-config.ts (prerender: enumerate every doc URL up front)
  *
- * Unlike the original (which hardcoded the repo root five levels up and a literal app content
- * path), the repo root is found by walking up to `pnpm-workspace.yaml`, and the landing content
- * lives at a repo-root convention dir (`spec/docs/`, outside vendor). This keeps the package
- * working no matter how deep it is vendored.
+ * The repo root is found by walking up from the CALLER package (the one running `docs-engine`)
+ * to `pnpm-workspace.yaml`, never from the engine: installed from npm, the engine sits in the
+ * pnpm store, which has no workspace above it. The caller also sets the content root.
  *
  * NOTE: This module uses `node:fs` and must stay OUT of the client bundle. Import it only from
- * build-time / server config (source.config.ts, vite.config.ts). Route modules use the pure
+ * build-time / server config (source.config.ts, src/engine). Route modules use the pure
  * `./slugs` helpers instead.
  */
 
@@ -42,7 +41,7 @@ export const resolveRepoRoot = (startDir: string): string => {
     if (parent === dir) {
       throw new Error(
         `[@wl/docs-ui] Could not find ${WORKSPACE_MARKER} walking up from ${startDir}. ` +
-          'createDocsAggregation must be called with the app directory inside a pnpm workspace.',
+          'docs-engine must run from a package inside a pnpm workspace.',
       )
     }
 
@@ -72,6 +71,7 @@ const IGNORE_GLOBS = [
   '!**/.source/**',
   '!**/.output/**',
   '!**/.nitro/**',
+  '!**/.tanstack/**',
   '!**/coverage/**',
   '!**/ios/**',
   '!**/android/**',
@@ -81,42 +81,40 @@ const IGNORE_RE =
   /(?:^|\/)(?:node_modules|dist|build|\.turbo|\.source|\.output|\.nitro|\.tanstack|coverage|ios|android|Pods)(?:\/|$)/
 
 /**
- * Build the aggregation API bound to a specific app directory.
+ * Build the aggregation API bound to the caller package.
  *
- * @param params.appDir the docs app's own directory (pass `import.meta.dirname`). Only used to
- * resolve the repo root by walking up to `pnpm-workspace.yaml`.
- * @param params.contentRel the repo-root-relative dir holding the docs app's own landing content.
- * Defaults to `spec/docs` — the docs app lives inside `vendor/`, so its landing content is
- * kept per-repo under the repo-root `spec/docs/` dir (outside vendor), NOT alongside the app.
+ * @param params.callerDir the package running `docs-engine` (its cwd). The repo root is found by
+ * walking up from here to `pnpm-workspace.yaml`.
+ * @param params.contentRel the repo-root-relative dir holding the caller's own pages (landing page
+ * etc.); they map straight under `/docs`.
  * @example
- *     const agg = createDocsAggregation({ appDir: import.meta.dirname })
+ *     const agg = createDocsAggregation({ callerDir: process.cwd(), contentRel: 'packages/docs/content' })
  */
-export const createDocsAggregation = (params: { appDir: string; contentRel?: string }): DocsAggregation => {
-  const { appDir, contentRel = 'spec/docs' } = params
+export const createDocsAggregation = (params: { callerDir: string; contentRel: string }): DocsAggregation => {
+  const { callerDir, contentRel } = params
 
-  const repoRoot = resolveRepoRoot(appDir)
-  // The docs app's own content (landing page etc.) lives at the REPO ROOT (per-repo, outside
-  // vendor), so the content-rel is the repo-root convention dir — not nested under the app.
+  const repoRoot = resolveRepoRoot(callerDir)
   const appContentRel = toPosix(contentRel)
+  const callerRel = toPosix(path.relative(repoRoot, callerDir))
 
   /**
    * Convention-based include set (relative to repoRoot):
    *  - any `docs/` directory inside an app or package
-   *  - the repo-root landing content (`content/`)
+   *  - the caller's content root
    *
-   * The apps glob requires a `docs/` directory nested under `apps/<app>/...`, so the docs app's
-   * own README and src markdown are not swept in. Plain star/globstar only: fumadocs-mdx's
-   * globber supports neither `!` negation nor extglobs.
+   * Both convention globs require a `docs/` directory BELOW the package dir (`<kind>/*` then
+   * `**`/docs). With `packages/**`/docs, `**` matches zero segments, so a package named `docs`
+   * would match at its own root and publish its README, CLAUDE.md and package.json as pages.
    *
    * DEPLOY NOTE: these globs are resolved against `repoRoot` (the workspace root) at BUILD time,
-   * i.e. the docs site's content lives across the WHOLE monorepo, not inside this package. This is
-   * incompatible with `turbo prune` — pruning keeps only @wl/docs-ui's dependency graph and drops
-   * the `apps/<app>/docs`, `packages/<pkg>/docs` and `spec/docs` trees, so a pruned build produces an empty docs site.
-   * The docs deploy (this package's deploy.ts) MUST build from the full checkout, not a prune.
+   * i.e. the docs site's content lives across the WHOLE monorepo, not inside the caller. This is
+   * incompatible with `turbo prune` — pruning keeps only the caller's dependency graph and drops
+   * every `apps/<app>/docs` and `packages/<pkg>/docs` tree, so a pruned build produces an empty
+   * docs site. The docs deploy MUST build from the full checkout, not a prune.
    */
   const includeGlobs = [
     'apps/*/**/docs/**/*.{md,mdx}',
-    'packages/**/docs/**/*.{md,mdx}',
+    'packages/*/**/docs/**/*.{md,mdx}',
     `${appContentRel}/**/*.{md,mdx}`,
   ]
 
@@ -127,15 +125,21 @@ export const createDocsAggregation = (params: { appDir: string; contentRel?: str
    */
   const metaGlobs = [
     'apps/*/**/docs/**/*.{json,yaml}',
-    'packages/**/docs/**/*.{json,yaml}',
+    'packages/*/**/docs/**/*.{json,yaml}',
     `${appContentRel}/**/*.{json,yaml}`,
   ]
 
   const pathToSlugs = makePathToSlugs({ appContentRel })
   const deriveTitle = makeDeriveTitle({ appContentRel })
 
+  // Only the content root of the caller is a page source; anything else in its tree (notes,
+  // a nested `docs/` dir) would get a prerendered URL nobody asked for.
+  const isOutsideCallerContent = (rel: string): boolean => {
+    return callerRel !== '' && rel.startsWith(`${callerRel}/`) && !rel.startsWith(`${appContentRel}/`)
+  }
+
   const isIgnoredDocPath = (rel: string): boolean => {
-    return IGNORE_RE.test(rel)
+    return IGNORE_RE.test(rel) || isOutsideCallerContent(rel)
   }
 
   /**
