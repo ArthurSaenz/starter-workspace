@@ -1,0 +1,8 @@
+# docs-engine output and generated files
+.output
+.nitro
+.source
+.tanstack
+
+node_modules
+.turbo

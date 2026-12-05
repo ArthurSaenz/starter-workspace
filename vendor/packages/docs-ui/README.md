@@ -1,33 +1,55 @@
 # @wl/docs-ui
 
-Self-contained monorepo documentation app (white-label, source package) built with
-[Fumadocs](https://fumadocs.dev) on [TanStack Start](https://tanstack.com/start). It aggregates
-Markdown/MDX docs **in place** from across the monorepo (no copying) and prerenders a fully
-static site for S3 hosting.
+Monorepo documentation engine built with [Fumadocs](https://fumadocs.dev) on
+[TanStack Start](https://tanstack.com/start). It aggregates Markdown/MDX docs **in place** from
+across the monorepo (no copying) and prerenders a fully static site for S3 hosting.
 
-This is the COMPLETE docs app: routes, vite/source config, the relocation-safe aggregation, the
-pure path→slug logic, the fumadocs source factory, and the MDX/search/not-found components all
-live here. It is synced into each consumer at `vendor/packages/docs-ui` and builds from there.
+The engine renders only: it holds the routes, the Vite and fumadocs config, the aggregation,
+the path→slug logic and the components, but no pages and no deploy code. A caller package
+(`packages/docs` in each repo) owns the pages and runs the engine.
 
-## Content lives outside the package (per-repo)
+## Usage
 
-The only thing that is NOT part of this package is the docs landing content. Each repo keeps its
-own `spec/docs/` directory at the **repo root** (outside `vendor/`). The app reads it via the
-repo-root `spec/docs/` convention — `createDocsAggregation` derives the repo root by walking up to
-`pnpm-workspace.yaml` and looks for `spec/docs/**` there. `spec/docs/` is per-repo and is NOT
-synced from the template.
+The caller runs the `docs-engine` bin from its own directory:
+
+```jsonc
+// packages/docs/package.json
+"scripts": {
+  "dev": "docs-engine dev --content content --out .output",
+  "build": "docs-engine build --content content --out .output"
+}
+```
+
+- `--content <dir>` — the caller's own pages; `<dir>/index.mdx` is `/docs`, `<dir>/a/b.md` is
+  `/docs/a/b`. Nothing else in the caller dir is published.
+- `--out <dir>` — the build output; the static site is `<dir>/public`. `build` copies the SPA
+  shell `_shell.html` to `index.html` and fails when it is missing.
+- `--port <n>` — the dev server port (default `3030`).
+
+Both paths resolve against the caller and must stay inside it. The Vite root is the caller, so
+every generated file (`.source`, `.tanstack`, `.nitro`, `node_modules/.vite`, the output) lands
+there; the engine dir is never written.
+
+### Peers
+
+Vite resolves `react`, `react-dom`, `@tanstack/react-start` and `@tanstack/react-router` from its
+root, so the caller must install them at the versions in this package's `peerDependencies`.
+`docs-engine` checks each one before it starts and names the line to add when one is missing.
 
 ## How aggregation works
 
 `src/lib/docs-aggregation.ts` is the single source of truth (node-only; build/server config) for:
 
-- **What is published** — any `.md`/`.mdx` file (a directory named `*.md` is walked, not published) under a `docs/` directory in an app or package, plus
-  the repo-root `content/`.
+- **What is published** — any `.md`/`.mdx` file (a directory named `*.md` is walked, not
+  published) under a `docs/` directory below an app or package dir (`apps/*/**/docs`,
+  `packages/*/**/docs`), plus the caller's `--content` dir.
 - **URLs** — file paths are mapped to clean, package-grouped slugs
   (e.g. `apps/ai/agent/docs/draft.md` → `/docs/ai-agent/draft`).
   A frontmatter `slug:` overrides it. Two docs that resolve to the same URL fail the build with
   both files named; rename one or give it a `slug:`.
 - **Prerendering** — every doc URL is enumerated and seeded into the static build.
+
+The repo root is found by walking up from the caller to `pnpm-workspace.yaml`.
 
 Pure path→slug logic lives in `src/lib/slugs.ts` (no `node:fs`), so it can be bundled into the
 client via the fumadocs loader without leaking node built-ins into the browser bundle.
@@ -41,17 +63,15 @@ client via the fumadocs loader without leaking node built-ins into the browser b
 ## Commands
 
 ```bash
-# dev server (http://localhost:3030)
-pnpm --filter @wl/docs-ui dev
+# dev server (http://localhost:3030), from the repo root
+pnpm run docs
 
 # static production build
-pnpm --filter @wl/docs-ui build
+pnpm --filter @pkg/docs build
 
-# preview the production build locally
-pnpm --filter @wl/docs-ui preview
-
-# type check (regenerates .source first)
+# engine type check (regenerates .source first) and tests
 pnpm --filter @wl/docs-ui ts-check
+pnpm --filter @wl/docs-ui test
 ```
 
 ## Deploying to S3 (static)

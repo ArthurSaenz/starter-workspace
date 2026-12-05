@@ -1,0 +1,32 @@
+---
+title: Docs UI
+description: The white-label docs app that powers this site — aggregates Markdown/MDX from across the monorepo in place.
+---
+
+`@wl/docs-ui` is the docs engine rendering this site, built with
+[Fumadocs](https://fumadocs.dev) on [TanStack Start](https://tanstack.com/start). It holds no
+pages: `packages/docs` runs it with `docs-engine dev|build --content content --out .output`.
+
+## What it does
+
+- Reads `.md` / `.mdx` files **in place** from across the monorepo — no copying step.
+- Groups pages by package in the sidebar (e.g. `apps/ai/agent/docs/draft.md` →
+  `/docs/ai-agent/draft`).
+- Prerenders every doc URL into a fully static site that can be served from S3 or any CDN.
+
+## Where content lives
+
+| Location                       | Purpose                                                     |
+| ------------------------------ | ----------------------------------------------------------- |
+| `packages/docs/content/**`     | The repo's landing and cross-cutting pages (this folder).   |
+| `apps/<app>/**/docs/**`        | App-specific documentation.                                 |
+| `packages/<pkg>/**/docs/**`    | Package-specific documentation.                             |
+
+The aggregation logic lives in the engine's
+`src/lib/docs-aggregation.ts` and is the single source of truth
+for which files are published, how URLs are derived, and which paths get prerendered.
+
+## Pages in this section
+
+- [Adding docs](./adding-docs) — drop a Markdown file into a `docs/` folder and it shows up.
+- [How aggregation works](./aggregation) — globs, slug derivation, frontmatter overrides.

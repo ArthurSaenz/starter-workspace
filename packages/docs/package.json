@@ -1,0 +1,27 @@
+{
+  "name": "@pkg/docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "This repo's docs site: its own pages in content/, rendered with every docs/ dir in the monorepo by the @wl/docs-ui engine",
+  "engines": {
+    "node": ">=24.x",
+    "pnpm": ">=11"
+  },
+  "scripts": {
+    "dev": "docs-engine dev --content content --out .output",
+    "build": "docs-engine build --content content --out .output",
+    "clean-cache": "rm -rf node_modules/.vite node_modules/.vite-temp .turbo .source .tanstack",
+    "clean-artifacts": "rm -rf .output .nitro node_modules/.nitro"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-start": "1.170.0",
+    "@wl/docs-ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@slip-stream-kit/config": "^0.54.0"
+  }
+}

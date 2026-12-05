@@ -5,47 +5,47 @@ description: The globs, slug derivation, and frontmatter overrides behind in-pla
 
 # How aggregation works
 
-All aggregation logic lives in a single module:
-`vendor/packages/docs-ui/src/lib/docs-aggregation.ts`. It is consumed by three callers
-inside the docs app:
+All aggregation logic lives in a single engine module: `src/lib/docs-aggregation.ts`. It is
+consumed by three callers inside the engine:
 
 - `source.config.ts` — tells `fumadocs-mdx` which files to parse.
 - `src/lib/source.ts` — maps each file path to its grouped sidebar slug.
-- `vite.config.ts` — enumerates every doc URL for prerender seeding.
+- `src/engine/vite-config.ts` — enumerates every doc URL for prerender seeding.
 
 Keeping all three callers in agreement is why the rules live in one place.
 
 ## Repo-root resolution
 
-`createDocsAggregation({ appDir })` walks up from `appDir` until it finds
-`pnpm-workspace.yaml`. That directory becomes the repo root for every subsequent glob.
+`createDocsAggregation({ callerDir, contentRel })` walks up from `callerDir` — the package
+running `docs-engine`, here `packages/docs` — until it finds `pnpm-workspace.yaml`. That
+directory becomes the repo root for every subsequent glob.
 
-The walk-up means the package keeps working no matter how deep it is vendored — there is
-no hardcoded relative path back to the consumer repo.
+The walk starts at the caller, never at the engine, so the engine works wherever it is
+installed — there is no hardcoded relative path back to the consumer repo.
 
 ## Include globs
 
 ```ts
 const includeGlobs = [
   'apps/*/**/docs/**/*.{md,mdx}',
-  'packages/**/docs/**/*.{md,mdx}',
-  `${appContentRel}/**/*.{md,mdx}`, // defaults to 'spec/docs/**/*.{md,mdx}'
+  'packages/*/**/docs/**/*.{md,mdx}',
+  `${appContentRel}/**/*.{md,mdx}`, // the caller's --content dir, here 'packages/docs/content'
 ]
 ```
 
 Notes:
 
-- The apps glob requires a `docs/` directory nested under `apps/<app>/...`, so the docs
-  app's own README and `src/` Markdown are **not** swept in.
-- Plain star/globstar only — `fumadocs-mdx`'s globber supports neither `!` negation nor
-  extglobs. Negation is handled separately via `ignoreGlobs`.
+- Both convention globs require a `docs/` directory **below** the package dir, so
+  `packages/docs`' own `README.md` and `CLAUDE.md` are **not** swept in. Only its
+  `content/` dir is.
+- Negation is handled separately via `ignoreGlobs`.
 
 ## Ignore globs
 
 Defensive ignores for paths that pnpm symlinks would normally hide anyway:
 
 ```
-node_modules, dist, build, .turbo, .source, .output, .nitro, coverage, ios, android
+node_modules, dist, build, .turbo, .source, .output, .nitro, .tanstack, coverage, ios, android
 ```
 
 ## URL derivation
@@ -54,8 +54,8 @@ A file path is mapped to a grouped sidebar slug by `pathToSlugs`. Examples:
 
 | File path                             | URL                          |
 | ------------------------------------- | ---------------------------- |
-| `spec/docs/index.mdx`                 | `/docs`                      |
-| `spec/docs/docs-ui/adding-docs.md`    | `/docs/docs-ui/adding-docs`  |
+| `packages/docs/content/index.mdx`     | `/docs`                      |
+| `packages/docs/content/docs-ui/adding-docs.md` | `/docs/docs-ui/adding-docs` |
 | `apps/ai/agent/docs/draft.md`         | `/docs/ai-agent/draft`       |
 | `packages/web-toolkit/docs/README.md` | `/docs/web-toolkit`          |
 
