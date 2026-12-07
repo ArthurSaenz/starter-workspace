@@ -1,6 +1,6 @@
 # @pkg/docs
 
-This repo's docs site. Its own pages live in `content/`; the `@wl/docs-ui` engine renders them
+This repo's docs site. Its own pages live in `content/`; the `@slip-stream-kit/docs` engine renders them
 together with every `docs/` dir under `apps/*` and `packages/*`. This README is not a page.
 
 ```bash

@@ -1,6 +1,6 @@
 # @pkg/docs
 
-This repo's docs site. The `@wl/docs-ui` engine renders it: this package's own pages plus every
+This repo's docs site. The `@slip-stream-kit/docs` engine renders it: this package's own pages plus every
 `docs/` dir under `apps/*` and `packages/*`.
 
 ## Rules
