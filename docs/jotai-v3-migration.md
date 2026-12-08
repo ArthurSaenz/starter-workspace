@@ -16,7 +16,7 @@ Public hooks (`useAtom`, `useAtomValue`, `useSetAtom`) keep their signatures. Wh
 | `delay` option on `useAtom*` removed     | No usage.                                                                        |
 | `jotai/babel` plugins moved              | No usage.                                                                        |
 | ESM only, ES2020 output, `NODE_ENV` read | Vite handles all three; no action.                                               |
-| Min React 18 / TS 5.5 / Node 22.12       | Met everywhere: React 19.2.8, TypeScript ^6.0.3, Node 24.21.0.                   |
+| Min React 18 / TS 5.5 / Node 22.12       | Met everywhere: React 19.2.8, TypeScript ^6.0.3, Node 24.23.0.                   |
 | `useAtomValue` mount-timing change       | Behavioural only; watch for effects that assumed the pre-mount value.            |
 
 ## starter-workspace
