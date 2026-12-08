@@ -1,0 +1,59 @@
+--- a/loader.mjs
++++ b/loader.mjs
+@@ -1,6 +1,11 @@
+ import { register } from 'module';
+ import * as path from 'path';
+ import * as fs from 'fs';
++import { pathToFileURL } from 'url';
++import {
++  register as registerInThread,
++  supportsSyncHooks,
++} from 'import-in-the-middle/register-hooks.mjs';
+ 
+ function _hasFolderPackageJsonTypeModule(folder) {
+   if (folder.endsWith('/node_modules')) {
+@@ -75,11 +80,42 @@
+ 
+ let registered = false;
+ 
++// Hulyo patch: hook only the handler's own module, in-thread. instrumentation-aws-lambda needs the hook
++// to wrap an ESM handler; http and mongodb are patched through require-in-the-middle without it.
++// Upstream's off-thread, unscoped hook parses and wraps every module the handler imports and pays an IPC
++// round-trip per resolve: ~1.9 s of Init and ~67 MB on a 17k-file bundle (measured 2026-10-14).
++function _resolveHandlerFileUrl() {
++  const base = _resolveHandlerFileName();
++  if (!base) {
++    return undefined;
++  }
++  for (const ext of ['.mjs', '.cjs', '.js']) {
++    if (fs.existsSync(base + ext)) {
++      return pathToFileURL(base + ext).href;
++    }
++  }
++  return undefined;
++}
++
+ export function registerLoader() {
+-  if (!registered) {
++  if (registered) {
++    return;
++  }
++  registered = true;
++
++  const handlerUrl = _resolveHandlerFileUrl();
++  // No resolvable handler file: upstream's unscoped hook, rather than lose the invocation span.
++  if (!handlerUrl) {
+     register('import-in-the-middle/hook.mjs', import.meta.url);
+-    registered = true;
++    return;
+   }
++  if (supportsSyncHooks()) {
++    registerInThread({ include: [handlerUrl] });
++    return;
++  }
++  register('import-in-the-middle/hook.mjs', import.meta.url, {
++    data: { include: [handlerUrl] },
++  });
+ }
+ 
+ function _getNodeRuntimeVersion() {

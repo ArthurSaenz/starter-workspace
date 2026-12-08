@@ -1,0 +1,19 @@
+# Lint config for the observability extension: errcheck/staticcheck are cheap insurance against a
+# panic or non-zero exit here, which Lambda reads as EXTENSION FAILURE — recycling the whole execution
+# environment of every attached function, turning a telemetry bug into request loss.
+# Deliberately NOT enable-all — every linter below is on because it caught something, or off with a stated reason.
+version: '2'
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+
+  enable:
+    # Errors are compared with errors.Is throughout (the /next loop turns on it); this keeps that so.
+    - errorlint
+    # A leaked response body in a sandbox with a hard memory ceiling is not a style issue.
+    - bodyclose
+
+  # Left OFF on purpose: contextcheck flags every flush for building its own context instead of
+  # inheriting the caller's — that's the design, load-bearing (the flush context must NOT be the
+  # SIGTERM context, or cancelling would abort the shutdown flush meant to run after cancellation).
+  # noctx wants Listen via ListenConfig — nothing to cancel, the listener outlives every context in the process.

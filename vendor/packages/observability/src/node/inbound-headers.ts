@@ -1,0 +1,82 @@
+import { TRACEPARENT_HEADER } from './interfaces.js'
+import { parseTraceparent } from './trace-bridge.js'
+import { isValidSpanId, isValidTraceId } from './trace-ids.js'
+
+export type HeaderBag = Record<string, unknown>
+
+export const XRAY_HEADER = 'x-amzn-trace-id'
+
+export const TRACE_CARRIER = {
+  Traceparent: 'traceparent',
+  Xray: 'xray',
+  Both: 'both',
+} as const
+
+export type TraceCarrier = (typeof TRACE_CARRIER)[keyof typeof TRACE_CARRIER]
+
+/** `1-<8 hex epoch>-<24 hex>`: the X-Ray trace id format. */
+const XRAY_ROOT_RE = /^1-([0-9a-f]{8})-([0-9a-f]{24})$/
+const XRAY_SAMPLED_VALUES: ReadonlySet<string> = new Set(['0', '1'])
+
+/** Lower-case the header keys so a case-insensitive lookup is a single map read (APIGW varies casing). */
+export const normalizedHeaders = (event: unknown): HeaderBag => {
+  const headers = (event as { headers?: HeaderBag } | undefined)?.headers
+  const normalized: HeaderBag = {}
+
+  if (!headers) {
+    return normalized
+  }
+
+  for (const [key, value] of Object.entries(headers)) {
+    normalized[key.toLowerCase()] = value
+  }
+
+  return normalized
+}
+
+/**
+ * Mirrors the conditions under which the layer's `xray` propagator yields a context: Root, Parent and
+ * Sampled all valid. The Root-only header API Gateway adds is rejected there, so it is no carrier here.
+ */
+const isAdoptableXrayHeader = (header: unknown): boolean => {
+  if (typeof header !== 'string') {
+    return false
+  }
+
+  const fields = new Map<string, string>()
+
+  for (const part of header.split(';')) {
+    const [key, value] = part.split('=')
+
+    if (key && value !== undefined) {
+      fields.set(key.trim(), value.trim())
+    }
+  }
+
+  const root = XRAY_ROOT_RE.exec(fields.get('Root') ?? '')
+  const sampled = fields.get('Sampled')
+
+  return (
+    root !== null &&
+    isValidTraceId(`${root[1]}${root[2]}`) &&
+    isValidSpanId(fields.get('Parent')) &&
+    sampled !== undefined &&
+    XRAY_SAMPLED_VALUES.has(sampled)
+  )
+}
+
+/** `undefined` ⇒ the invocation carries nothing a propagator would adopt. Reads presence only, never echoes a value. */
+export const classifyTraceCarrier = (headers: HeaderBag): TraceCarrier | undefined => {
+  const hasTraceparent = parseTraceparent(headers[TRACEPARENT_HEADER]) !== undefined
+  const hasXray = isAdoptableXrayHeader(headers[XRAY_HEADER])
+
+  if (hasTraceparent && hasXray) {
+    return TRACE_CARRIER.Both
+  }
+
+  if (hasTraceparent) {
+    return TRACE_CARRIER.Traceparent
+  }
+
+  return hasXray ? TRACE_CARRIER.Xray : undefined
+}

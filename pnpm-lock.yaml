@@ -200,6 +200,9 @@ catalogs:
     '@ag-ui/client':
       specifier: 1.0.5
       version: 1.0.5
+    '@aws-lambda-powertools/logger':
+      specifier: ^2.36.0
+      version: 2.37.0
     '@langchain/core':
       specifier: ^1.5.2
       version: 1.5.2
@@ -293,6 +296,9 @@ catalogs:
     vitest-browser-react:
       specifier: ^2.3.0
       version: 2.3.0
+    web-vitals:
+      specifier: ^4.2.4
+      version: 4.2.4
     zod-v4:
       specifier: npm:zod@4.6.7
       version: 4.6.7
@@ -870,6 +876,34 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  vendor/packages/observability:
+    dependencies:
+      '@aws-lambda-powertools/logger':
+        specifier: 'catalog:'
+        version: 2.37.0
+      web-vitals:
+        specifier: 'catalog:'
+        version: 4.2.4
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: 'catalog:'
+        version: 8.10.164
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@wl/eslint-config':
+        specifier: workspace:*
+        version: link:../../configs/eslint-config
+      '@wl/ts-config':
+        specifier: workspace:*
+        version: link:../../configs/ts-config
+      '@wl/vitest-config':
+        specifier: workspace:*
+        version: link:../../configs/vitest-config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   vendor/packages/site-index:
     devDependencies:
       '@aws-sdk/client-cloudfront':
@@ -1240,6 +1274,20 @@ packages:
   '@astrojs/compiler-rs@0.5.2':
     resolution: {integrity: sha512-IvwYLB8t1M86rKO4oPdBi9GP4gzXcgrVlNgocjwos1jeeUuEIV8d9Crn1PvYD/5IKteWOxpIHomf7e8iYlkE+Q==}
     engines: {node: '>=22.12.0'}
+
+  '@aws-lambda-powertools/commons@2.37.0':
+    resolution: {integrity: sha512-YT+yg8u8EMU5szM0howYP7j3r/fIzDjuf8A8NWu8IK3rCHin+7q4A2b1vqkKQJRnQHFm6deSYVtf403eCIEFDg==}
+
+  '@aws-lambda-powertools/logger@2.37.0':
+    resolution: {integrity: sha512-1Z+1AhvBlW5qIDcCwv4YjWXe/vRWge+ARxpawqgRdTbsyST4eClR8EridibjV/yC38VtsEMnZkZLuYkf8JD5/w==}
+    peerDependencies:
+      '@aws-lambda-powertools/jmespath': 2.37.0
+      '@middy/core': 4.x || 5.x || 6.x || 7.x
+    peerDependenciesMeta:
+      '@aws-lambda-powertools/jmespath':
+        optional: true
+      '@middy/core':
+        optional: true
 
   '@aws-sdk/checksums@3.1002.8':
     resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
@@ -9958,6 +10006,9 @@ packages:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
     engines: {node: '>= 8'}
 
+  web-vitals@4.2.4:
+    resolution: {integrity: sha512-r4DIlprAGwJ7YM11VZp4R884m0Vmgr6EAKe3P+kO0PPj3Unqyvv59rczf6UiGcb9Z8QxZVcqKNwv/g0WNdWwsw==}
+
   webidl-conversions@3.0.1:
     resolution: {integrity: sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==}
 
@@ -10396,6 +10447,14 @@ snapshots:
   '@astrojs/compiler-rs@0.5.2':
     dependencies:
       '@astrojs/compiler-binding': 0.5.2
+
+  '@aws-lambda-powertools/commons@2.37.0':
+    dependencies:
+      '@aws/lambda-invoke-store': 0.3.0
+
+  '@aws-lambda-powertools/logger@2.37.0':
+    dependencies:
+      '@aws-lambda-powertools/commons': 2.37.0
 
   '@aws-sdk/checksums@3.1002.8':
     dependencies:
@@ -20231,6 +20290,8 @@ snapshots:
   web-namespaces@2.0.1: {}
 
   web-streams-polyfill@3.3.3: {}
+
+  web-vitals@4.2.4: {}
 
   webidl-conversions@3.0.1: {}
 

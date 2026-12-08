@@ -1,0 +1,12 @@
+{
+  "extends": "@wl/ts-config/tsconfig.service.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["src", "src/schema/*.json"],
+  "exclude": ["dist", "node_modules"]
+}

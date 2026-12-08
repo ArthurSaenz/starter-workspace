@@ -1,0 +1,110 @@
+import { Logger as PowertoolsLogger } from '@aws-lambda-powertools/logger'
+import type { Context } from 'aws-lambda'
+
+import type { LogLevel } from './interfaces.js'
+import type { ChildLogLevel, LogLevelName, ObservabilityLoggerContract } from './logger-contract.js'
+
+type PowertoolsMethod = 'debug' | 'info' | 'warn' | 'error'
+
+/** FATAL rides `.error()`, never `.critical()`: the prod `?ERROR` filter matches the literal token, so a `"level":"CRITICAL"` line would never page. */
+const POWERTOOLS_METHOD: Record<LogLevel, PowertoolsMethod> = {
+  DEBUG: 'debug',
+  INFO: 'info',
+  WARN: 'warn',
+  ERROR: 'error',
+  FATAL: 'error',
+}
+
+/**
+ * The one place a log line reaches the vendor logger, shared by the plain adapter and `BufferedLogger`'s
+ * stdout write-through so CloudWatch output cannot diverge between them.
+ *
+ * `extra` is dropped rather than forwarded as `undefined`: the vendor parameter is a rest tuple, so an
+ * explicit `undefined` is not a legal argument. `lakeLevel` goes AFTER the spread: with the spread last,
+ * a caller-supplied `extra.lakeLevel` would silently override the true severity.
+ */
+export const writeToPowertools = (
+  powertools: PowertoolsLogger,
+  level: LogLevel,
+  message: string,
+  extra?: Record<string, unknown>,
+): void => {
+  const method = POWERTOOLS_METHOD[level]
+  const attributes = level === 'FATAL' ? { ...extra, lakeLevel: 'FATAL' } : extra
+
+  if (attributes) {
+    powertools[method](message, attributes)
+
+    return
+  }
+
+  powertools[method](message)
+}
+
+/**
+ * `ObservabilityLoggerContract` over a bare vendor logger, for a service with no observability facade. Three impedance
+ * mismatches are absorbed here, and only here:
+ *  - the log methods take a REST TUPLE (`[Error | string] | LogAttributes[]`), which no single
+ *    optional `Record<string, unknown>` parameter is assignable to in either direction;
+ *  - there is no `fatal` — the vendor's nearest severity is `critical`, which does NOT page;
+ *  - `createChild` rejects `FATAL` as a level, while the buffered logger reports it.
+ */
+export class PowertoolsLoggerAdapter implements ObservabilityLoggerContract {
+  readonly #pt: PowertoolsLogger
+  readonly #service: string
+
+  constructor(options: { serviceName: string }, powertools?: PowertoolsLogger) {
+    this.#service = options.serviceName
+    this.#pt = powertools ?? new PowertoolsLogger({ serviceName: options.serviceName })
+  }
+
+  debug(message: string, extra?: Record<string, unknown>): void {
+    writeToPowertools(this.#pt, 'DEBUG', message, extra)
+  }
+
+  info(message: string, extra?: Record<string, unknown>): void {
+    writeToPowertools(this.#pt, 'INFO', message, extra)
+  }
+
+  warn(message: string, extra?: Record<string, unknown>): void {
+    writeToPowertools(this.#pt, 'WARN', message, extra)
+  }
+
+  error(message: string, extra?: Record<string, unknown>): void {
+    writeToPowertools(this.#pt, 'ERROR', message, extra)
+  }
+
+  fatal(message: string, extra?: Record<string, unknown>): void {
+    writeToPowertools(this.#pt, 'FATAL', message, extra)
+  }
+
+  appendKeys(keys: Record<string, unknown>): void {
+    this.#pt.appendKeys(keys)
+  }
+
+  resetKeys(): void {
+    this.#pt.resetKeys()
+  }
+
+  addContext(context: unknown): void {
+    this.#pt.addContext(context as Context)
+  }
+
+  createChild(options?: { logLevel?: ChildLogLevel }): ObservabilityLoggerContract {
+    // Called with no argument when no level is given: `exactOptionalPropertyTypes` rejects an explicit
+    // `logLevel: undefined`, and the vendor treats a missing option and an absent one differently only
+    // in that the former is not a legal call.
+    const child = options?.logLevel ? this.#pt.createChild({ logLevel: options.logLevel }) : this.#pt.createChild()
+
+    return new PowertoolsLoggerAdapter({ serviceName: this.#service }, child)
+  }
+
+  /**
+   * Returned unchanged. The vendor's `Uppercase<LogLevel>` is the 7-value half of its 14-value union
+   * and is already a subset of `LogLevelName`, so narrowing here would be a no-op — and naming one
+   * load-bearing invites a future reader to preserve it.
+   */
+  getLevelName(): LogLevelName {
+    return this.#pt.getLevelName()
+  }
+}

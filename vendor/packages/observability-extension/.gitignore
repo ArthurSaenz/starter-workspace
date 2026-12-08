@@ -1,0 +1,9 @@
+# Build output: an ~8.6 MB arm64 binary and its layer zip. Produced by `make zip`, published by
+# `make publish`, and never committed — the layer is distributed as a Lambda layer version, not as
+# a file in the repo.
+dist/
+
+# The compiled extension binary. `make build` writes it under dist/, but a bare `go build` in this
+# directory drops it here under the module name — which is how a 13 MB Mach-O (a darwin build, not
+# even the linux/arm64 artifact that ships) ended up committed.
+/observability-extension

@@ -1,0 +1,299 @@
+{
+  "$comment": [
+    "SINGLE source of truth for the obs_lake record schema. Consumed directly (no codegen) by:",
+    "  - Terraform: kinesis/observability-ingest-schema.tf (Firehose Parquet conversion) and observability-lake-tables.tf (Athena tables)",
+    "  - devops/athena/observability/render-dedup-views.mjs (dedup view column lists)",
+    "  - src/node/at-rest.ts (which columns are map<string,string> and need flattening)",
+    "  - __tests__/lake-schema.test.ts (the TS record types against this file, and its internal consistency)",
+    "  - devops/terraform/scripts/check-live-ingest-schema.sh (every deploy: each column here must exist in the deployed conversion schema)",
+    "Names are lowercase because Glue stores them that way; the TS records spell them camelCase.",
+    "columns: the UNION Firehose converts against (one Glue table per stream), in live order; a name has one type across all tables.",
+    "tables: each Athena table reads its own subset, in live order (the views list columns in this order).",
+    "partitionKeys: Hive partitions (signal=<x>/dt=yyyy-MM-dd-HH/); never data columns and never in columns.",
+    "LOSSY ON DRIFT: a JSON field with no entry in columns is dropped at conversion, permanently. Apply Terraform BEFORE any producer emits a new field.",
+    "APPEND-ONLY: never remove a column or change its type — the Terraform job fails such a plan (check-glue-column-compat.sh). A rename is a new column."
+  ],
+  "partitionKeys": [
+    {
+      "name": "signal",
+      "type": "string"
+    },
+    {
+      "name": "dt",
+      "type": "string"
+    }
+  ],
+  "columns": [
+    {
+      "name": "_v",
+      "type": "string"
+    },
+    {
+      "name": "origin",
+      "type": "string"
+    },
+    {
+      "name": "traceid",
+      "type": "string"
+    },
+    {
+      "name": "spanid",
+      "type": "string"
+    },
+    {
+      "name": "eventid",
+      "type": "string"
+    },
+    {
+      "name": "ingestts",
+      "type": "string"
+    },
+    {
+      "name": "ts",
+      "type": "string"
+    },
+    {
+      "name": "samplerate",
+      "type": "double"
+    },
+    {
+      "name": "level",
+      "type": "string"
+    },
+    {
+      "name": "severitynumber",
+      "type": "int"
+    },
+    {
+      "name": "message",
+      "type": "string"
+    },
+    {
+      "name": "method",
+      "type": "string"
+    },
+    {
+      "name": "requestid",
+      "type": "string"
+    },
+    {
+      "name": "error",
+      "type": "struct<name:string,message:string,cause:string,stack:string>"
+    },
+    {
+      "name": "context",
+      "type": "map<string,string>"
+    },
+    {
+      "name": "serviceversion",
+      "type": "string"
+    },
+    {
+      "name": "servicenamespace",
+      "type": "string"
+    },
+    {
+      "name": "scopename",
+      "type": "string"
+    },
+    {
+      "name": "service",
+      "type": "string"
+    },
+    {
+      "name": "timestamp",
+      "type": "string"
+    },
+    {
+      "name": "namespace",
+      "type": "string"
+    },
+    {
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "name": "value",
+      "type": "array<double>"
+    },
+    {
+      "name": "unit",
+      "type": "string"
+    },
+    {
+      "name": "kind",
+      "type": "string"
+    },
+    {
+      "name": "temporality",
+      "type": "string"
+    },
+    {
+      "name": "dimensions",
+      "type": "map<string,string>"
+    },
+    {
+      "name": "metadata",
+      "type": "map<string,string>"
+    },
+    {
+      "name": "endtimestamp",
+      "type": "string"
+    },
+    {
+      "name": "parentspanid",
+      "type": "string"
+    },
+    {
+      "name": "starttime",
+      "type": "string"
+    },
+    {
+      "name": "endtime",
+      "type": "string"
+    },
+    {
+      "name": "durationms",
+      "type": "double"
+    },
+    {
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "name": "statusmessage",
+      "type": "string"
+    },
+    {
+      "name": "attributes",
+      "type": "map<string,string>"
+    },
+    {
+      "name": "events",
+      "type": "array<struct<name:string,timestamp:string,attributes:map<string,string>>>"
+    },
+    {
+      "name": "scopeversion",
+      "type": "string"
+    },
+    {
+      "name": "links",
+      "type": "array<struct<traceid:string,spanid:string,attributes:map<string,string>>>"
+    },
+    {
+      "name": "interactiontype",
+      "type": "string"
+    },
+    {
+      "name": "viewid",
+      "type": "string"
+    },
+    {
+      "name": "sessionid",
+      "type": "string"
+    },
+    {
+      "name": "seq",
+      "type": "int"
+    },
+    {
+      "name": "actionid",
+      "type": "string"
+    },
+    {
+      "name": "route",
+      "type": "string"
+    }
+  ],
+  "tables": {
+    "logs": [
+      "_v",
+      "origin",
+      "traceid",
+      "spanid",
+      "eventid",
+      "ingestts",
+      "ts",
+      "samplerate",
+      "level",
+      "severitynumber",
+      "message",
+      "method",
+      "requestid",
+      "error",
+      "context",
+      "serviceversion",
+      "servicenamespace",
+      "scopename",
+      "service"
+    ],
+    "metrics": [
+      "_v",
+      "origin",
+      "traceid",
+      "eventid",
+      "ingestts",
+      "timestamp",
+      "samplerate",
+      "namespace",
+      "name",
+      "value",
+      "unit",
+      "kind",
+      "temporality",
+      "dimensions",
+      "metadata",
+      "serviceversion",
+      "servicenamespace",
+      "endtimestamp",
+      "service"
+    ],
+    "traces": [
+      "_v",
+      "origin",
+      "traceid",
+      "eventid",
+      "ingestts",
+      "samplerate",
+      "spanid",
+      "parentspanid",
+      "name",
+      "starttime",
+      "endtime",
+      "durationms",
+      "status",
+      "statusmessage",
+      "kind",
+      "attributes",
+      "events",
+      "scopename",
+      "scopeversion",
+      "serviceversion",
+      "servicenamespace",
+      "links",
+      "service"
+    ],
+    "interactions": [
+      "_v",
+      "origin",
+      "traceid",
+      "eventid",
+      "ingestts",
+      "ts",
+      "samplerate",
+      "interactiontype",
+      "name",
+      "viewid",
+      "sessionid",
+      "seq",
+      "actionid",
+      "spanid",
+      "route",
+      "attributes",
+      "metadata",
+      "serviceversion",
+      "servicenamespace",
+      "service"
+    ]
+  }
+}

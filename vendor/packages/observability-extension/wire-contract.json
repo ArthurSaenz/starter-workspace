@@ -1,0 +1,33 @@
+{
+  "$comment": [
+    "The handover wire contract between the Node SDK (../observability/src/node/local-transport.ts)",
+    "and this Go receiver (main.go serve).",
+    "",
+    "It exists because the contract is DUPLICATED in two languages that share no types and no build.",
+    "Every name below is written out twice, and nothing but this file connects the two copies: rename",
+    "'recordsPath' on one side and the other keeps compiling, keeps passing its own tests, and silently",
+    "drops 100% of the telemetry of every function that carries the layer. Both sides assert against",
+    "this file, so a one-sided rename fails a test instead of shipping.",
+    "",
+    "Asserted by wire_contract_test.go (Go) and",
+    "../observability/src/node/__tests__/local-transport-contract.test.ts (Node).",
+    "",
+    "What it does NOT cover: it pins names and shapes, not behaviour across a real process boundary.",
+    "The handover carries no control signal: the extension learns that an invocation is over from the",
+    "Lambda Telemetry API's platform.runtimeDone (telemetry.go), never from the SDK."
+  ],
+
+  "recordsPath": "/records",
+
+  "defaultHost": "127.0.0.1",
+  "defaultPort": 9009,
+  "listenAddrEnv": "OBS_EXTENSION_LISTEN",
+
+  "$rescueLeadMs": "How long before the deadline the SDK hands over on a looming timeout. It must exceed the extension's holdMargin + flushBudget, or the extension has already stopped waiting and the rescued records sit unflushed until SHUTDOWN.",
+  "rescueLeadMs": 3000,
+
+  "ack": {
+    "acceptedField": "accepted",
+    "rejectedField": "rejected"
+  }
+}

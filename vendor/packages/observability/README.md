@@ -1,0 +1,198 @@
+# @wl/observability
+
+## 1. What it is
+
+- Four signals — logs, metrics, traces, user interactions — from backend Lambdas and the web/mobile UI into
+  one S3 lake per project and env (`obs-lake-<project>-{env}`), queried with Athena.
+- Layers are attached per stage
+  (`custom.obs` in `packages/serverless-config/serverless.common.yml`). Gate: `enable_observability` per
+  workspace in `devops/terraform/infrastructure/config.tf`. Off = nothing is created, SDK calls are inert.
+- Two entry points: `@wl/observability/node` (Lambda) and `@wl/observability/web` (browser).
+
+## 2. Data path
+
+```
+Lambda handler ──▶ Observability facade (BufferedLogger / Metrics / OTel spans via the layer)
+               ──▶ localhost ──▶ Go extension (packages/observability-extension, packs + PutRecordBatch)
+               ──▶ Firehose (RecordDeAggregation → partition-key query → JSON→Parquet → S3)
+               ──▶ s3://obs-lake-<project>-{env}/signal=/dt=yyyy-MM-dd-HH/
+
+Browser ──▶ initObservability() ──▶ sendBeacon ──▶ client-api observabilityCollect ──▶ extension handover (same path)
+```
+
+- `toAtRestRecord` (`src/node/at-rest.ts`, applied in `handOverRecords`) flattens records to the at-rest
+  shape before they leave the process; Firehose derives the partition keys from `signal` and `ingestTs`
+  and runs no transform Lambda.
+- Spans come from the OTel layer (`/opt/otel-handler` + `src/node/otel-setup.ts`, shipped in the zip via `node_modules/@wl/observability`); do not hand-write spans.
+
+## 3. Backend usage
+
+```ts
+import { Observability, withObservability, createLogger } from '@wl/observability/node'
+
+const obs = new Observability({ serviceName: filename, namespace: 'acme', contextAllowList: ACME_LAKE_CONTEXT_KEYS })
+const logger = createLogger({ serviceName: filename, observability: obs })
+
+export const awsLambdaHandler = withObservability(obs)(async (event, context) => {
+  obs.logger.info('hello', { orderId })
+  obs.metrics.addMetric('orders', METRIC_UNIT.Count, METRIC_KIND.Counter, 1, { dimensions: { dealType } })
+  ...
+})
+```
+
+### Arguments
+
+The package has no project defaults: every project-specific value is a required argument, so a missing one
+is a type error, not a silent default.
+
+- `new Observability({ serviceName, namespace, contextAllowList })`:
+  - `serviceName` — the record `service` column; handler-kit passes the controller file's basename.
+  - `namespace` — `MetricRecord.namespace` on every metric.
+  - `contextAllowList: readonly string[]` — the lake `context` keys the project admits ON TOP of
+    `BASE_CONTEXT_ALLOW_LIST`. The logger gets `[...BASE_CONTEXT_ALLOW_LIST, ...contextAllowList]`; `[]`
+    admits only the base. Fail-closed: a key not listed never reaches the lake (CloudWatch keeps it).
+    Keep the list in one place in the project and pass the same constant everywhere.
+- `createHandlerKit({ namespace, contextAllowList, mapError, errorResponse })` — the first two as above,
+  forwarded to the `Observability` that `kit.context()` builds:
+  - `mapError(error) => { status, body, type?, message? }` — the app's error mapper; `type` and `message`
+    land on the `Lambda error` line as `errorType` / `errorMessage`.
+  - `errorResponse(status, body)` — the response `kit.api` returns after a throw.
+- `BASE_CONTEXT_ALLOW_LIST` (exported from `./node`) — the 8 keys the package writes itself:
+  `awsRequestId, functionName, httpErrorCode, errorType, errorMessage, severity, durationMs, outcome`.
+- `new BufferedLogger(options, buffer?)` directly: `redactionAllowList` is optional and defaults to
+  `BASE_CONTEXT_ALLOW_LIST` (it only narrows); `redactionDenyList` defaults to `DEFAULT_CONTEXT_DENY_LIST`.
+  Prefer the facade.
+- `ObservabilityLoggerContract` (type, `./node`) — the logger shape `createLogger` returns. The package
+  imports no project code, so a consumer proves its own domain logger type matches with a two-way
+  assignability check in its tests.
+
+### Behaviour
+
+- `withObservability` hands records over in ≤ 4 MiB bodies in `finally`, before the handler returns. The
+  extension never needs a signal from the SDK: it subscribes to the Lambda Telemetry API and flushes when
+  `platform.runtimeDone` arrives for the invocation, so the records are already buffered. An unwrapped
+  handler therefore costs no extra billed time, but hands over nothing — its logs, metrics and spans are
+  lost, so every handler in a layer-attached service must still be wrapped. If the subscription fails the
+  extension reports itself degraded and flushes on the next invoke or shutdown instead (the last
+  invocation's records can wait for a thaw that never comes).
+- Failure isolation: the extension retries a failed chunk and carries its records to the next flush; the
+  SDK skips handovers for 60 s after 2 loopback timeouts. A timeout after the whole body reached the
+  socket is `observability.handover.unacked` (not loss); only an unsent body counts as `handover.timeout`. Free text is capped at 32 KB before redaction.
+- `createLogger` returns `obs.logger` when given `observability`; without it, it falls back to a plain
+  Powertools logger and the service writes zero lake records.
+- `obs.flush(options)` hands everything buffered (logs, metrics, spans) to the extension; `withObservability`
+  calls it. Call it yourself only from a handler that is not wrapped.
+- `obs.logger` writes every record to CloudWatch exactly as Powertools `Logger` did, on every stage,
+  layer attached or not, plus a redacted copy to the lake. The lake is additive, never a replacement.
+- Env (set from `packages/serverless-config/serverless.common.yml` per stage): `OBS_FIREHOSE_NAME`,
+  `OBS_LOG_LEVEL`, `OBS_SAMPLE_RATE` (0..1, head sampling).
+- Span budget env (same file, `custom.obs` keys `spanBudget`, `slowSpanMs`, `slowSpanCap`, `inboundW3cOnly`):
+  - `OBS_SPAN_BUDGET`: max fast leaf (mongodb, aws-sdk) spans kept per invocation. `'0'` disables.
+  - `OBS_SLOW_SPAN_MS`: a leaf span at or over this duration is slow and may exceed the budget. `'0'` or an invalid value means no slow class: every non-ERROR leaf span counts against the budget.
+  - `OBS_SLOW_SPAN_CAP`: hard per-invocation cap on kept slow spans. `'0'` falls back to the budget, never unbounded.
+  - `OBS_INBOUND_W3C_ONLY`: strict `'true'` makes the Lambda span adopt only an inbound `traceparent` as parent.
+  - Roll back by setting a value. Never delete a `custom.obs` key: Serverless has no third fallback.
+- Internal metrics for dropped spans, with dimensions `reason` (`budget` | `slow_cap` | `error_cap`) and `span`:
+  - `observability.otel.span_dropped`: counter, unit `1`.
+  - `observability.otel.span_dropped_duration`: counter, unit `ms`, summed duration of dropped spans.
+  - `observability.otel.span_dropped_max_duration`: gauge, unit `ms`, longest dropped span.
+- `observability.inbound.trace_carrier`: counter, dimension `carrier` (`traceparent` | `xray` | `both`). It shows which header a caller sent.
+- Attaching a service: inherit the stage-keyed `custom.obs` map (layers, exec wrapper, NODE_OPTIONS and
+  the OTel env all live under one stage key), set `OBS_FIREHOSE_NAME`.
+  See `devops/terraform/infrastructure/src/DEPLOY-observability-runbook.md`.
+
+## 4. Web usage
+
+- `isObservabilityStage(stage, { excludedStages, enabled })` — `true` only when `enabled` and `stage` is
+  defined and not in `excludedStages`. Pass its result as `initObservability({ enabled })`; `false` gives
+  the inert SDK (no listeners, no requests). `excludedStages` are the stages with no collector behind
+  them; `enabled` is the project's kill switch. Both are the project's, never a package default.
+
+```ts
+import { getActiveTraceparent, initObservability, withTraceparent } from '@wl/observability/web'
+
+export const observability = initObservability({
+  endpoint,
+  service: 'client-ui',
+  context: { release, commitHash },
+  sampleRate,
+  redactionAllowList: ['section'],
+  enabled: isObservabilityStage(stage, { excludedStages: ['staging', 'production'], enabled: true }),
+})
+const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
+```
+
+- `initObservability` config: `endpoint` (the collector URL), `service`, `context` (`release`,
+  `commitHash`), `sampleRate?` (0..1), `redactionAllowList?` (context keys admitted on top of the SDK's
+  own), `enabled?`.
+- `observability.captureError(err, ctx)` / `.trackInteraction(type, name)` / `.metric(...)` / `.log(...)` /
+  `.startView()`. SSR / failed init = inert SDK, never throws.
+- Render errors: the app owns its `react-error-boundary`; its `onError` calls
+  `observability.captureError(error, { componentStack: info.componentStack ?? '' })`. The SDK has no React
+  dependency, so it can never put a second React copy into a bundle.
+- One page-view = one `viewId` + one `traceId`, re-minted by `startView()`, which the app's router
+  calls on navigation.
+- `withTraceparent` adds the W3C `traceparent` header so backend spans join the browser trace;
+  `getActiveTraceId()` for the current trace.
+
+## 5. Record contract
+
+- Schema: `src/shared/records.ts` (declared once; node and web tiers re-export it).
+- Envelope on every record: `_v`, `signal`, `service`, `origin`, `eventId`, `ingestTs`, `traceId?`,
+  `sampleRate?`. Dedup is on `eventId` (at-least-once delivery).
+- At-rest layout (verbatim): `signal={logs|metrics|traces|interactions}/dt=yyyy-MM-dd-HH/` (UTC hour of `ingestTs`);
+  `service` is a data column.
+
+## 6. Querying
+
+- DDL + rules: `devops/athena/observability/README.md` (run order 01 → 02 → 03).
+- Read the `v_*_dedup` / read-contract views, never the raw tables.
+- Bind `dt` (`dt BETWEEN '2026-10-12-08' AND '2026-10-12-14'`) — it is the only partition pruning; `service` is an optional filter.
+- Parquet at rest; MAP keys are lowercase (`toAtRestRecord` lowercases them): `dimensions['traceid']`.
+
+## 7. PII
+
+- Every free-text field goes through `src/shared/redact.ts` (`scrubText`): emails, phones, cards,
+  auth material, URL paths/queries. Shapes asserted in `src/shared/__tests__/redact-shapes.test.ts`.
+- `context` objects go through `redactContext`: an allow-list (web `redactionAllowList`) keeps only
+  listed top-level keys, a deny-list replaces matching keys at any depth, `scrubText` runs on the rest.
+- Node (`src/node/logger.ts`): the allow-list is `BASE_CONTEXT_ALLOW_LIST` plus the project's
+  `contextAllowList` (see §3 Arguments). A free-form key such as `data` is admitted only by the project,
+  and only together with `DEFAULT_CONTEXT_DENY_LIST`, which blanks names, documents, birth dates, addresses
+  and request carriers at any depth. A bare `name` key is not denied.
+- `ipHash` needs `OBS_IP_HASH_SALT` (SSM `/<project>/observability/ip_hash_salt`); absent = no `ipHash`.
+
+## 8. Deploy
+
+- Order and rollback: `devops/terraform/infrastructure/src/DEPLOY-observability-runbook.md`.
+- Layer: published by every deploy workflow between terraform and the services (`_publish-observability-extension-jobs.yml` → `make publish`, a no-op for an unchanged binary) → SSM `layer_arn` → read by each serverless deploy.
+- Makefile variables (`packages/observability-extension/Makefile`):
+  - `PROJECT` — required by `publish` and `otel-publish`; names the SSM paths.
+  - `EMF_NAMESPACE` — required by `build` and `publish`; linked into the binary (`-X main.emfNamespace`) as
+    the CloudWatch EMF namespace of the extension's own metrics. `publish` checks the binary carries it
+    before it publishes.
+  - `SSM_PARAM` (default `/$(PROJECT)/lambda/observability_extension/layer_arn`) and `OTEL_SSM_PARAM`
+    (default `/$(PROJECT)/lambda/opentelemetry_nodejs/layer_arn`) — where the published layer ARNs go.
+- Project values (lake bucket, SSM paths, stage list, the web switch): the project's runbook,
+  `devops/terraform/infrastructure/src/DEPLOY-observability-runbook.md`.
+
+## 9. Checks
+
+- `pnpm run aiops-checks` — 4 source-only gates (`scripts/aiops-checks/README.md`): error-field
+  scrub, handler wrapping, createLogger facade, Terraform-table vs record-type schema drift. CI runs it on PRs.
+
+## 10. Decisions
+
+- `spec/tasks/aiops/ADR-000-flat-at-rest-schema.md` — flat at-rest schema, why not OTLP. The rest is git history.
+- Field docs: `spec/tasks/aiops/02-schemas.md`, `05-frontend-sdk.md`, `08-security-privacy-rollout.md`.
+
+## 11. Known gaps
+
+- A stage can have the lake but no layers (`custom.obs` decides per stage).
+- A new lake column is lost for up to an hour after its apply (Firehose's cached schema): ship it one release
+  before a producer emits it; the Terraform job re-runs `apply-ddl.sh` for the views (`apply-views` job).
+- The cost alarm reads `IncomingBytes`, which under-counts the 5 KB-rounded bill; the extension's post-response
+  flush keeps each invocation billed ~20–50 ms longer (`08-security-privacy-rollout.md` §5).
+- Extension alarms (runbook table): `obs-lake-extension-degraded-*` (one sandbox shipping nothing) and
+  `obs-lake-extension-flush-p90-*` (billed post-invoke flush p90 > 500 ms).
+- PII policy needs a privacy-owner sign-off before a prod enable.
