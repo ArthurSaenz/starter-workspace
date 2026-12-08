@@ -52,9 +52,61 @@ jobs:
         env:
           SLACK_COLOR: ${{ job.status }}
           SLACK_MESSAGE: >-
-            Grafana token rotation failed for ${{ github.repository }}. The tokens in Doppler stay
-            valid for roughly 23 more days, so this is not urgent yet. Re-run
+            Grafana token rotation failed for ${{ github.repository }}. The tokens in Doppler expire
+            30 days after the last green run of this workflow, so check when that was. Re-run
             "06 🔑 Rotate Grafana tokens" to recover. Do not mint a token by hand — nothing would
             replace it when it expires.
+          SLACK_CHANNEL: ${{ secrets.SLACK_CHANNEL }}
+          SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
+
+  # Post-expiry audit: by now every grafana-provisioner token of the last deploy has
+  # expired, so a service account or token still in Grafana was created behind AMG's back.
+  audit-service-accounts:
+    needs: rotate
+    runs-on: ubuntu-24.04-arm
+    environment: prod
+    env:
+      GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+      WORKSPACE_ID: ${{ secrets.GRAFANA_WORKSPACE_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up AWS CLI
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.TERRAFORM_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.TERRAFORM_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ inputs.aws-region }}
+          role-to-assume: ${{ secrets.GRAFANA_ROTATION_ROLE_ARN }}
+          role-skip-session-tagging: true
+
+      - name: Mint provisioner token
+        run: |
+          set -euo pipefail
+          : "${GRAFANA_URL:?vars.GRAFANA_URL (infrastructure output grafana_workspace_url) is not set}"
+          echo "KEY_FILE=$RUNNER_TEMP/grafana-provisioner-key" >> "$GITHUB_ENV"
+          bash devops/grafana/provisioner-token.sh mint 300 "$RUNNER_TEMP/grafana-provisioner-key"
+
+      - name: Audit service accounts
+        run: |
+          set -euo pipefail
+          GRAFANA_AUTH=$(cat "$KEY_FILE")
+          export GRAFANA_AUTH
+          bash devops/grafana/audit-service-accounts.sh
+
+      - name: Delete provisioner token
+        if: always()
+        run: bash devops/grafana/provisioner-token.sh delete "${KEY_FILE:-$RUNNER_TEMP/grafana-provisioner-key}"
+
+      - name: Notify Slack on failure
+        if: failure()
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_COLOR: ${{ job.status }}
+          SLACK_MESSAGE: >-
+            Grafana service-account audit failed for ${{ github.repository }} (token rotation itself
+            succeeded). Read the job log: an unexpected service account or token in Grafana must be
+            deleted by a prod admin. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SLACK_CHANNEL: ${{ secrets.SLACK_CHANNEL }}
           SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
