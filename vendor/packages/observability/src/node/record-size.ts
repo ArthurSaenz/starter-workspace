@@ -17,6 +17,7 @@ export const recordByteLength = (record: CollectorRecord): number => {
 /** A record deep-clone with the optional fields the truncation steps may shrink. */
 export interface TruncatableRecord {
   _truncated?: boolean
+  payload?: Record<string, unknown>
   context?: Record<string, unknown>
   metadata?: Record<string, unknown>
   /** `TraceRecord`/`InteractionRecord`'s third map. Its two siblings above always had truncation steps. */
@@ -40,6 +41,12 @@ export const boundRecordSize = <T extends CollectorRecord>(record: T): T | undef
   draft._truncated = true
 
   const steps: Array<() => void> = [
+    // First: `payload` is the largest field and no alert reads it.
+    () => {
+      if (draft.payload) {
+        draft.payload = {}
+      }
+    },
     () => {
       if (draft.context) {
         draft.context = {}

@@ -164,6 +164,12 @@ export interface LogRecord extends RecordEnvelope {
    * second producer (an OTLP ingress) is what fills it.
    */
   scopeName?: string
+  /**
+   * Lake-only diagnostic detail, flattened to strings. The column ships one release before any producer
+   * writes it (a field with no Glue column is dropped at conversion), so the logger strips an author
+   * `payload` from both sinks until then.
+   */
+  payload?: Record<string, string>
 }
 
 /**

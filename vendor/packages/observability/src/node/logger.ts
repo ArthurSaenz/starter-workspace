@@ -5,7 +5,7 @@ import { getActiveSpanContext } from './active-span.js'
 import { ObservabilityBuffer } from './buffer.js'
 import { SEVERITY_NUMBER, SIGNAL } from './interfaces.js'
 import type { IObservabilityLogger, LogErrorDetails, LogLevel, LogRecord, LoggerOptions } from './interfaces.js'
-import { writeToPowertools } from './powertools-adapter.js'
+import { withoutPayload, writeToPowertools } from './powertools-adapter.js'
 import { redactContext, scrubText } from './redact.js'
 
 const LEVEL_WEIGHT: Record<LogLevel, number> = {
@@ -527,7 +527,8 @@ export class BufferedLogger implements IObservabilityLogger {
 
     const errorSource = (extra as { error?: unknown } | undefined)?.error
 
-    for (const [key, value] of Object.entries(extra ?? {})) {
+    // `payload` is skipped so an allow-list that admits the key cannot carry it into `context` either.
+    for (const [key, value] of Object.entries(withoutPayload(extra) ?? {})) {
       if (key !== 'error') {
         merged[key] = value
       }

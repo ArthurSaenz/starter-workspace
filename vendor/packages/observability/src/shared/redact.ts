@@ -24,8 +24,9 @@ const EMAIL_PLACEHOLDER = '[email]'
 /** Longest free text kept per field; generous for a stack trace, far below Firehose's 1000 KiB record. */
 export const MAX_SCRUB_TEXT_LENGTH = 32 * 1024
 const TEXT_TRUNCATED_MARKER = '…[truncated]'
+
 /** Longer than any single PII token (an RFC 5321 address tops out at 254). */
-const TRUNCATION_MARGIN = 256
+export const TRUNCATION_MARGIN = 256
 const PHONE_PLACEHOLDER = '[phone]'
 /** Identifier-shaped URL path segments collapse to this, so PII never persists in a route or span attribute. */
 const ID_PLACEHOLDER = ':id'

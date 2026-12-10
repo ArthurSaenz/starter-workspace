@@ -203,6 +203,10 @@
     {
       "name": "route",
       "type": "string"
+    },
+    {
+      "name": "payload",
+      "type": "map<string,string>"
     }
   ],
   "tables": {
@@ -225,7 +229,8 @@
       "serviceversion",
       "servicenamespace",
       "scopename",
-      "service"
+      "service",
+      "payload"
     ],
     "metrics": [
       "_v",

@@ -16,6 +16,25 @@ const POWERTOOLS_METHOD: Record<LogLevel, PowertoolsMethod> = {
 }
 
 /**
+ * `LogRecord.payload` is lake-only by design, and its column ships one release before any producer, so
+ * no sink may carry an author's `payload` yet. An extra left empty becomes `undefined`, so the line keeps
+ * the one-argument shape.
+ */
+const PAYLOAD_KEY = 'payload'
+
+export const withoutPayload = (extra: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
+  if (!extra || !Object.hasOwn(extra, PAYLOAD_KEY)) {
+    return extra
+  }
+
+  const rest = { ...extra }
+
+  Reflect.deleteProperty(rest, PAYLOAD_KEY)
+
+  return Object.keys(rest).length > 0 ? rest : undefined
+}
+
+/**
  * The one place a log line reaches the vendor logger, shared by the plain adapter and `BufferedLogger`'s
  * stdout write-through so CloudWatch output cannot diverge between them.
  *
@@ -27,9 +46,10 @@ export const writeToPowertools = (
   powertools: PowertoolsLogger,
   level: LogLevel,
   message: string,
-  extra?: Record<string, unknown>,
+  rawExtra?: Record<string, unknown>,
 ): void => {
   const method = POWERTOOLS_METHOD[level]
+  const extra = withoutPayload(rawExtra)
   const attributes = level === 'FATAL' ? { ...extra, lakeLevel: 'FATAL' } : extra
 
   if (attributes) {

@@ -17,6 +17,16 @@ describe('toAtRestRecord', () => {
     expect(out.context).toEqual({ viewid: 'v1', retries: '3', ok: 'true' })
   })
 
+  it('flattens a log payload map to string values with lowercase keys', () => {
+    const out = toAtRestRecord({
+      ...ENVELOPE,
+      signal: 'logs',
+      payload: { OrderId: 'o-1', attempts: 2, request: { pax: 3 } },
+    })
+
+    expect(out.payload).toEqual({ orderid: 'o-1', attempts: '2', request: '{"pax":3}' })
+  })
+
   it('normalizes metric dimensions, metadata and a scalar value', () => {
     const out = toAtRestRecord({
       ...ENVELOPE,

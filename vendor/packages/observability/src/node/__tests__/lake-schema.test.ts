@@ -45,6 +45,7 @@ const LOGS: Sample<LogRecord> = {
   context: { k: 'v' },
   serviceVersion: '1',
   scopeName: 'n',
+  payload: { k: 'v' },
 }
 
 const METRICS: Sample<MetricRecord> = {

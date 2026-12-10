@@ -38,6 +38,20 @@ describe('boundRecordSize', () => {
     expect(recordByteLength(bounded)).toBeLessThanOrEqual(1024 * 1024)
   })
 
+  it('drops payload FIRST, keeping context, when payload alone brings the record under the limit', () => {
+    const record = buildLog('payload', {
+      context: { blob: 'c'.repeat(600 * 1024) },
+      payload: { body: 'p'.repeat(600 * 1024) },
+    })
+
+    const bounded = boundRecordSize(record) as LogRecord
+
+    expect(bounded._truncated).toBe(true)
+    expect(bounded.payload).toEqual({})
+    expect(bounded.context).toEqual(record.context)
+    expect(recordByteLength(bounded)).toBeLessThanOrEqual(1000 * 1024)
+  })
+
   it('replaces an oversized message with the truncation marker', () => {
     const record = buildLog('bigmsg', { message: 'z'.repeat(2 * 1024 * 1024) })
 
