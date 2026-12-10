@@ -323,7 +323,7 @@ export interface LoggerOptions {
   serviceName: string
   logLevel?: LogLevel
   /**
-   * Person/payment key names, matched exactly and case-insensitively at ANY depth; a denied key survives
+   * Person/payment key names, matched exactly (ignoring case, `_`, `-`) at ANY depth; a denied key survives
    * as `[denied]`. Defaults to `DEFAULT_CONTEXT_DENY_LIST`; `[]` turns the names off, never the credential
    * class. Use SPECIFIC compound names — `name`/`id` blank everything.
    */

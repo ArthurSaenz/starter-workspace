@@ -58,6 +58,10 @@ const DENIED_KEYS = [
   'x-api-key',
   'firstName',
   'passport',
+  'card_number',
+  'phone_number',
+  'session_id',
+  'pin',
 ]
 
 const withDeniedKeys = (): Record<string, string> => {

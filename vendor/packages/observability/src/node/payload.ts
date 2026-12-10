@@ -12,7 +12,7 @@ import {
   scrubText,
   stripUrlQuery,
 } from '../shared/redact.js'
-import { isDeniedKey, toLowerKeySet } from './redact.js'
+import { isDeniedKey, toDenyKeySet } from './redact.js'
 
 export type PayloadBodyKind = 'json' | 'form' | 'xml' | 'text' | 'binary'
 
@@ -32,7 +32,7 @@ export interface PayloadWalkStats {
 }
 
 export interface RedactPayloadOptions {
-  /** Exact, case-insensitive person/payment key names. Defaults to `PAYLOAD_PERSON_DENY_LIST`. */
+  /** Exact person/payment key names, ignoring case, `_` and `-`. Defaults to `PAYLOAD_PERSON_DENY_LIST`. */
   personDenyList?: readonly string[]
   stats?: PayloadWalkStats
 }
@@ -54,7 +54,7 @@ const STRING_TRUNCATED_SUFFIX = '…[truncated]'
 const OVER_TOTAL_BUDGET = '[dropped: payload budget]'
 
 /**
- * Exact names, matched case-insensitively. A copy of the logger's `DEFAULT_CONTEXT_DENY_LIST` minus the
+ * Exact names, matched ignoring case, `_` and `-`. A copy of the logger's `DEFAULT_CONTEXT_DENY_LIST` minus the
  * request carriers (`event`, `body`, `headers`: here they ARE the payload). A copy, not an import: the
  * logger will import this file, and importing the logger back would close a cycle. The drift is pinned
  * by a test.
@@ -97,6 +97,7 @@ export const PAYLOAD_PERSON_DENY_LIST: readonly string[] = [
   'email',
   'emails',
   'phone',
+  'phoneNumber',
 ]
 
 const ENTRY_PARTS = ['method', 'url', 'status', 'headers', 'body'] as const
@@ -203,7 +204,7 @@ const MAX_SCRUB_WINDOW = MAX_SCRUB_TEXT_LENGTH - TRUNCATION_MARGIN
 const URL_WINDOW = PAYLOAD_ENTRY_BUDGET_BYTES + TRUNCATION_MARGIN
 const QUERY_OR_FRAGMENT = /[?#]/
 
-const DEFAULT_PERSON_DENY_SET = toLowerKeySet(PAYLOAD_PERSON_DENY_LIST)
+const DEFAULT_PERSON_DENY_SET = toDenyKeySet(PAYLOAD_PERSON_DENY_LIST)
 
 /** JSON drops these in objects and writes `null` in arrays; the walk does the same. */
 const isOmittable = (value: unknown): boolean => {
@@ -570,7 +571,7 @@ export const redactPayload = (
   const result = Object.create(null) as Record<string, string>
 
   try {
-    const personDeny = options.personDenyList ? toLowerKeySet(options.personDenyList) : DEFAULT_PERSON_DENY_SET
+    const personDeny = options.personDenyList ? toDenyKeySet(options.personDenyList) : DEFAULT_PERSON_DENY_SET
     let usedBytes = 0
 
     for (const name of Object.keys(entries)) {

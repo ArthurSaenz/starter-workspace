@@ -8,6 +8,7 @@ import type {
   LogExtraWithError,
   LogLevelName,
   ObservabilityLoggerContract,
+  SdkPersistentKey,
   SdkPersistentKeys,
 } from './logger-contract.js'
 
@@ -39,6 +40,33 @@ export const withoutPayload = (extra: object | undefined): Record<string, unknow
   Reflect.deleteProperty(rest, PAYLOAD_KEY)
 
   return Object.keys(rest).length > 0 ? rest : undefined
+}
+
+// Any other persistent attribute is the caller's (`appendKeys` typed `any`) and would reach every later
+// line unreviewed; Powertools' own Lambda-context fields live outside the persistent attributes.
+export const SDK_PERSISTENT_KEY_SET: ReadonlySet<string> = new Set<SdkPersistentKey>([
+  'awsRequestId',
+  'functionName',
+  'traceId',
+  'requestId',
+  'method',
+])
+
+/** Powertools stamps an appended key on every later line, children's included, so the filter runs before it. */
+export const pickSdkPersistentKeys = (keys: unknown): SdkPersistentKeys => {
+  const picked: Record<string, unknown> = {}
+
+  try {
+    for (const [key, value] of Object.entries(keys as object)) {
+      if (SDK_PERSISTENT_KEY_SET.has(key)) {
+        picked[key] = value
+      }
+    }
+  } catch {
+    // A null or hostile argument appends nothing rather than throwing into the caller.
+  }
+
+  return picked as SdkPersistentKeys
 }
 
 /**
@@ -106,7 +134,7 @@ export class PowertoolsLoggerAdapter<TSeverity = number> implements Observabilit
   }
 
   appendKeys(keys: SdkPersistentKeys): void {
-    this.#pt.appendKeys(keys)
+    this.#pt.appendKeys(pickSdkPersistentKeys(keys))
   }
 
   resetKeys(): void {

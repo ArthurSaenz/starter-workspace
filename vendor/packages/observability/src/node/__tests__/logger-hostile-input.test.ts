@@ -145,17 +145,25 @@ describe('a log call never breaks the request it observes', () => {
     expect(buffer.drain()).toHaveLength(1)
   })
 
-  it('renders Map and Set contents instead of naming the type and losing the data', () => {
+  it('walks Map and Set contents, with the key deny rules, instead of losing the data', () => {
     const buffer = new ObservabilityBuffer()
     const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('query', { data: { seen: new Set(['a', 'b']), meta: new Map([['k', 'v']]) } })
+    logger.info('query', {
+      data: {
+        seen: new Set(['a', 'b']),
+        meta: new Map([
+          ['k', 'v'],
+          ['password', 'hunter2'],
+        ]),
+      },
+    })
 
     const [record] = buffer.drain() as StoredRecord[]
     const data = (record?.context as { data?: { seen?: unknown; meta?: unknown } })?.data
 
-    expect(data?.seen).toBe('["a","b"]')
-    expect(data?.meta).toBe('[["k","v"]]')
+    expect(data?.seen).toEqual(['a', 'b'])
+    expect(data?.meta).toEqual({ k: 'v', password: '[denied]' })
   })
 })
 

@@ -5,8 +5,13 @@ import { getActiveSpanContext } from './active-span.js'
 import { ObservabilityBuffer } from './buffer.js'
 import { SEVERITY_NUMBER, SIGNAL } from './interfaces.js'
 import type { IObservabilityLogger, LogLevel, LogRecord, LoggerOptions } from './interfaces.js'
-import type { LogExtra, LogExtraWithError, SdkPersistentKey, SdkPersistentKeys } from './logger-contract.js'
-import { withoutPayload, writeToPowertools } from './powertools-adapter.js'
+import type { LogExtra, LogExtraWithError, SdkPersistentKeys } from './logger-contract.js'
+import {
+  SDK_PERSISTENT_KEY_SET,
+  pickSdkPersistentKeys,
+  withoutPayload,
+  writeToPowertools,
+} from './powertools-adapter.js'
 import { redactContext, scrubText } from './redact.js'
 import { UNSERIALIZABLE, normalizeError, scrubErrorDetails, toSafeError, toText } from './safe-error.js'
 
@@ -57,21 +62,11 @@ export const SDK_CONTEXT_KEYS: readonly string[] = [
 
 const SDK_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SDK_CONTEXT_KEYS)
 
-// Any other persistent attribute is the caller's (`appendKeys` typed `any`) and would reach the lake
-// unreviewed; Powertools' own Lambda-context fields live outside the persistent attributes.
-const SDK_PERSISTENT_KEY_SET: ReadonlySet<string> = new Set<SdkPersistentKey>([
-  'awsRequestId',
-  'functionName',
-  'traceId',
-  'requestId',
-  'method',
-])
-
 /** Public-call keys that stay at the top of the lake context; `error` and `payload` have their own fields. */
 const PUBLIC_TOP_LEVEL_KEYS: ReadonlySet<string> = new Set(['severity'])
 
 /**
- * The person/payment class: keys blanked to `[denied]` at any depth, by exact name, case-insensitively.
+ * The person/payment class: keys blanked to `[denied]` at any depth, by exact name, ignoring case, `_` and `-`.
  * Request carriers hold raw input; the rest is customer data. `email` and `phone` are listed although
  * `scrubText` masks them by shape: a shape check misses a contact in an unusual format. `clientDetails`
  * and `passengers` are denied whole because their items carry a bare `name`, and denying `name` itself
@@ -118,6 +113,7 @@ export const DEFAULT_CONTEXT_DENY_LIST: readonly string[] = [
   'email',
   'emails',
   'phone',
+  'phoneNumber',
 ]
 
 /**
@@ -445,10 +441,12 @@ export class BufferedLogger<TSeverity = number> implements IObservabilityLogger<
   }
 
   appendKeys(keys: SdkPersistentKeys): void {
-    for (const key of Object.keys(keys)) {
+    const picked = pickSdkPersistentKeys(keys)
+
+    for (const key of Object.keys(picked)) {
       this.#appendedKeys.add(key)
     }
-    this.#powertools.appendPersistentKeys(keys)
+    this.#powertools.appendPersistentKeys(picked)
   }
 
   resetKeys(): void {

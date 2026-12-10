@@ -64,6 +64,7 @@ is a type error, not a silent default.
   - Caller keys go under `data`; any other top-level key is a type error.
   - `payload` (named `PayloadEntry`s) is typed now; both sinks drop it until the producer release.
   - `appendKeys` takes only `SdkPersistentKey`s: `awsRequestId, functionName, traceId, requestId, method`.
+    Any other key is dropped at runtime too, before Powertools stamps it on later lines.
 - `SDK_CONTEXT_KEYS` (exported from `./node`) — the top-level lake `context` keys besides `data`: what the
   SDK's own lines write, plus `severity` and the `functionName` persistent key.
 - `new BufferedLogger(options, buffer?)` directly: `redactionDenyList` defaults to
@@ -93,9 +94,10 @@ is a type error, not a silent default.
 - Lake `context` = SDK keys + `data` + `severity`. For a caller typed `any`, a top-level key the type does
   not name folds into `context.data.<key>`; a `data` that is not a plain object becomes `context.data.extra`.
   `data`'s own key wins a clash. Folding is lake-only: the CloudWatch line keeps the caller's shape.
-- Every `Error` in a log argument becomes `{name, message, cause, stack, httpStatus, httpMethod, httpUrl}`
-  before either sink: top-level always, nested to depth 4 within 500 nodes. Past that, the lake copy still
-  gets the same shape.
+- Every `Error` in a log argument becomes `{name, message, cause, stack, httpStatus, httpMethod, httpUrl}`.
+  CloudWatch: up to 5 keys down (`data.a.b.c.err`) within 500 visited nodes; past either cap the line
+  carries what Powertools serialises. Lake: at every depth (a branch past 16 levels is `[truncated]`).
+  A non-Error `cause` is stringified without `config`, `request`, `response`, `headers`, `data`, `body`.
 - Env (set from `packages/serverless-config/serverless.common.yml` per stage): `OBS_FIREHOSE_NAME`,
   `OBS_LOG_LEVEL`, `OBS_SAMPLE_RATE` (0..1, head sampling).
 - Span budget env (same file, `custom.obs` keys `spanBudget`, `slowSpanMs`, `slowSpanCap`, `inboundW3cOnly`):
@@ -170,13 +172,15 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
   listed top-level keys, a deny-list replaces matching keys at any depth, `scrubText` runs on the rest.
 - Node (`src/node/logger.ts`): no allow-list. The closed shape bounds the top level (§3 Behaviour), and a
   deny-list runs at any depth of `context` and `payload` (one classifier, `isDeniedKey` in `src/node/redact.ts`):
-  - Credential class: lower-case the key, strip `_` and `-`; denied if it contains `secret`, `token`,
-    `password`, `passwd`, `apikey`, `signature`, `credential`, `cvv`, `cvc`, `authorization` or `cookie`.
-    Exceptions: `tokencount`, `pagetoken`, `nexttoken`, `tokentype`. No opt-out.
-  - Person and payment class: exact name, case-insensitive, from `redactionDenyList` (default
+  - Both classes compare the key lower-cased with `_` and `-` removed: `card_number` matches `cardNumber`.
+  - Credential class: denied if the key contains `secret`, `token`, `password`, `passwd`, `apikey`,
+    `signature`, `credential`, `cvv`, `cvc`, `authorization`, `cookie`, `sessionid`, `privatekey`,
+    `accesskey` or `bearer`, or is exactly `pin` or `otp`. Exceptions: `tokencount`, `pagetoken`,
+    `nexttoken`, `tokentype`. No opt-out.
+  - Person and payment class: exact name from `redactionDenyList` (default
     `DEFAULT_CONTEXT_DENY_LIST`: names, documents, birth dates, addresses, contacts, IPs, card fields and
     request carriers). `[]` turns this class off. A bare `name` key is not denied.
-  - A denied value becomes `[denied]`.
+  - A denied value becomes `[denied]`. A `Map` is walked as an object of its entries, a `Set` as an array.
 - `ipHash` needs `OBS_IP_HASH_SALT` (SSM `/<project>/observability/ip_hash_salt`); absent = no `ipHash`.
 
 ## 8. Deploy

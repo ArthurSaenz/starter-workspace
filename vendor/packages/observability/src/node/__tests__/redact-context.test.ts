@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { redactContext } from '../redact.js'
+import { DEFAULT_CONTEXT_DENY_LIST } from '../logger.js'
+import { isDeniedKey, redactContext, toDenyKeySet } from '../redact.js'
 
 describe('redactContext', () => {
   it('redactContext deep-scrubs nested arrays and object leaves', () => {
@@ -70,5 +71,88 @@ describe('redactContext', () => {
     const result = redactContext({ pan: 4111111111111111, epochMs: 1700000000000, small: 42 })
 
     expect(result).toEqual({ pan: '[redacted]', epochMs: 1700000000000, small: 42 })
+  })
+})
+
+describe('redactContext — Map and Set values', () => {
+  it('denies a key inside a Map by name', () => {
+    const result = redactContext(
+      {
+        m: new Map([
+          ['password', 'hunter2'],
+          ['city', 'Paris'],
+        ]),
+      },
+      undefined,
+      [],
+    )
+
+    expect(result).toEqual({ m: { password: '[denied]', city: 'Paris' } })
+  })
+
+  it('denies a person key inside a Map and names a non-string key by its text', () => {
+    const result = redactContext(
+      {
+        m: new Map<unknown, unknown>([
+          ['email', 'x'],
+          [1, 'a@b.com'],
+        ]),
+      },
+      undefined,
+      ['email'],
+    )
+
+    expect(result).toEqual({ m: { email: '[denied]', 1: '[email]' } })
+  })
+
+  it('scrubs a Set as an array', () => {
+    expect(redactContext({ s: new Set(['a@b.com', 'plain']) })).toEqual({ s: ['[email]', 'plain'] })
+  })
+
+  it('marks a Map that contains itself as a cycle', () => {
+    const map = new Map<string, unknown>()
+
+    map.set('self', map)
+
+    expect(redactContext({ m: map })).toEqual({ m: { self: '[cycle]' } })
+  })
+
+  it('marks a Map whose iterator throws as unserializable, without throwing', () => {
+    class HostileMap extends Map<string, string> {
+      override [Symbol.iterator](): MapIterator<[string, string]> {
+        throw new Error('hostile')
+      }
+    }
+
+    expect(redactContext({ m: new HostileMap([['a', 'b']]) })).toEqual({ m: '[unserializable]' })
+  })
+})
+
+describe('isDeniedKey — one normalised key for both classes', () => {
+  const personDeny = toDenyKeySet(DEFAULT_CONTEXT_DENY_LIST)
+
+  it.each([
+    'card_number',
+    'passport_number',
+    'date_of_birth',
+    'id_number',
+    'first-name',
+    'phoneNumber',
+    'phone_number',
+    'sessionId',
+    'session_id',
+    'privateKey',
+    'accessKeyId',
+    'bearer',
+    'pin',
+    'PIN',
+    'otp',
+    'cvv2',
+  ])('denies %s', (key) => {
+    expect(isDeniedKey(key, personDeny)).toBe(true)
+  })
+
+  it.each(['shipping', 'mapping', 'pageToken', 'name', 'optional'])('keeps %s', (key) => {
+    expect(isDeniedKey(key, personDeny)).toBe(false)
   })
 })

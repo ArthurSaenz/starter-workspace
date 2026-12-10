@@ -106,6 +106,18 @@ describe('a failed outbound call never puts its credentials or body in either si
     expect(lake?.error?.cause).toBe('{"status":200}')
   })
 
+  it('drops a response and its body from a non-Error cause, in both sinks', () => {
+    const cause = { response: { body: 'BODYSECRET', status: 500 }, attempt: { body: 'BODYSECRET', try: 2 } }
+    const { cloudWatchExtra, lake } = emit({ error: new Error('supplier failed', { cause }) })
+    const cloudWatchCause = (cloudWatchExtra as { error?: { cause?: string } } | undefined)?.error?.cause
+
+    for (const stringified of [cloudWatchCause, lake?.error?.cause]) {
+      expect(stringified).toBe('{"attempt":{"try":2}}')
+      expect(stringified).not.toContain('BODYSECRET')
+      expect(stringified).not.toContain('"response"')
+    }
+  })
+
   it('sanitizes an error passed as the whole extra or under another key', () => {
     expect(emit(axiosError()).cloudWatch).not.toContain(TOKEN)
     expect(emit({ err: axiosError() }).cloudWatch).not.toContain(TOKEN)

@@ -3,7 +3,7 @@
 // hostile-payload hardening (sparse arrays, throwing getters, `__proto__`) and the deny-list, none of
 // which the browser tier has or wants.
 import { scrubNumericLeaf, scrubText, stripUrlQuery as stripUrlQueryStrict } from '../shared/redact.js'
-import { toSafeError } from './safe-error.js'
+import { toSafeError, toText } from './safe-error.js'
 
 export { scrubText } from '../shared/redact.js'
 
@@ -24,33 +24,38 @@ const CREDENTIAL_KEY_FRAGMENTS = [
   'cvc',
   'authorization',
   'cookie',
+  'sessionid',
+  'privatekey',
+  'accesskey',
+  'bearer',
 ] as const
 
+// Too short to be fragments: `pin` would blank `shipping` and `mapping`.
+const CREDENTIAL_EXACT_KEYS = new Set(['pin', 'otp'])
 // Pagination and accounting keys that the substring rule would otherwise blank.
 const CREDENTIAL_KEY_EXCEPTIONS = new Set(['tokencount', 'pagetoken', 'nexttoken', 'tokentype'])
 const KEY_SEPARATORS = /[_-]/g
 
-export const toLowerKeySet = (keys: readonly string[]): ReadonlySet<string> => {
-  return new Set(
-    keys.map((key) => {
-      return key.toLowerCase()
-    }),
-  )
+const normaliseKey = (key: string): string => {
+  return key.toLowerCase().replace(KEY_SEPARATORS, '')
+}
+
+export const toDenyKeySet = (keys: readonly string[]): ReadonlySet<string> => {
+  return new Set(keys.map(normaliseKey))
 }
 
 /**
- * The one key classifier for lake context and payload. Person/payment class: an exact name from
- * `personDeny` (lower-cased). Credential class: the lower-cased key without `_`/`-` contains a fragment,
- * minus the exact exceptions; it has no opt-out, because no caller has a reason to log a secret.
+ * The one key classifier for lake context and payload. Both classes compare the key lower-cased and
+ * without `_`/`-`, so `card_number` meets `cardNumber`. Person/payment class: an exact name from
+ * `personDeny` (built by `toDenyKeySet`). Credential class: an exact short name, or a fragment minus the
+ * exact exceptions; it has no opt-out, because no caller has a reason to log a secret.
  */
 export const isDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
-  const lower = key.toLowerCase()
+  const normalised = normaliseKey(key)
 
-  if (personDeny.has(lower)) {
+  if (personDeny.has(normalised) || CREDENTIAL_EXACT_KEYS.has(normalised)) {
     return true
   }
-
-  const normalised = lower.replace(KEY_SEPARATORS, '')
 
   if (CREDENTIAL_KEY_EXCEPTIONS.has(normalised)) {
     return false
@@ -111,12 +116,8 @@ const safeEntries = (value: object): [string, unknown][] | undefined => {
 
 /** Best-effort text for an object with no enumerable own properties, so it does not reach the lake as `{}`. */
 const renderOpaque = (value: object): string | undefined => {
-  // Whole body guarded: prototype reads, `String()` and iterators all run user code.
+  // Whole body guarded: prototype reads and `String()` run user code.
   try {
-    if (value instanceof Map || value instanceof Set) {
-      return JSON.stringify([...value])
-    }
-
     if (value instanceof Date) {
       return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
     }
@@ -130,6 +131,39 @@ const renderOpaque = (value: object): string | undefined => {
     return String(value)
   } catch {
     return undefined
+  }
+}
+
+/** Null prototype for the same reason as `redactContext`'s accumulator: a `__proto__` key must stay an entry. */
+const collectionToPlain = (value: Map<unknown, unknown> | Set<unknown>): Record<string, unknown> | unknown[] => {
+  if (value instanceof Set) {
+    return [...value]
+  }
+
+  const plain = Object.create(null) as Record<string, unknown>
+
+  for (const [key, nested] of value) {
+    plain[typeof key === 'string' ? key : toText(key)] = nested
+  }
+
+  return plain
+}
+
+/** Same depth as the collection itself: the conversion adds no level of its own. */
+const scrubCollection = (
+  value: Map<unknown, unknown> | Set<unknown>,
+  seen: WeakSet<object>,
+  scrubPlain: (plain: Record<string, unknown> | unknown[]) => unknown,
+): unknown => {
+  seen.add(value)
+
+  try {
+    return scrubPlain(collectionToPlain(value))
+  } catch {
+    // The iterators run user code (a subclass, a patched `entries`).
+    return UNSERIALIZABLE
+  } finally {
+    seen.delete(value)
   }
 }
 
@@ -183,7 +217,14 @@ const deepScrub = (
     }
   }
 
-  // `Object.entries` is EMPTY for `Date`/`ObjectId`/`Map`/`Set`/`RegExp`/`Error`, which then serialise to `{}`.
+  // Converted, not rendered as text: a Map's string-keyed entries must meet the key deny rules too.
+  if (value instanceof Map || value instanceof Set) {
+    return scrubCollection(value, seen, (plain) => {
+      return deepScrub(plain, seen, depth, personDeny)
+    })
+  }
+
+  // `Object.entries` is EMPTY for `Date`/`ObjectId`/`RegExp`/`Error`, which then serialise to `{}`.
 
   const entries = safeEntries(value)
 
@@ -226,7 +267,7 @@ export const redactContext = (
   // the entry vanishes silently. Reachable, because `JSON.parse` does create a real own `__proto__`.
   const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>
 
-  const personDeny = denyList ? toLowerKeySet(denyList) : undefined
+  const personDeny = denyList ? toDenyKeySet(denyList) : undefined
 
   for (const [key, value] of safeEntries(context) ?? []) {
     if (allowList && !allowList.includes(key)) {

@@ -1,13 +1,13 @@
-// One Error-to-plain-data conversion for both sinks: the logger's error walk (CloudWatch and lake) and
-// `deepScrub` (lake context) call it, so an Error at any depth leaves the process in one shape.
+// One Error-to-plain-data conversion for both sinks: the logger's error walk (CloudWatch and lake, within
+// its depth and node caps) and `deepScrub` (lake context, every depth) call it, so a converted Error has one shape.
 import { scrubText } from '../shared/redact.js'
 import type { LogErrorDetails } from './interfaces.js'
 
 /**
- * Dropped at any depth of a non-Error cause: callers attach whole HTTP responses as `cause`
- * (alp-connector.ts), whose `data` held the supplier's access_token and whose `config` holds its headers.
+ * Dropped at any depth of a non-Error cause: callers attach whole HTTP responses (or an object holding
+ * one) as `cause`, whose `data`/`body` held the supplier's access_token and whose `config` holds its headers.
  */
-const HTTP_PAYLOAD_KEYS = new Set(['config', 'request', 'headers', 'data'])
+const HTTP_PAYLOAD_KEYS = new Set(['config', 'request', 'response', 'headers', 'data', 'body'])
 
 export const UNSERIALIZABLE = '[unserializable]'
 const CYCLE = '[cycle]'
