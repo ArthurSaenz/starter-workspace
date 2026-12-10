@@ -59,7 +59,7 @@ useLayerExpected()
 
 describe('golden cross-signal / cross-tier join (SDK-produced records)', () => {
   it('one traceId joins the SDK-emitted log + metric with a FE event + span; dedup avoids double-count', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId() })

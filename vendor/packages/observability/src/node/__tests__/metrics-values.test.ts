@@ -76,7 +76,7 @@ useLayerExpected()
 
 describe('metric value normalization', () => {
   it('stores a scalar addMetric as a number[]', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -91,7 +91,7 @@ describe('metric value normalization', () => {
   })
 
   it('appends repeated same-name adds into one record before flush', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('latency', METRIC_UNIT.Milliseconds, METRIC_KIND.Histogram, 10)
@@ -108,7 +108,7 @@ describe('metric value normalization', () => {
   })
 
   it('drops a metric with unserializable dimensions instead of throwing into the handler', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const cyclic: { self?: unknown } = {}
 
     cyclic.self = cyclic
@@ -132,7 +132,7 @@ describe('metric value normalization', () => {
 
 describe('metric namespace', () => {
   it('emits the configured namespace on every MetricRecord', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -148,7 +148,7 @@ describe('metric namespace', () => {
 
 describe('metric value cap', () => {
   it('stops appending past the cap and counts the dropped values', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
     const buffer = metrics.buffer
     const total = 1005
@@ -167,7 +167,7 @@ describe('metric value cap', () => {
 })
 
 const newObservability = (): Observability => {
-  return new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  return new Observability({ serviceName: 'orders', namespace: 'acme' })
 }
 
 /** Fills through the buffer, not the logger, so no log-level gate decides what lands. Synchronous on purpose: an `await` lets the mid-run slice drain the buffer and the fill is undone. */

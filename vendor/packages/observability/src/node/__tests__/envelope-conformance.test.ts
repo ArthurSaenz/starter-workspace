@@ -137,11 +137,11 @@ useLayerExpected()
 
 describe('sDK-emitted record envelope', () => {
   it('logRecord and MetricRecord pass the canonical envelope + per-signal rules', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId(), requestId: 'req-1', method: 'createOrder' })
-      obs.logger.info('Order created', { orderId: 'ord_123' })
+      obs.logger.info('Order created', { data: { orderId: 'ord_123' } })
       obs.metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1, {
         dimensions: { region: 'eu-west-1', dealType: 'RoundTrip' },
         metadata: { orderId: 'ord_123' },

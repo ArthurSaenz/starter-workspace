@@ -11,7 +11,7 @@ import { parseTraceparent } from './trace-bridge.js'
 export const TIMEOUT_FLUSH_MARGIN_MS = 3000
 
 /** Wraps a raw Lambda handler with first-party observability, no middy. `obs` is module-scoped (one shared buffer per warm container). */
-export const withObservability = (obs: Observability) => {
+export const withObservability = <TSeverity>(obs: Observability<TSeverity>) => {
   return <TEvent, TResult>(
     handler: (event: TEvent, context: Context) => Promise<TResult>,
   ): ((event: TEvent, context: Context) => Promise<TResult>) => {

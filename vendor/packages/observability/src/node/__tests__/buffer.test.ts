@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe('buffer sharing and level gating', () => {
   it('shares one buffer between logger and metrics via the facade', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     expect(obs.logger.buffer).toBe(obs.metrics.buffer)
   })

@@ -22,3 +22,23 @@ export const captureStderr = (emit: () => void): string[] => {
 
   return lines
 }
+
+/** `captureStderr` across an `await`, for a line written inside an async handler. */
+export const captureStderrAsync = async (emit: () => Promise<unknown>): Promise<string[]> => {
+  const lines: string[] = []
+  const original = process.stderr.write.bind(process.stderr)
+
+  process.stderr.write = (chunk: unknown): boolean => {
+    lines.push(String(chunk))
+
+    return true
+  }
+
+  try {
+    await emit()
+  } finally {
+    process.stderr.write = original
+  }
+
+  return lines
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ObservabilityBuffer } from '../buffer.js'
-import { BufferedLogger } from '../logger.js'
+import { BufferedLogger, emitSdkLine } from '../logger.js'
 import { captureStderr } from './capture-stderr.js'
 import { useLayerExpected } from './layer-env.js'
 
@@ -11,8 +11,8 @@ interface StoredLog {
 
 const RESERVED_KEY_WARNING = 'reserved key'
 
-// The 22 handlers' catch block. Its free-text detail used to ride as `message`, a Powertools reserved
-// key: dropped from CloudWatch with a WARN line of its own, and off the lake allow-list too.
+// The handler-kit catch block (`logLambdaError`), written through the SDK path. Its free-text detail used
+// to ride as `message`, a Powertools reserved key: dropped from CloudWatch with a WARN line of its own.
 describe('the handlers `Lambda error` line', () => {
   useLayerExpected()
 
@@ -21,7 +21,7 @@ describe('the handlers `Lambda error` line', () => {
     const logger = new BufferedLogger({ serviceName: 'orders', redactionDenyList: [] }, buffer)
 
     const lines = captureStderr(() => {
-      logger.error('Lambda error', extra)
+      emitSdkLine(logger, 'ERROR', 'Lambda error', extra)
     })
 
     return { lines, record: buffer.drain()[0] as StoredLog | undefined }

@@ -4,9 +4,11 @@ import type { Context } from 'aws-lambda'
 import { getActiveSpanContext } from './active-span.js'
 import { ObservabilityBuffer } from './buffer.js'
 import { SEVERITY_NUMBER, SIGNAL } from './interfaces.js'
-import type { IObservabilityLogger, LogErrorDetails, LogLevel, LogRecord, LoggerOptions } from './interfaces.js'
+import type { IObservabilityLogger, LogLevel, LogRecord, LoggerOptions } from './interfaces.js'
+import type { LogExtra, LogExtraWithError, SdkPersistentKey, SdkPersistentKeys } from './logger-contract.js'
 import { withoutPayload, writeToPowertools } from './powertools-adapter.js'
 import { redactContext, scrubText } from './redact.js'
+import { UNSERIALIZABLE, normalizeError, scrubErrorDetails, toSafeError, toText } from './safe-error.js'
 
 const LEVEL_WEIGHT: Record<LogLevel, number> = {
   DEBUG: 0,
@@ -27,11 +29,12 @@ const MAX_GATING_WEIGHT = LEVEL_WEIGHT.ERROR
 const PROMOTED_KEYS = new Set(['traceId', 'requestId', 'awsRequestId', 'method'])
 
 /**
- * The `LogRecord.context` keys every project admits: the ones this package writes itself. A project's
- * own keys go in `ObservabilityConfig.contextAllowList`, appended to these — adding one is a reviewed change.
+ * The top-level `LogRecord.context` keys besides `data`: what the SDK's own lines write (handler-kit),
+ * the routing `severity`, and the one persistent key that is not promoted. A public log call cannot put
+ * any other key at the top — the closed `LogExtra` type, and at runtime the fold into `data`.
  * None can hold PII: each is a number, a closed set, a code location, or free text that `scrubText` masks.
  */
-export const BASE_CONTEXT_ALLOW_LIST: readonly string[] = [
+export const SDK_CONTEXT_KEYS: readonly string[] = [
   'awsRequestId',
   // Stamped by the domain base class on every child logger (a method name, never caller data); without it
   // every service-layer line would lose the one key that says where it came from.
@@ -40,7 +43,7 @@ export const BASE_CONTEXT_ALLOW_LIST: readonly string[] = [
   // Without them that ERROR row reached the lake as `message="Lambda error"`, `error=NULL`, saying nothing.
   'httpErrorCode',
   'errorType',
-  // The same line's `retErr.message` — free text, admitted only because every context string goes through
+  // The mapped error's message — free text, kept only because every context string goes through
   // `scrubText` (`redactContext`), like `error.message`. Not `message`: a Powertools reserved key, dropped
   // from the CloudWatch line with a WARN.
   'errorMessage',
@@ -52,11 +55,27 @@ export const BASE_CONTEXT_ALLOW_LIST: readonly string[] = [
   'outcome',
 ]
 
+const SDK_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SDK_CONTEXT_KEYS)
+
+// Any other persistent attribute is the caller's (`appendKeys` typed `any`) and would reach the lake
+// unreviewed; Powertools' own Lambda-context fields live outside the persistent attributes.
+const SDK_PERSISTENT_KEY_SET: ReadonlySet<string> = new Set<SdkPersistentKey>([
+  'awsRequestId',
+  'functionName',
+  'traceId',
+  'requestId',
+  'method',
+])
+
+/** Public-call keys that stay at the top of the lake context; `error` and `payload` have their own fields. */
+const PUBLIC_TOP_LEVEL_KEYS: ReadonlySet<string> = new Set(['severity'])
+
 /**
- * Keys blanked to `[denied]` at any depth, case-insensitively. Request carriers hold raw input;
- * the rest is customer data that no pattern can recognise (an email or a phone needs no entry here:
- * `scrubText` masks those by shape). `clientDetails` and `passengers` are denied whole because their
- * items carry a bare `name`, and denying `name` itself would blank every hotel and product name.
+ * The person/payment class: keys blanked to `[denied]` at any depth, by exact name, case-insensitively.
+ * Request carriers hold raw input; the rest is customer data. `email` and `phone` are listed although
+ * `scrubText` masks them by shape: a shape check misses a contact in an unusual format. `clientDetails`
+ * and `passengers` are denied whole because their items carry a bare `name`, and denying `name` itself
+ * would blank every hotel and product name. Credentials need no entry: `isDeniedKey` matches them by fragment.
  */
 export const DEFAULT_CONTEXT_DENY_LIST: readonly string[] = [
   'event',
@@ -91,6 +110,14 @@ export const DEFAULT_CONTEXT_DENY_LIST: readonly string[] = [
   'address',
   'fullAddress',
   'cityAddress',
+  'sourceIp',
+  'ip',
+  'clientIp',
+  'cardNumber',
+  'expiry',
+  'email',
+  'emails',
+  'phone',
 ]
 
 /**
@@ -127,129 +154,7 @@ const createCloudWatchLogger = (serviceName: string): PowertoolsLogger => {
   return powertools
 }
 
-/**
- * Dropped at any depth of a non-Error cause: callers attach whole HTTP responses as `cause`
- * (alp-connector.ts), whose `data` held the supplier's access_token and whose `config` holds its headers.
- */
-const HTTP_PAYLOAD_KEYS = new Set(['config', 'request', 'headers', 'data'])
-
-const UNSERIALIZABLE = '[unserializable]'
-const CYCLE = '[cycle]'
-
-/** `String()` runs user code (`toString`, `Symbol.toPrimitive`) and throws on a null-prototype object. */
-const toText = (value: unknown): string => {
-  try {
-    return String(value)
-  } catch {
-    return UNSERIALIZABLE
-  }
-}
-
-/**
- * `JSON.stringify` throws on a cycle or a BigInt and returns `undefined` for a function/symbol — any of
- * which, unguarded, escaped `logger.error()` INTO the customer handler. The visited set also flags a
- * shared non-cyclic reference as `[cycle]`; acceptable for a diagnostic `cause` string.
- */
-const stringifyCause = (cause: unknown): string => {
-  try {
-    const seen = new WeakSet<object>()
-
-    const json = JSON.stringify(cause, (key, value: unknown) => {
-      if (HTTP_PAYLOAD_KEYS.has(key)) {
-        return undefined
-      }
-      if (typeof value === 'bigint') {
-        return value.toString()
-      }
-      if (value && typeof value === 'object') {
-        if (seen.has(value)) {
-          return CYCLE
-        }
-        seen.add(value)
-      }
-
-      return value
-    })
-
-    return json ?? toText(cause)
-  } catch {
-    return toText(cause)
-  }
-}
-
-/** Bounds a wrapper loop or a pathological chain; each level costs one `name: message` segment. */
-const MAX_CAUSE_DEPTH = 3
-
-/**
- * An `Error` cause is described by its name and message only, never `JSON.stringify`: an AxiosError's
- * `toJSON()` returns the request config, i.e. the supplier's Authorization header and the request body.
- */
-const describeCause = (cause: unknown, depth: number): string => {
-  if (typeof cause === 'string') {
-    return cause
-  }
-  if (!(cause instanceof Error)) {
-    return stringifyCause(cause)
-  }
-
-  const line = `${toText(cause.name)}: ${toText(cause.message)}`
-
-  if (cause.cause === undefined || depth >= MAX_CAUSE_DEPTH) {
-    return line
-  }
-
-  return `${line} <- ${describeCause(cause.cause, depth + 1)}`
-}
-
-const errorFromInstance = (error: Error): LogErrorDetails => {
-  const details: LogErrorDetails = { name: toText(error.name), message: toText(error.message) }
-
-  if (error.stack) {
-    details.stack = toText(error.stack)
-  }
-  if (error.cause !== undefined) {
-    details.cause = describeCause(error.cause, 1)
-  }
-
-  return details
-}
-
-/** Single choke point for scrubbing `error` fields — `cause` bypasses the context allow-list, so an unscrubbed one is unretractable from the 180-day lake. */
-const scrubErrorDetails = (error: LogErrorDetails): LogErrorDetails => {
-  error.message = scrubText(error.message)
-
-  if (error.stack) {
-    error.stack = scrubText(error.stack)
-  }
-  if (error.cause) {
-    error.cause = scrubText(error.cause)
-  }
-
-  return error
-}
-
-const errorFromObject = (source: {
-  name?: unknown
-  message?: unknown
-  cause?: unknown
-  stack?: unknown
-}): LogErrorDetails => {
-  const details: LogErrorDetails = {
-    name: typeof source.name === 'string' ? source.name : 'Error',
-    message: typeof source.message === 'string' ? source.message : toText(source.message),
-  }
-
-  if (typeof source.cause === 'string') {
-    details.cause = source.cause
-  }
-  if (typeof source.stack === 'string') {
-    details.stack = source.stack
-  }
-
-  return details
-}
-
-/** Normalizes `extra` since callers inject this logger typed `any`: an `Error` has no enumerable own properties (so it would otherwise vanish silently), and a string/array would shred into meaningless index keys. Wrapping an `Error` as `{ error }` also routes it into `LogRecord.error`, bypassing the `context` allow-list. */
+/** Normalizes `extra` since callers inject this logger typed `any`: an `Error` has no enumerable own properties (so it would otherwise vanish silently), and a string/array would shred into meaningless index keys. Wrapping an `Error` as `{ error }` also routes it into `LogRecord.error`, not into `context`. */
 const normalizeExtra = (extra: unknown): Record<string, unknown> | undefined => {
   if (extra === undefined || extra === null) {
     return undefined
@@ -266,88 +171,197 @@ const normalizeExtra = (extra: unknown): Record<string, unknown> | undefined => 
   return extra as Record<string, unknown>
 }
 
-/** Getters and Proxy traps on a caller's error run user code; a throw here yields an identifiable placeholder rather than escaping into the handler. */
-const normalizeError = (value: unknown): LogErrorDetails | undefined => {
-  try {
-    if (value instanceof Error) {
-      return errorFromInstance(value)
+/** Bounds the error walk; past either cap the value keeps its top-level-only treatment. */
+const SAFE_ERROR_MAX_DEPTH = 4
+const SAFE_ERROR_MAX_NODES = 500
+
+interface ErrorWalk {
+  visited: number
+  readonly ancestors: WeakSet<object>
+}
+
+const isPlainObject = (value: object): boolean => {
+  const prototype = Object.getPrototypeOf(value) as object | null
+
+  return prototype === Object.prototype || prototype === null
+}
+
+const replaceInArray = (value: unknown[], depth: number, walk: ErrorWalk): unknown[] => {
+  let copy: unknown[] | undefined
+
+  for (let index = 0; index < value.length && walk.visited < SAFE_ERROR_MAX_NODES; index += 1) {
+    const element = value[index]
+    const next = replaceErrors(element, depth + 1, walk)
+
+    if (next !== element) {
+      copy ??= value.slice()
+      copy[index] = next
     }
-    if (value && typeof value === 'object' && 'message' in value) {
-      return errorFromObject(value)
+  }
+
+  return copy ?? value
+}
+
+const replaceInObject = (value: object, depth: number, walk: ErrorWalk): object => {
+  let copy: Record<string, unknown> | undefined
+
+  for (const key of Object.keys(value)) {
+    if (walk.visited >= SAFE_ERROR_MAX_NODES) {
+      break
     }
-  } catch {
-    return { name: 'Error', message: UNSERIALIZABLE }
+
+    const member = (value as Record<string, unknown>)[key]
+    const next = replaceErrors(member, depth + 1, walk)
+
+    if (next !== member) {
+      copy ??= { ...value }
+      copy[key] = next
+    }
   }
 
-  return undefined
-}
-
-interface HttpErrorDetails {
-  httpStatus?: number
-  httpMethod?: string
-  httpUrl?: string
-}
-
-interface AxiosLikeError {
-  isAxiosError?: unknown
-  config?: { method?: unknown; url?: unknown; baseURL?: unknown }
-  response?: { status?: unknown }
-}
-
-/** What a failed outbound call may say about itself: status, method, scrubbed URL. Headers and bodies stay out. */
-const httpDetailsOf = (error: Error): HttpErrorDetails => {
-  const source = error as AxiosLikeError
-
-  if (source.isAxiosError !== true) {
-    return {}
-  }
-
-  const details: HttpErrorDetails = {}
-  const status = source.response?.status
-  const { method, url, baseURL } = source.config ?? {}
-
-  if (typeof status === 'number') {
-    details.httpStatus = status
-  }
-  if (typeof method === 'string') {
-    details.httpMethod = method.toUpperCase()
-  }
-  if (typeof url === 'string') {
-    const absolute = /^https?:\/\//i.test(url) || typeof baseURL !== 'string' ? url : `${baseURL}${url}`
-
-    details.httpUrl = scrubText(absolute)
-  }
-
-  return details
+  return copy ?? value
 }
 
 /**
- * Every top-level `Error` value in `extra` becomes the allow-listed, scrubbed shape before EITHER sink sees
- * it. Powertools serializes an error's own enumerable properties, and an AxiosError's include `config`
- * (supplier credentials, request body) — so the CloudWatch line must not receive the instance itself.
+ * Copy-on-write: a branch with no Error keeps its reference, so the common line costs a walk, not a copy.
+ * Only arrays and plain objects are entered; a class instance (Date, ObjectId) is left as it is.
+ */
+const replaceErrors = (value: unknown, depth: number, walk: ErrorWalk): unknown => {
+  if (!value || typeof value !== 'object' || walk.visited >= SAFE_ERROR_MAX_NODES) {
+    return value
+  }
+
+  walk.visited += 1
+
+  // Proxy traps (`getPrototypeOf`, `ownKeys`, `get`) run user code; a throw leaves the branch as it was.
+  try {
+    if (value instanceof Error) {
+      return toSafeError(value)
+    }
+    if (depth > SAFE_ERROR_MAX_DEPTH || walk.ancestors.has(value)) {
+      return value
+    }
+
+    walk.ancestors.add(value)
+
+    try {
+      if (Array.isArray(value)) {
+        return replaceInArray(value, depth, walk)
+      }
+
+      return isPlainObject(value) ? replaceInObject(value, depth, walk) : value
+    } finally {
+      walk.ancestors.delete(value)
+    }
+  } catch {
+    return value
+  }
+}
+
+/**
+ * Every `Error` in `extra` becomes the safe shape (`toSafeError`) before EITHER sink sees it. Top-level
+ * values always; below that, up to `SAFE_ERROR_MAX_DEPTH` and `SAFE_ERROR_MAX_NODES`, because Powertools
+ * serialises a nested error's own properties too (an AxiosError's `config` under `data.err`).
  */
 const withSafeErrors = (extra: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
   if (!extra) {
     return extra
   }
 
+  const walk: ErrorWalk = { visited: 0, ancestors: new WeakSet([extra]) }
   let safe: Record<string, unknown> | undefined
 
   for (const [key, value] of Object.entries(extra)) {
-    if (value instanceof Error) {
+    const next = value instanceof Error ? toSafeError(value) : replaceErrors(value, 1, walk)
+
+    if (next !== value) {
       safe ??= { ...extra }
-      safe[key] = {
-        ...scrubErrorDetails(normalizeError(value) ?? { name: 'Error', message: UNSERIALIZABLE }),
-        ...httpDetailsOf(value),
-      }
+      safe[key] = next
     }
   }
 
   return safe ?? extra
 }
 
+/**
+ * The folding rule, for callers typed `any`: a top-level key the closed type does not name lands in
+ * `data`; `data` that is not a plain object is kept as `data.extra`. `data`'s own key wins a clash.
+ */
+const foldIntoData = (data: unknown, unknownKeys: readonly [string, unknown][]): unknown => {
+  if (unknownKeys.length === 0) {
+    return data
+  }
+
+  // Null prototype: a caller key `__proto__` would otherwise set the prototype and vanish.
+  const folded = Object.create(null) as { extra?: unknown; [key: string]: unknown }
+
+  if (data !== undefined) {
+    try {
+      if (data !== null && typeof data === 'object' && !Array.isArray(data) && isPlainObject(data)) {
+        Object.assign(folded, data)
+      } else {
+        folded.extra = data
+      }
+    } catch {
+      folded.extra = UNSERIALIZABLE
+    }
+  }
+
+  for (const [key, value] of unknownKeys) {
+    if (!Object.hasOwn(folded, key)) {
+      folded[key] = value
+    }
+  }
+
+  return folded
+}
+
+/**
+ * Lake context = SDK keys + `data` + `severity`, before redaction. Folding is lake-only: the CloudWatch
+ * line keeps the caller's shape, because metric filters and the alarm renderer read its top-level keys.
+ */
+const lakeContextOf = (
+  persistent: Record<string, unknown>,
+  extra: Record<string, unknown> | undefined,
+  sdk: boolean,
+): Record<string, unknown> => {
+  const merged: { data?: unknown; [key: string]: unknown } = {}
+
+  for (const [key, value] of Object.entries(persistent)) {
+    if (!PROMOTED_KEYS.has(key) && SDK_PERSISTENT_KEY_SET.has(key)) {
+      merged[key] = value
+    }
+  }
+
+  let data: unknown
+  const unknownKeys: [string, unknown][] = []
+
+  for (const [key, value] of Object.entries(withoutPayload(extra) ?? {})) {
+    if (key === 'data') {
+      data = value
+    } else if (PUBLIC_TOP_LEVEL_KEYS.has(key) || (sdk && SDK_CONTEXT_KEY_SET.has(key))) {
+      merged[key] = value
+    } else if (key !== 'error') {
+      unknownKeys.push([key, value])
+    }
+  }
+
+  const folded = foldIntoData(data, unknownKeys)
+
+  if (folded !== undefined) {
+    merged.data = folded
+  }
+
+  return merged
+}
+
 /** A record before the buffer stamps its envelope. */
 type UnstampedLog = Omit<LogRecord, '_v' | 'eventId' | 'ingestTs'>
+
+type SdkEmit = (logger: BufferedLogger<unknown>, level: LogLevel, message: string, extra: object) => void
+
+/** Bound in `BufferedLogger`'s static block, the only place that may reach the private `#emit`. */
+let sdkEmit: SdkEmit | undefined
 
 /**
  * Writes every record through the composed Powertools logger exactly as the pre-release Powertools
@@ -355,14 +369,18 @@ type UnstampedLog = Omit<LogRecord, '_v' | 'eventId' | 'ingestTs'>
  * ALSO pushes a redacted copy to the shared buffer for the lake. The lake is additive, never a
  * replacement for CloudWatch.
  */
-export class BufferedLogger implements IObservabilityLogger {
+export class BufferedLogger<TSeverity = number> implements IObservabilityLogger<TSeverity> {
+  static {
+    sdkEmit = (logger, level, message, extra) => {
+      logger.#emit(level, message, extra, true)
+    }
+  }
+
   readonly #powertools: PowertoolsLogger
   readonly #buffer: ObservabilityBuffer
   readonly #service: string
   readonly #appendedKeys = new Set<string>()
-  /** Always set: the caller's list or `BASE_CONTEXT_ALLOW_LIST` — a deny-list never removes it. Never mutated, so children share it. */
-  readonly #redactionAllowList: readonly string[]
-  /** Applied on top of the allow-list, at every depth; never a substitute for it. */
+  /** The person/payment names, applied at every depth; never mutated, so children share it. */
   readonly #redactionDenyList: readonly string[]
   /**
    * Resolves the current invocation's traceId so records join to that invocation's spans/metrics.
@@ -388,12 +406,9 @@ export class BufferedLogger implements IObservabilityLogger {
     this.#serviceVersion = options.serviceVersion
     this.#serviceNamespace = options.serviceNamespace
     this.#buffer = buffer ?? new ObservabilityBuffer()
-    // A deny-list used to REPLACE the allow-list, which made every facade consumer fail-open. The two
-    // now compose: the allow-list stays fail-closed and the deny-list marks keys inside what survives.
-    // Defaulted, not optional: a caller's allow-list may admit a free-form key such as `data`, so a
-    // logger built without a deny-list would write customer names to the lake. An explicit `[]` still opts out.
+    // Defaulted, not optional: every key under `data` reaches the lake, so a logger built without a
+    // deny-list would write customer names there. An explicit `[]` turns off the names, not the credential class.
     this.#redactionDenyList = options.redactionDenyList ?? DEFAULT_CONTEXT_DENY_LIST
-    this.#redactionAllowList = options.redactionAllowList ?? BASE_CONTEXT_ALLOW_LIST
     this.#level = options.logLevel ?? 'DEBUG'
     this.#threshold = Math.min(LEVEL_WEIGHT[this.#level], MAX_GATING_WEIGHT)
     this.#powertools = powertools ?? createCloudWatchLogger(options.serviceName)
@@ -409,27 +424,27 @@ export class BufferedLogger implements IObservabilityLogger {
     return this.#level
   }
 
-  debug(message: string, extra?: Record<string, unknown>): void {
+  debug(message: string, extra?: LogExtra<TSeverity>): void {
     this.#emit('DEBUG', message, extra)
   }
 
-  info(message: string, extra?: Record<string, unknown>): void {
+  info(message: string, extra?: LogExtra<TSeverity>): void {
     this.#emit('INFO', message, extra)
   }
 
-  warn(message: string, extra?: Record<string, unknown>): void {
+  warn(message: string, extra?: LogExtraWithError<TSeverity>): void {
     this.#emit('WARN', message, extra)
   }
 
-  error(message: string, extra?: Record<string, unknown>): void {
+  error(message: string, extra?: LogExtraWithError<TSeverity>): void {
     this.#emit('ERROR', message, extra)
   }
 
-  fatal(message: string, extra?: Record<string, unknown>): void {
+  fatal(message: string, extra?: LogExtraWithError<TSeverity>): void {
     this.#emit('FATAL', message, extra)
   }
 
-  appendKeys(keys: Record<string, unknown>): void {
+  appendKeys(keys: SdkPersistentKeys): void {
     for (const key of Object.keys(keys)) {
       this.#appendedKeys.add(key)
     }
@@ -447,23 +462,21 @@ export class BufferedLogger implements IObservabilityLogger {
     this.#powertools.addContext(context as Context)
   }
 
-  createChild(options?: { logLevel?: LogLevel }): IObservabilityLogger {
+  createChild(options?: { logLevel?: LogLevel }): BufferedLogger<TSeverity> {
     const logLevel = options?.logLevel ?? this.#level
     // The child's CloudWatch level is inherited, not taken from `logLevel`: the domain base class passes the
     // parent's `getLevelName()` — the LAKE level — so honouring it would put the whole service layer's
     // CloudWatch on OBS_LOG_LEVEL again.
     const childPowertools = this.#powertools.createChild()
 
-    return new BufferedLogger(
+    return new BufferedLogger<TSeverity>(
       {
         serviceName: this.#service,
         logLevel,
         // Threaded, or every child-logger row reaches the lake with a NULL serviceVersion.
         ...(this.#serviceVersion ? { serviceVersion: this.#serviceVersion } : {}),
         ...(this.#serviceNamespace ? { serviceNamespace: this.#serviceNamespace } : {}),
-        // Both lists must be threaded, or a child would silently fall back to the deny-by-default
-        // allow-list and strip context the caller configured it to capture.
-        redactionAllowList: this.#redactionAllowList,
+        // Threaded, or a child built with `[]` would silently fall back to the default names, or vice versa.
         redactionDenyList: this.#redactionDenyList,
       },
       this.#buffer,
@@ -488,7 +501,7 @@ export class BufferedLogger implements IObservabilityLogger {
   }
 
   // `rawExtra` is `unknown` on purpose — composition roots inject this logger typed `any`.
-  #emit(level: LogLevel, message: string, rawExtra?: unknown): void {
+  #emit(level: LogLevel, message: string, rawExtra: unknown, sdk = false): void {
     // Telemetry must never throw into the handler it observes. Each sink is guarded separately so a
     // hostile payload that breaks the lake copy cannot also cost the CloudWatch line, or vice versa.
     let extra: Record<string, unknown> | undefined
@@ -499,7 +512,7 @@ export class BufferedLogger implements IObservabilityLogger {
 
       // `enabled` first: with no extension attached the record would only be discarded at the flush.
       if (this.#buffer.enabled && LEVEL_WEIGHT[level] >= this.#threshold) {
-        this.#buffer.push(this.#toRecord(level, message, extra))
+        this.#buffer.push(this.#toRecord(level, message, extra, sdk))
       }
     } catch {
       // lake copy lost; the stdout path below still runs
@@ -508,7 +521,7 @@ export class BufferedLogger implements IObservabilityLogger {
     this.#writeThrough(level, message, extra)
   }
 
-  #toRecord(level: LogLevel, message: string, extra: Record<string, unknown> | undefined): UnstampedLog {
+  #toRecord(level: LogLevel, message: string, extra: Record<string, unknown> | undefined, sdk: boolean): UnstampedLog {
     const keys = this.#powertools.getPersistentLogAttributes() as {
       traceId?: unknown
       method?: unknown
@@ -517,25 +530,10 @@ export class BufferedLogger implements IObservabilityLogger {
       [key: string]: unknown
     }
 
-    const merged: Record<string, unknown> = {}
-
-    for (const [key, value] of Object.entries(keys)) {
-      if (!PROMOTED_KEYS.has(key)) {
-        merged[key] = value
-      }
-    }
-
     const errorSource = (extra as { error?: unknown } | undefined)?.error
 
-    // `payload` is skipped so an allow-list that admits the key cannot carry it into `context` either.
-    for (const [key, value] of Object.entries(withoutPayload(extra) ?? {})) {
-      if (key !== 'error') {
-        merged[key] = value
-      }
-    }
-
-    // Enforce the LogRecord.context PII contract: allow-list, then deny-list, then string scrubbing.
-    const context = redactContext(merged, this.#redactionAllowList, this.#redactionDenyList)
+    // Enforce the LogRecord.context PII contract: deny by key at any depth, then string scrubbing.
+    const context = redactContext(lakeContextOf(keys, extra, sdk), undefined, this.#redactionDenyList)
 
     renameContextKeys(context)
 
@@ -616,4 +614,17 @@ export class BufferedLogger implements IObservabilityLogger {
       }
     }
   }
+}
+
+/**
+ * The SDK's own lines (handler-kit): their keys (`httpErrorCode`, `durationMs`, …) stay at the top of
+ * the lake context, which the closed `LogExtra` type gives no public caller. Not exported from `index.ts`.
+ */
+export const emitSdkLine = <TSeverity>(
+  logger: BufferedLogger<TSeverity>,
+  level: LogLevel,
+  message: string,
+  extra: object,
+): void => {
+  sdkEmit?.(logger as BufferedLogger<unknown>, level, message, extra)
 }

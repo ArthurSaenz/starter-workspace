@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useLayerExpected } from './layer-env.js'
+
 const handOverMock = vi.fn(async (records: readonly unknown[]) => {
   return { accepted: records.length, rejected: 0, unreachable: false }
 })
@@ -13,7 +15,7 @@ const { BufferedLogger } = await import('../logger.js')
 const { ObservabilityBuffer } = await import('../buffer.js')
 
 const facade = (): InstanceType<typeof Observability> => {
-  return new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  return new Observability({ serviceName: 'orders', namespace: 'acme' })
 }
 
 beforeEach(() => {
@@ -51,48 +53,49 @@ describe('buffered logger level gating', () => {
     expect(facade().logger.getLevelName()).toBe('INFO')
   })
 
-  it('allow-lists `context` on both a bare logger and the facade logger', async () => {
+  it('folds top-level business identifiers into `context.data` beside the nested ones', () => {
+    const buffer = new ObservabilityBuffer()
+    const ids = { orderId: '6750a1b2c3d4e5f601234567', packageId: 'PKG-42', paxFileId: '881234', dealId: 'D-1' }
+
+    const logger = new BufferedLogger({ serviceName: 'orders', logLevel: 'INFO' }, buffer)
+
+    logger.info('order placed', { ...ids, order: { orderId: 'nested' } } as never)
+
+    const context = (buffer.drain()[0] as { context?: { data?: unknown } }).context
+
+    expect(context).toEqual({ data: { ...ids, order: { orderId: 'nested' } } })
+  })
+})
+
+describe('context shape on a bare logger and the facade logger', () => {
+  // Without the layer the facade buffers nothing, and an assertion on its batch would pass vacuously.
+  useLayerExpected()
+
+  it('shapes `context` the same way on a bare logger and the facade logger', async () => {
     const bareBuffer = new ObservabilityBuffer()
     const bare = new BufferedLogger({ serviceName: 'orders', logLevel: 'INFO' }, bareBuffer)
 
-    bare.info('bare', { customerNote: 'call me' })
+    bare.info('bare', { customerNote: 'call me', passengerName: 'Dana' } as never)
 
-    const bareContext = (bareBuffer.drain()[0] as { context?: { customerNote?: unknown } }).context
+    const bareContext = (bareBuffer.drain()[0] as { context?: unknown }).context
 
-    // Deny-by-default allow-list: a key that is not named does not reach the lake.
-    expect(bareContext?.customerNote).toBeUndefined()
+    // A key off the closed shape is never a top-level column: it folds into `data`, under the deny-list.
+    expect(bareContext).toEqual({ data: { customerNote: 'call me', passengerName: '[denied]' } })
 
     const obs = facade()
 
-    obs.logger.info('facade', { customerNote: 'call me' })
+    obs.logger.info('facade', { customerNote: 'call me', passengerName: 'Dana' } as never)
     await obs.flush()
 
     const batch = (handOverMock.mock.calls.at(-1)?.[0] ?? []) as {
       level?: string
-      context?: { customerNote?: unknown }
+      context?: unknown
     }[]
 
     const record = batch.find((entry) => {
       return entry.level === 'INFO'
     })
 
-    expect(record?.context?.customerNote).toBeUndefined()
-  })
-
-  it('keeps the allow-listed business identifiers in `context`, top level only', () => {
-    const buffer = new ObservabilityBuffer()
-    const ids = { orderId: '6750a1b2c3d4e5f601234567', packageId: 'PKG-42', paxFileId: '881234', dealId: 'D-1' }
-
-    const logger = new BufferedLogger(
-      { serviceName: 'orders', logLevel: 'INFO', redactionAllowList: Object.keys(ids) },
-      buffer,
-    )
-
-    logger.info('order placed', { ...ids, order: { orderId: 'nested' } })
-
-    const context = (buffer.drain()[0] as { context?: { order?: unknown } }).context
-
-    expect(context).toMatchObject(ids)
-    expect(context?.order).toBeUndefined()
+    expect(record?.context).toEqual(bareContext)
   })
 })

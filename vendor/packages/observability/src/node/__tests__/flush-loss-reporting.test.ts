@@ -59,7 +59,7 @@ describe('flush loss reporting', () => {
     // the init-race / crashed-extension case: every record is lost; the only evidence is this self-metric
     handOverMock.mockResolvedValueOnce({ accepted: 0, rejected: 1, unreachable: true })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -77,7 +77,7 @@ describe('flush loss reporting', () => {
     // a timeout leaves the records unconfirmed but proves a listener was there — a different triage path
     handOverMock.mockResolvedValueOnce({ accepted: 0, rejected: 1, unreachable: true, timedOut: true })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -94,7 +94,7 @@ describe('flush loss reporting', () => {
   it('records observability.handover.unacked, and no loss counter, when the body left but the ack was late', async () => {
     handOverMock.mockResolvedValueOnce({ accepted: 0, rejected: 0, unreachable: false, unacked: 2 })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -116,7 +116,7 @@ describe('flush loss reporting', () => {
       return { accepted: records.length - 1, rejected: 1, unreachable: true }
     })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -133,7 +133,7 @@ describe('flush loss reporting', () => {
   it('records observability.handover.rejected when the extension refuses some records', async () => {
     handOverMock.mockResolvedValueOnce({ accepted: 0, rejected: 3, unreachable: false })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -149,7 +149,7 @@ describe('flush loss reporting', () => {
   })
 
   it('reports nothing when the extension accepts everything', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -161,7 +161,7 @@ describe('flush loss reporting', () => {
   // A-D2: pushed AFTER the drain, these counters sat in the buffer until the container got another
   // event — and on a `final` flush that is usually never, so the loss they describe was itself lost.
   it('puts the buffer-loss counters in THIS handover, not the next one, even with the record cap full', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const overflow = 7
 
     fillWithLogs(obs, MAX_BUFFERED_RECORDS + overflow)
@@ -180,7 +180,7 @@ describe('flush loss reporting', () => {
   })
 
   it('reports byte-budget refusals with the budget exhausted', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const largeMessage = 'x'.repeat(LARGE_LOG_BYTES)
     const attempts = Math.ceil(MAX_BUFFERED_BYTES / LARGE_LOG_BYTES) + 4
 
@@ -266,7 +266,7 @@ describe('span drop reporting', () => {
   })
 
   it('publishes count, duration and max duration per {reason, span} on the next handover, then resets', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     // the first span of each class is kept; the rest are dropped
     admitSpan(fakeSpan({ durationMs: 1 }) as never)

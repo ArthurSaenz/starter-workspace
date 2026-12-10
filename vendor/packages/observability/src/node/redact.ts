@@ -3,11 +3,63 @@
 // hostile-payload hardening (sparse arrays, throwing getters, `__proto__`) and the deny-list, none of
 // which the browser tier has or wants.
 import { scrubNumericLeaf, scrubText, stripUrlQuery as stripUrlQueryStrict } from '../shared/redact.js'
+import { toSafeError } from './safe-error.js'
 
 export { scrubText } from '../shared/redact.js'
 
-/** "This KEY is on the deny-list" — distinct from `[redacted]`, which means the VALUE matched a pattern. */
+/** "This KEY is denied" — distinct from `[redacted]`, which means the VALUE matched a pattern. */
 const DENIED = '[denied]'
+
+// Substring match on the normalised key: credential keys come in endless spellings (`x-api-token`,
+// `creditCardToken`, `strPassword`), and a miss puts a live secret in the lake.
+const CREDENTIAL_KEY_FRAGMENTS = [
+  'secret',
+  'token',
+  'password',
+  'passwd',
+  'apikey',
+  'signature',
+  'credential',
+  'cvv',
+  'cvc',
+  'authorization',
+  'cookie',
+] as const
+
+// Pagination and accounting keys that the substring rule would otherwise blank.
+const CREDENTIAL_KEY_EXCEPTIONS = new Set(['tokencount', 'pagetoken', 'nexttoken', 'tokentype'])
+const KEY_SEPARATORS = /[_-]/g
+
+export const toLowerKeySet = (keys: readonly string[]): ReadonlySet<string> => {
+  return new Set(
+    keys.map((key) => {
+      return key.toLowerCase()
+    }),
+  )
+}
+
+/**
+ * The one key classifier for lake context and payload. Person/payment class: an exact name from
+ * `personDeny` (lower-cased). Credential class: the lower-cased key without `_`/`-` contains a fragment,
+ * minus the exact exceptions; it has no opt-out, because no caller has a reason to log a secret.
+ */
+export const isDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
+  const lower = key.toLowerCase()
+
+  if (personDeny.has(lower)) {
+    return true
+  }
+
+  const normalised = lower.replace(KEY_SEPARATORS, '')
+
+  if (CREDENTIAL_KEY_EXCEPTIONS.has(normalised)) {
+    return false
+  }
+
+  return CREDENTIAL_KEY_FRAGMENTS.some((fragment) => {
+    return normalised.includes(fragment)
+  })
+}
 
 /** Backend call sites pass an optional URL (`payload.context?.url`), so absent stays absent. */
 export const stripUrlQuery = (url?: string): string | undefined => {
@@ -89,7 +141,7 @@ const deepScrub = (
   value: unknown,
   seen: WeakSet<object> = new WeakSet(),
   depth = 0,
-  denySet?: ReadonlySet<string>,
+  personDeny?: ReadonlySet<string>,
 ): unknown => {
   if (typeof value === 'string') {
     return scrubText(value)
@@ -110,8 +162,12 @@ const deepScrub = (
   if (seen.has(value)) {
     return CYCLE
   }
+  // The logger's error walk stops at a depth and a node cap; this catches an Error past either.
+  if (value instanceof Error) {
+    return toSafeError(value)
+  }
   const scrubChild = (child: unknown): unknown => {
-    return deepScrub(child, seen, depth + 1, denySet)
+    return deepScrub(child, seen, depth + 1, personDeny)
   }
 
   if (Array.isArray(value)) {
@@ -148,7 +204,7 @@ const deepScrub = (
     return Object.fromEntries(
       entries.map(([key, nested]) => {
         // Deny by key NAME at every depth: call sites nest under a single `data` key, so top-level-only does nothing.
-        return denySet?.has(key.toLowerCase()) ? [key, DENIED] : [key, scrubChild(nested)]
+        return personDeny && isDeniedKey(key, personDeny) ? [key, DENIED] : [key, scrubChild(nested)]
       }),
     )
   } finally {
@@ -157,8 +213,9 @@ const deepScrub = (
 }
 
 /**
- * `allowList` is fail-CLOSED, top-level only; `denyList` is fail-OPEN, matched by key name at ANY depth
- * and replacing the value with `[denied]`. `scrubText` runs on every surviving value in all modes.
+ * `allowList` is fail-CLOSED, top-level only. A given `denyList` (even `[]`) turns on `isDeniedKey` at ANY
+ * depth: its names are the person class, the credential class always applies; a denied value becomes
+ * `[denied]`. `scrubText` runs on every surviving value in all modes.
  */
 export const redactContext = (
   context: Record<string, unknown>,
@@ -169,27 +226,21 @@ export const redactContext = (
   // the entry vanishes silently. Reachable, because `JSON.parse` does create a real own `__proto__`.
   const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>
 
-  const denySet = denyList
-    ? new Set(
-        denyList.map((key) => {
-          return key.toLowerCase()
-        }),
-      )
-    : undefined
+  const personDeny = denyList ? toLowerKeySet(denyList) : undefined
 
   for (const [key, value] of safeEntries(context) ?? []) {
     if (allowList && !allowList.includes(key)) {
       continue
     }
 
-    if (denySet?.has(key.toLowerCase())) {
+    if (personDeny && isDeniedKey(key, personDeny)) {
       result[key] = DENIED
       continue
     }
 
     // Bounds the blast radius of any surviving surprise to this key rather than the whole record.
     try {
-      result[key] = deepScrub(value, new WeakSet(), 0, denySet)
+      result[key] = deepScrub(value, new WeakSet(), 0, personDeny)
     } catch {
       result[key] = UNSERIALIZABLE
     }

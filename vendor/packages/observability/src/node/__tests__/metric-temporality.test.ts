@@ -40,7 +40,7 @@ useLayerExpected()
 
 describe('metricRecord.temporality (F-07)', () => {
   it('stamps delta on every metric an emitter produces, whatever the instrument kind', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -63,7 +63,7 @@ describe('metricRecord.temporality (F-07)', () => {
   // The SDK's own loss counters are minted outside `addMetric`, so they are a separate chance to omit
   // the field. `kind` was already lost exactly here once.
   it('stamps it on the SDK loss counters too, which bypass addMetric', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.buffer.incrementDropped(2)
@@ -83,7 +83,7 @@ describe('metricRecord.temporality (F-07)', () => {
   it('stamps it on the handover-failure counter, which is minted after delivery returns', async () => {
     handOverMock.mockResolvedValueOnce({ accepted: 0, rejected: 0, unreachable: true })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -100,7 +100,7 @@ describe('metricRecord.temporality (F-07)', () => {
   })
 
   it('is a scalar string, not a map or array — a non-scalar leaf can error every query on the partition', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const { metrics } = obs
 
     metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)

@@ -37,16 +37,16 @@ const powertoolsDouble = () => {
   }
 }
 
-// The allow-list admits `payload` on purpose: the strip must not depend on the key being unlisted.
+// An empty deny-list on purpose: the strip must not depend on `payload` being a denied key.
 const buildLogger = (powertools: ReturnType<typeof powertoolsDouble>, buffer: ObservabilityBuffer): BufferedLogger => {
   return new BufferedLogger(
-    { serviceName: 'orders', logLevel: 'DEBUG', redactionAllowList: ['payload', 'step'], redactionDenyList: [] },
+    { serviceName: 'orders', logLevel: 'DEBUG', redactionDenyList: [] },
     buffer,
     powertools as never,
   )
 }
 
-const EXTRA = { step: 1, payload: { body: 'secret-ish' } }
+const EXTRA = { data: { step: 1 }, payload: { response: { body: 'secret-ish', kind: 'text' } } } as const
 
 describe('an author payload reaches neither sink', () => {
   describe.each(LEVELS)('%s', (level) => {
@@ -63,9 +63,9 @@ describe('an author payload reaches neither sink', () => {
 
       expect(record).toBeDefined()
       expect(record).not.toHaveProperty('payload')
-      expect(record?.context).toEqual({ step: 1 })
+      expect(record?.context).toEqual({ data: { step: 1 } })
       expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).not.toHaveProperty('payload')
-      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ step: 1 })
+      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ data: { step: 1 } })
     })
 
     it('buffer disabled: not on the CloudWatch line', () => {
@@ -81,7 +81,7 @@ describe('an author payload reaches neither sink', () => {
 
       expect(buffer.drain()).toEqual([])
       expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).not.toHaveProperty('payload')
-      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ step: 1 })
+      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ data: { step: 1 } })
     })
 
     it('via PowertoolsLoggerAdapter: not on the CloudWatch line', () => {
@@ -90,14 +90,16 @@ describe('an author payload reaches neither sink', () => {
       new PowertoolsLoggerAdapter({ serviceName: 'orders' }, powertools as never)[method]('m', { ...EXTRA })
 
       expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).not.toHaveProperty('payload')
-      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ step: 1 })
+      expect(powertools[powertoolsMethod].mock.calls[0]?.[1]).toMatchObject({ data: { step: 1 } })
     })
   })
 
   it('keeps the FATAL lakeLevel marker and never calls critical', () => {
     const powertools = powertoolsDouble()
 
-    buildLogger(powertools, new ObservabilityBuffer()).fatal('m', { payload: { body: 'x' } })
+    buildLogger(powertools, new ObservabilityBuffer()).fatal('m', {
+      payload: { response: { body: 'x', kind: 'text' } },
+    })
 
     expect(powertools.error.mock.calls[0]).toEqual(['m', { lakeLevel: 'FATAL' }])
     expect(powertools.critical).not.toHaveBeenCalled()
@@ -106,7 +108,9 @@ describe('an author payload reaches neither sink', () => {
   it('keeps the one-argument line when payload was the only key', () => {
     const powertools = powertoolsDouble()
 
-    new PowertoolsLoggerAdapter({ serviceName: 'orders' }, powertools as never).info('m', { payload: { body: 'x' } })
+    new PowertoolsLoggerAdapter({ serviceName: 'orders' }, powertools as never).info('m', {
+      payload: { response: { body: 'x', kind: 'text' } },
+    })
 
     expect(powertools.info.mock.calls[0]).toEqual(['m'])
   })

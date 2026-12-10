@@ -34,13 +34,11 @@ interface StoredRecord {
   [key: string]: unknown
 }
 
-const DEEP_WALK_KEYS = ['data', 'dealId', 'hostile', 'root', 'a', 'b', 'c']
-
 describe('values whose state is not in enumerable own properties', () => {
-  // Object.entries is EMPTY for these; deepScrub used to rebuild each into {} before deny-by-default hid it
+  // Object.entries is EMPTY for these; deepScrub used to rebuild each into {}
   it('renders a Date as ISO rather than an empty object', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     logger.info('query', { data: { createdAt: new Date(0) } })
 
@@ -52,7 +50,7 @@ describe('values whose state is not in enumerable own properties', () => {
 
   it('renders an id-like class instance via toString rather than dropping it', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     class FakeObjectId {
       readonly #hex = '507f1f77bcf86cd799439011'
@@ -72,7 +70,7 @@ describe('values whose state is not in enumerable own properties', () => {
 
   it('leaves a genuinely empty plain object alone', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     logger.info('query', { data: { filter: {} } })
 
@@ -84,7 +82,7 @@ describe('values whose state is not in enumerable own properties', () => {
 
   it('still scrubs PII reached through toString', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     class Contact {
       toString(): string {
@@ -114,18 +112,17 @@ describe('a log call never breaks the request it observes', () => {
     })
 
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     expect(() => {
-      logger.error('query failed', { data: { doc }, dealId: 'D-1' })
+      logger.error('query failed', { data: { doc }, dealId: 'D-1' } as never)
     }).not.toThrow()
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    const context = record?.context as { dealId?: unknown; data?: unknown } | undefined
+    const context = record?.context as { data?: unknown } | undefined
 
-    expect(context?.dealId).toBe('D-1')
-    expect(context?.data).toEqual({ doc: '[unserializable]' })
+    expect(context?.data).toEqual({ doc: '[unserializable]', dealId: 'D-1' })
   })
 
   it('survives a Proxy whose ownKeys trap throws', () => {
@@ -139,10 +136,10 @@ describe('a log call never breaks the request it observes', () => {
     )
 
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     expect(() => {
-      logger.error('boom', { hostile })
+      logger.error('boom', { hostile } as never)
     }).not.toThrow()
 
     expect(buffer.drain()).toHaveLength(1)
@@ -150,7 +147,7 @@ describe('a log call never breaks the request it observes', () => {
 
   it('renders Map and Set contents instead of naming the type and losing the data', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     logger.info('query', { data: { seen: new Set(['a', 'b']), meta: new Map([['k', 'v']]) } })
 
@@ -165,9 +162,9 @@ describe('a log call never breaks the request it observes', () => {
 describe('array shape is preserved', () => {
   const contextOf = (data: unknown): { data?: unknown } => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('query', { data })
+    logger.info('query', { data } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
@@ -213,12 +210,12 @@ describe('a hostile array cannot take its siblings down', () => {
     })
 
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('query', { root: { bad: hostile, good: { keep: 'me' } } })
+    logger.info('query', { data: { root: { bad: hostile, good: { keep: 'me' } } } })
 
     const [record] = buffer.drain() as StoredRecord[]
-    const root = (record?.context as { root?: { bad?: unknown; good?: unknown } })?.root
+    const root = (record?.context as { data?: { root?: { bad?: unknown; good?: unknown } } })?.data?.root
 
     // scrubArray reads length/in outside the per-element guard; without the array-branch catch this blanks `root`
     expect(root?.bad).toBe('[unserializable]')
@@ -235,12 +232,12 @@ describe('a hostile array cannot take its siblings down', () => {
     })
 
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: DEEP_WALK_KEYS }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('query', { a: hostile, b: shared, c: shared })
+    logger.info('query', { data: { a: hostile, b: shared, c: shared } })
 
     const [record] = buffer.drain() as StoredRecord[]
-    const context = record?.context as { a?: unknown; b?: unknown; c?: unknown } | undefined
+    const context = (record?.context as { data?: { a?: unknown; b?: unknown; c?: unknown } } | undefined)?.data
 
     // the `finally` pop keeps `seen` honest when the descent throws, so a sibling isn't seen as `[cycle]`
     expect(context?.a).toBe('[unserializable]')

@@ -8,9 +8,9 @@ import { PowertoolsLoggerAdapter } from './powertools-adapter.js'
  * flushes only the facade's buffer. `check-createlogger-facade.mjs` is what stops a layer-attached
  * service from reaching the plain-Powertools fallback.
  */
-export const createLogger = (options: {
+export const createLogger = <TSeverity = number>(options: {
   serviceName: string
-  observability?: Observability
-}): ObservabilityLoggerContract => {
-  return options.observability?.logger ?? new PowertoolsLoggerAdapter({ serviceName: options.serviceName })
+  observability?: Observability<TSeverity>
+}): ObservabilityLoggerContract<TSeverity> => {
+  return options.observability?.logger ?? new PowertoolsLoggerAdapter<TSeverity>({ serviceName: options.serviceName })
 }

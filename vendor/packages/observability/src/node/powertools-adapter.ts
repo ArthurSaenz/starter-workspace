@@ -2,7 +2,14 @@ import { Logger as PowertoolsLogger } from '@aws-lambda-powertools/logger'
 import type { Context } from 'aws-lambda'
 
 import type { LogLevel } from './interfaces.js'
-import type { ChildLogLevel, LogLevelName, ObservabilityLoggerContract } from './logger-contract.js'
+import type {
+  ChildLogLevel,
+  LogExtra,
+  LogExtraWithError,
+  LogLevelName,
+  ObservabilityLoggerContract,
+  SdkPersistentKeys,
+} from './logger-contract.js'
 
 type PowertoolsMethod = 'debug' | 'info' | 'warn' | 'error'
 
@@ -22,12 +29,12 @@ const POWERTOOLS_METHOD: Record<LogLevel, PowertoolsMethod> = {
  */
 const PAYLOAD_KEY = 'payload'
 
-export const withoutPayload = (extra: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
+export const withoutPayload = (extra: object | undefined): Record<string, unknown> | undefined => {
   if (!extra || !Object.hasOwn(extra, PAYLOAD_KEY)) {
-    return extra
+    return extra as Record<string, unknown> | undefined
   }
 
-  const rest = { ...extra }
+  const rest: Record<string, unknown> = { ...extra }
 
   Reflect.deleteProperty(rest, PAYLOAD_KEY)
 
@@ -46,7 +53,7 @@ export const writeToPowertools = (
   powertools: PowertoolsLogger,
   level: LogLevel,
   message: string,
-  rawExtra?: Record<string, unknown>,
+  rawExtra?: object,
 ): void => {
   const method = POWERTOOLS_METHOD[level]
   const extra = withoutPayload(rawExtra)
@@ -69,7 +76,7 @@ export const writeToPowertools = (
  *  - there is no `fatal` — the vendor's nearest severity is `critical`, which does NOT page;
  *  - `createChild` rejects `FATAL` as a level, while the buffered logger reports it.
  */
-export class PowertoolsLoggerAdapter implements ObservabilityLoggerContract {
+export class PowertoolsLoggerAdapter<TSeverity = number> implements ObservabilityLoggerContract<TSeverity> {
   readonly #pt: PowertoolsLogger
   readonly #service: string
 
@@ -78,27 +85,27 @@ export class PowertoolsLoggerAdapter implements ObservabilityLoggerContract {
     this.#pt = powertools ?? new PowertoolsLogger({ serviceName: options.serviceName })
   }
 
-  debug(message: string, extra?: Record<string, unknown>): void {
+  debug(message: string, extra?: LogExtra<TSeverity>): void {
     writeToPowertools(this.#pt, 'DEBUG', message, extra)
   }
 
-  info(message: string, extra?: Record<string, unknown>): void {
+  info(message: string, extra?: LogExtra<TSeverity>): void {
     writeToPowertools(this.#pt, 'INFO', message, extra)
   }
 
-  warn(message: string, extra?: Record<string, unknown>): void {
+  warn(message: string, extra?: LogExtraWithError<TSeverity>): void {
     writeToPowertools(this.#pt, 'WARN', message, extra)
   }
 
-  error(message: string, extra?: Record<string, unknown>): void {
+  error(message: string, extra?: LogExtraWithError<TSeverity>): void {
     writeToPowertools(this.#pt, 'ERROR', message, extra)
   }
 
-  fatal(message: string, extra?: Record<string, unknown>): void {
+  fatal(message: string, extra?: LogExtraWithError<TSeverity>): void {
     writeToPowertools(this.#pt, 'FATAL', message, extra)
   }
 
-  appendKeys(keys: Record<string, unknown>): void {
+  appendKeys(keys: SdkPersistentKeys): void {
     this.#pt.appendKeys(keys)
   }
 
@@ -110,13 +117,13 @@ export class PowertoolsLoggerAdapter implements ObservabilityLoggerContract {
     this.#pt.addContext(context as Context)
   }
 
-  createChild(options?: { logLevel?: ChildLogLevel }): ObservabilityLoggerContract {
+  createChild(options?: { logLevel?: ChildLogLevel }): ObservabilityLoggerContract<TSeverity> {
     // Called with no argument when no level is given: `exactOptionalPropertyTypes` rejects an explicit
     // `logLevel: undefined`, and the vendor treats a missing option and an absent one differently only
     // in that the former is not a legal call.
     const child = options?.logLevel ? this.#pt.createChild({ logLevel: options.logLevel }) : this.#pt.createChild()
 
-    return new PowertoolsLoggerAdapter({ serviceName: this.#service }, child)
+    return new PowertoolsLoggerAdapter<TSeverity>({ serviceName: this.#service }, child)
   }
 
   /**

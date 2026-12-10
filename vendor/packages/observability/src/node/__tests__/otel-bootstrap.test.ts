@@ -80,7 +80,7 @@ describe('pre-sink span drops', () => {
   it('the facade emits the count once when > 0', async () => {
     closeSpansBeforeSink(3)
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     await obs.flush()
 
@@ -91,7 +91,7 @@ describe('pre-sink span drops', () => {
   })
 
   it('the facade emits nothing at 0', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     await obs.flush()
 
@@ -214,7 +214,7 @@ describe('span budget through the real buffer and handover', () => {
   it('pushes budget + slow + ERROR + non-leaf spans and counts the rest as budget drops', async () => {
     vi.stubEnv(SLOW_SPAN_CAP_ENV, String(BUDGET))
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const processor = createLazyOtelSpanProcessor()
 
     resetSpanBudget()
@@ -258,7 +258,7 @@ describe('span budget through the real buffer and handover', () => {
 
     vi.stubEnv(SLOW_SPAN_CAP_ENV, String(SLOW_CAP))
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const processor = createLazyOtelSpanProcessor()
 
     resetSpanBudget()

@@ -28,7 +28,7 @@ interface StoredLog {
 }
 
 const emitAndDrain = async (emit: (logger: InstanceType<typeof BufferedLogger>) => void): Promise<StoredLog[]> => {
-  const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
   const logger = new BufferedLogger({ serviceName: 'orders', logLevel: 'DEBUG' }, obs.metrics.buffer)
 
   emit(logger)

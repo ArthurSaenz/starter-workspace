@@ -88,7 +88,7 @@ describe('cloudWatch backward compatibility with the layer attached', () => {
   useLayerExpected()
 
   it('writes every log line to CloudWatch, no EMF line, and still hands the lake its copy', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const lines: string[] = []
 
     const collect = (chunk: unknown): boolean => {
@@ -103,7 +103,7 @@ describe('cloudWatch backward compatibility with the layer attached', () => {
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId(), requestId: 'req-1' })
       obs.logger.info('Request start')
-      obs.logger.warn('Slow query', { durationMs: 3200 })
+      obs.logger.warn('Slow query', { durationMs: 3200 } as never)
       obs.metrics.addMetric('failedBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
       const stop = obs.metrics.startTimer('dbQueryDuration')
 
@@ -153,11 +153,7 @@ describe('cloudWatch backward compatibility with the layer attached', () => {
     const powertools = powertoolsSpy()
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'orders', redactionAllowList: ['data'] },
-      buffer,
-      powertools as never,
-    )
+    const logger = new BufferedLogger({ serviceName: 'orders' }, buffer, powertools as never)
 
     logger.error('failed', { data: { contact: 'someone@example.com' } })
 

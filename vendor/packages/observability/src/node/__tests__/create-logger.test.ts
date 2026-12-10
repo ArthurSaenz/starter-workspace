@@ -7,7 +7,7 @@ describe('createLogger', () => {
   // Identity, not shape: a fresh BufferedLogger would own a buffer nothing drains, so every
   // DEBUG/INFO/WARN would be discarded with a green deploy and no error.
   it('returns the facade logger when given the facade', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     expect(createLogger({ serviceName: 'orders', observability: obs })).toBe(obs.logger)
   })

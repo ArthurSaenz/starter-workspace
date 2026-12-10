@@ -136,7 +136,7 @@ useLayerExpected()
 describe('log/trace correlation', () => {
   // without this, v_logs_dedup rows had a NULL traceId and could never join to v_trace_spans
   it('stamps the invocation traceId on a log record with no appendKeys call', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.info('Request start')
@@ -153,7 +153,7 @@ describe('log/trace correlation', () => {
   })
 
   it('shares ONE traceId across the log and the span of the same invocation (the join key)', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.info('Request start')
@@ -178,7 +178,7 @@ describe('log/trace correlation', () => {
   })
 
   it('an explicitly appended traceId still wins over the fallback', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: 'ffffffffffffffffffffffffffffffff' })
@@ -197,7 +197,7 @@ describe('log/trace correlation', () => {
 
 describe('cold invocation trace id', () => {
   it('mints a stable W3C traceId for logs when there is no inbound header and no X-Ray root', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId(), requestId: 'req-1' })

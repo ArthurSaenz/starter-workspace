@@ -73,8 +73,8 @@ describe('lG-1 off-gate (no layer): every record is written through Powertools a
     const buffer = new ObservabilityBuffer()
     const logger = buildLogger('DEBUG', powertools, buffer)
 
-    logger.debug('d', { step: 1 })
-    logger.info('i', { dealId: 'D-1' })
+    logger.debug('d', { step: 1 } as never)
+    logger.info('i', { dealId: 'D-1' } as never)
     logger.warn('w')
     logger.error('e', { error: new Error('boom') })
 
@@ -108,7 +108,7 @@ describe('lG-1 off-gate (no layer): every record is written through Powertools a
     const powertools = powertoolsDouble()
     const logger = buildLogger('INFO', powertools)
 
-    logger.fatal('worse', { code: 7 })
+    logger.fatal('worse', { code: 7 } as never)
 
     expect(powertools.error).toHaveBeenCalledTimes(1)
     expect(powertools.error).toHaveBeenCalledWith('worse', { code: 7, lakeLevel: 'FATAL' })
@@ -122,7 +122,7 @@ describe('lG-1 off-gate (no layer): every record is written through Powertools a
 
     const lines = captureOutput(() => {
       logger.debug('hidden')
-      logger.info('Request start', { dealId: 'D-1' })
+      logger.info('Request start', { dealId: 'D-1' } as never)
       logger.error('boom')
     })
 
@@ -177,7 +177,7 @@ describe('lG-1 layer attached: CloudWatch output is identical to the off-gate mo
     const buffer = new ObservabilityBuffer()
     const logger = buildLogger('DEBUG', powertools, buffer)
 
-    logger.debug('d', { step: 1 })
+    logger.debug('d', { step: 1 } as never)
     logger.info('i')
     logger.warn('w')
     logger.error('e')
@@ -194,7 +194,7 @@ describe('lG-1 layer attached: CloudWatch output is identical to the off-gate mo
     const powertools = powertoolsDouble()
     const logger = buildLogger('DEBUG', powertools)
 
-    logger.fatal('worse', { code: 7 })
+    logger.fatal('worse', { code: 7 } as never)
 
     expect(powertools.error).toHaveBeenCalledTimes(1)
     expect(powertools.error).toHaveBeenCalledWith('worse', { code: 7, lakeLevel: 'FATAL' })
@@ -322,17 +322,13 @@ describe('rL-1 the logger never throws into the handler', () => {
   it('turns a BigInt context leaf into a string the handover can serialize', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'orders', redactionAllowList: ['amount'] },
-      buffer,
-      powertoolsDouble() as never,
-    )
+    const logger = new BufferedLogger({ serviceName: 'orders' }, buffer, powertoolsDouble() as never)
 
-    logger.info('paid', { amount: 10n })
+    logger.info('paid', { data: { amount: 10n } })
 
     const [record] = buffer.drain()
 
-    expect((record as StampedLog).context).toEqual({ amount: '10' })
+    expect((record as StampedLog).context).toEqual({ data: { amount: '10' } })
     expect(() => {
       return JSON.stringify(record)
     }).not.toThrow()

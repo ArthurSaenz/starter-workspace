@@ -104,7 +104,7 @@ describe('metrics serviceVersion', () => {
   it('stamps serviceVersion on aggregated records AND internal counters', async () => {
     process.env[OTEL_RESOURCE_ATTRIBUTES_ENV] = 'service.version=abc123'
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.metrics.addMetric('bookings', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
     obs.metrics.pushInternalCounter('observability.buffer.dropped', 1)
@@ -121,7 +121,7 @@ describe('metrics serviceVersion', () => {
   it('omits the key entirely when unconfigured', async () => {
     delete process.env[OTEL_RESOURCE_ATTRIBUTES_ENV]
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.metrics.addMetric('bookings', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
     obs.metrics.pushInternalCounter('observability.buffer.dropped', 1)
@@ -138,7 +138,7 @@ describe('observability facade — one parse feeds logs, metrics and spans', () 
     process.env[OTEL_RESOURCE_ATTRIBUTES_ENV] =
       'service.name=orders,service.namespace=client-api,service.version=deadbeef'
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.logger.info('hello')
     obs.logger.createChild().info('child')
@@ -163,7 +163,7 @@ describe('observability facade — one parse feeds logs, metrics and spans', () 
   it('omits serviceVersion from every signal when the env is absent', async () => {
     delete process.env[OTEL_RESOURCE_ATTRIBUTES_ENV]
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.logger.info('hello')
     obs.metrics.addMetric('bookings', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
@@ -181,7 +181,7 @@ describe('observability facade — one parse feeds logs, metrics and spans', () 
   it('treats an env with no service.version like an absent one', async () => {
     process.env[OTEL_RESOURCE_ATTRIBUTES_ENV] = 'service.name=orders'
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.logger.info('hello')
     await obs.flush()

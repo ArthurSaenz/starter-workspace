@@ -88,7 +88,7 @@ describe('every producer stamps `signal` on the records it emits', () => {
   // These bypass `addMetric` entirely (they must not aggregate into a caller's pending key), so they
   // are an independent chance to omit the field — which is how `kind` was once omitted here.
   it('metrics stamps `metrics` on its own internal loss counters', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.metrics.buffer.incrementDropped(3)
     // the counter is pushed BEFORE the drain, so it rides THIS handover

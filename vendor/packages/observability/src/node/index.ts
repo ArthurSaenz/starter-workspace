@@ -39,8 +39,15 @@ export {
   type SignalType,
 } from './interfaces.js'
 export { handOverRecords } from './local-transport.js'
-export type { ObservabilityLoggerContract } from './logger-contract.js'
-export { BASE_CONTEXT_ALLOW_LIST, BufferedLogger } from './logger.js'
+export type {
+  LogExtra,
+  LogExtraWithError,
+  LogPayloadInput,
+  ObservabilityLoggerContract,
+  SdkPersistentKey,
+  SdkPersistentKeys,
+} from './logger-contract.js'
+export { BufferedLogger, SDK_CONTEXT_KEYS } from './logger.js'
 export { installOtelTracerHook } from './otel-bootstrap.js'
 export {
   type CachedModeResolver,
@@ -49,5 +56,6 @@ export {
   parsePayloadMode,
   type PayloadMode,
 } from './payload-mode.js'
+export type { PayloadBodyKind, PayloadEntry } from './payload.js'
 export { boundRecordSize, type CollectorRecord } from './record-size.js'
 export { redactContext, scrubText, stripUrlQuery } from './redact.js'

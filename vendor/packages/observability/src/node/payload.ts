@@ -1,5 +1,5 @@
-// Ships UNWIRED: no file in `src/` imports this yet, and `index.ts` does not export it. The logger wires
-// it in the producer release, when a log line's `payload` reaches the lake's `payload` column.
+// Ships UNWIRED: only types are imported from here (`LogExtra.payload`). The logger wires the walk in the
+// producer release, when a log line's `payload` reaches the lake's `payload` column.
 //
 // Cost is bounded by the BUDGET, not by the input: the walk denies, scrubs and serialises in one pass and
 // stops when the budget or the node cap runs out, so a 5 MB response body costs what 32 KB costs.
@@ -12,6 +12,7 @@ import {
   scrubText,
   stripUrlQuery,
 } from '../shared/redact.js'
+import { isDeniedKey, toLowerKeySet } from './redact.js'
 
 export type PayloadBodyKind = 'json' | 'form' | 'xml' | 'text' | 'binary'
 
@@ -54,9 +55,9 @@ const OVER_TOTAL_BUDGET = '[dropped: payload budget]'
 
 /**
  * Exact names, matched case-insensitively. A copy of the logger's `DEFAULT_CONTEXT_DENY_LIST` minus the
- * request carriers (`event`, `body`, `headers`: here they ARE the payload) plus card fields. A copy, not
- * an import: the logger will import this file, and importing the logger back would close a cycle. The
- * drift is pinned by a test.
+ * request carriers (`event`, `body`, `headers`: here they ARE the payload). A copy, not an import: the
+ * logger will import this file, and importing the logger back would close a cycle. The drift is pinned
+ * by a test.
  */
 export const PAYLOAD_PERSON_DENY_LIST: readonly string[] = [
   'cookie',
@@ -88,29 +89,15 @@ export const PAYLOAD_PERSON_DENY_LIST: readonly string[] = [
   'address',
   'fullAddress',
   'cityAddress',
+  'sourceIp',
+  'ip',
+  'clientIp',
   'cardNumber',
   'expiry',
+  'email',
+  'emails',
+  'phone',
 ]
-
-// Substring match on the normalised key: credential keys come in endless spellings (`x-api-token`,
-// `creditCardToken`, `strPassword`), and a miss puts a live secret in the lake.
-const CREDENTIAL_KEY_FRAGMENTS = [
-  'secret',
-  'token',
-  'password',
-  'passwd',
-  'apikey',
-  'signature',
-  'credential',
-  'cvv',
-  'cvc',
-  'authorization',
-  'cookie',
-] as const
-
-// Pagination and accounting keys that the substring rule would otherwise blank.
-const CREDENTIAL_KEY_EXCEPTIONS = new Set(['tokencount', 'pagetoken', 'nexttoken', 'tokentype'])
-const KEY_SEPARATORS = /[_-]/g
 
 const ENTRY_PARTS = ['method', 'url', 'status', 'headers', 'body'] as const
 
@@ -216,29 +203,7 @@ const MAX_SCRUB_WINDOW = MAX_SCRUB_TEXT_LENGTH - TRUNCATION_MARGIN
 const URL_WINDOW = PAYLOAD_ENTRY_BUDGET_BYTES + TRUNCATION_MARGIN
 const QUERY_OR_FRAGMENT = /[?#]/
 
-const toLowerSet = (keys: readonly string[]): ReadonlySet<string> => {
-  return new Set(
-    keys.map((key) => {
-      return key.toLowerCase()
-    }),
-  )
-}
-
-const DEFAULT_PERSON_DENY_SET = toLowerSet(PAYLOAD_PERSON_DENY_LIST)
-
-const isDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
-  const lower = key.toLowerCase()
-
-  if (personDeny.has(lower)) return true
-
-  const normalised = lower.replace(KEY_SEPARATORS, '')
-
-  if (CREDENTIAL_KEY_EXCEPTIONS.has(normalised)) return false
-
-  return CREDENTIAL_KEY_FRAGMENTS.some((fragment) => {
-    return normalised.includes(fragment)
-  })
-}
+const DEFAULT_PERSON_DENY_SET = toLowerKeySet(PAYLOAD_PERSON_DENY_LIST)
 
 /** JSON drops these in objects and writes `null` in arrays; the walk does the same. */
 const isOmittable = (value: unknown): boolean => {
@@ -605,7 +570,7 @@ export const redactPayload = (
   const result = Object.create(null) as Record<string, string>
 
   try {
-    const personDeny = options.personDenyList ? toLowerSet(options.personDenyList) : DEFAULT_PERSON_DENY_SET
+    const personDeny = options.personDenyList ? toLowerKeySet(options.personDenyList) : DEFAULT_PERSON_DENY_SET
     let usedBytes = 0
 
     for (const name of Object.keys(entries)) {

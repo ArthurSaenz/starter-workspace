@@ -45,7 +45,7 @@ const carrierRecords = (): CarrierRecord[] => {
 }
 
 const invokeWith = async (event: unknown): Promise<void> => {
-  const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
   const wrapped = withObservability(obs)(async () => {
     return 'ok'
@@ -74,7 +74,7 @@ describe('withObservability per-invocation resets', () => {
     vi.stubEnv(SLOW_SPAN_MS_ENV, '500')
     vi.stubEnv(SLOW_SPAN_CAP_ENV, '1')
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const admitted: boolean[][] = []
 
     const wrapped = withObservability(obs)(async () => {
@@ -99,7 +99,7 @@ describe('withObservability per-invocation resets', () => {
   it('runs both resets when reading the headers throws', async () => {
     vi.stubEnv(SPAN_BUDGET_ENV, String(BUDGET))
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const hostileEvent = {
       get headers(): never {

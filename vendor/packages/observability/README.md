@@ -30,11 +30,11 @@ Browser ──▶ initObservability() ──▶ sendBeacon ──▶ client-api 
 ```ts
 import { Observability, withObservability, createLogger } from '@wl/observability/node'
 
-const obs = new Observability({ serviceName: filename, namespace: 'acme', contextAllowList: ACME_LAKE_CONTEXT_KEYS })
+const obs = new Observability<AcmeSeverity>({ serviceName: filename, namespace: 'acme' })
 const logger = createLogger({ serviceName: filename, observability: obs })
 
 export const awsLambdaHandler = withObservability(obs)(async (event, context) => {
-  obs.logger.info('hello', { orderId })
+  obs.logger.info('hello', { data: { orderId } })
   obs.metrics.addMetric('orders', METRIC_UNIT.Count, METRIC_KIND.Counter, 1, { dimensions: { dealType } })
   ...
 })
@@ -45,24 +45,30 @@ export const awsLambdaHandler = withObservability(obs)(async (event, context) =>
 The package has no project defaults: every project-specific value is a required argument, so a missing one
 is a type error, not a silent default.
 
-- `new Observability({ serviceName, namespace, contextAllowList })`:
+- `TSeverity` (default `number`) — the project's alert-routing type, the type of `severity` on every log
+  call. It threads through `Observability<T>`, `createLogger<T>`, `createHandlerKit<TErrorResult, T>`,
+  `HandlerKit<TErrorResult, T>`, `ObservabilityLoggerContract<T>` and `BufferedLogger<T>`.
+- `new Observability<T>({ serviceName, namespace })`:
   - `serviceName` — the record `service` column; handler-kit passes the controller file's basename.
   - `namespace` — `MetricRecord.namespace` on every metric.
-  - `contextAllowList: readonly string[]` — the lake `context` keys the project admits ON TOP of
-    `BASE_CONTEXT_ALLOW_LIST`. The logger gets `[...BASE_CONTEXT_ALLOW_LIST, ...contextAllowList]`; `[]`
-    admits only the base. Fail-closed: a key not listed never reaches the lake (CloudWatch keeps it).
-    Keep the list in one place in the project and pass the same constant everywhere.
-- `createHandlerKit({ namespace, contextAllowList, mapError, errorResponse })` — the first two as above,
+- `createHandlerKit<TErrorResult, T>({ namespace, mapError, errorResponse })` — `namespace` as above,
   forwarded to the `Observability` that `kit.context()` builds:
   - `mapError(error) => { status, body, type?, message? }` — the app's error mapper; `type` and `message`
-    land on the `Lambda error` line as `errorType` / `errorMessage`.
+    land on the `Lambda error` line as `errorType` / `errorMessage`. `body` is never logged.
   - `errorResponse(status, body)` — the response `kit.api` returns after a throw.
-- `BASE_CONTEXT_ALLOW_LIST` (exported from `./node`) — the 8 keys the package writes itself:
-  `awsRequestId, functionName, httpErrorCode, errorType, errorMessage, severity, durationMs, outcome`.
-- `new BufferedLogger(options, buffer?)` directly: `redactionAllowList` is optional and defaults to
-  `BASE_CONTEXT_ALLOW_LIST` (it only narrows); `redactionDenyList` defaults to `DEFAULT_CONTEXT_DENY_LIST`.
-  Prefer the facade.
-- `ObservabilityLoggerContract` (type, `./node`) — the logger shape `createLogger` returns. The package
+  - The kit returns `{ context, api, task, raw, logLambdaError }`. `kit.logLambdaError(ctx, error)` writes
+    the `Lambda error` line `api`/`task` write and returns the mapped error; a `raw` handler calls it in
+    its own catch.
+- Log calls take a closed argument (`LogExtra<T>`, `LogExtraWithError<T>`):
+  - `debug`/`info`: `{ data?, severity?, payload? }`; `warn`/`error`/`fatal` add `error?`.
+  - Caller keys go under `data`; any other top-level key is a type error.
+  - `payload` (named `PayloadEntry`s) is typed now; both sinks drop it until the producer release.
+  - `appendKeys` takes only `SdkPersistentKey`s: `awsRequestId, functionName, traceId, requestId, method`.
+- `SDK_CONTEXT_KEYS` (exported from `./node`) — the top-level lake `context` keys besides `data`: what the
+  SDK's own lines write, plus `severity` and the `functionName` persistent key.
+- `new BufferedLogger(options, buffer?)` directly: `redactionDenyList` defaults to
+  `DEFAULT_CONTEXT_DENY_LIST`. Prefer the facade.
+- `ObservabilityLoggerContract<T>` (type, `./node`) — the logger shape `createLogger` returns. The package
   imports no project code, so a consumer proves its own domain logger type matches with a two-way
   assignability check in its tests.
 
@@ -84,6 +90,12 @@ is a type error, not a silent default.
   calls it. Call it yourself only from a handler that is not wrapped.
 - `obs.logger` writes every record to CloudWatch exactly as Powertools `Logger` did, on every stage,
   layer attached or not, plus a redacted copy to the lake. The lake is additive, never a replacement.
+- Lake `context` = SDK keys + `data` + `severity`. For a caller typed `any`, a top-level key the type does
+  not name folds into `context.data.<key>`; a `data` that is not a plain object becomes `context.data.extra`.
+  `data`'s own key wins a clash. Folding is lake-only: the CloudWatch line keeps the caller's shape.
+- Every `Error` in a log argument becomes `{name, message, cause, stack, httpStatus, httpMethod, httpUrl}`
+  before either sink: top-level always, nested to depth 4 within 500 nodes. Past that, the lake copy still
+  gets the same shape.
 - Env (set from `packages/serverless-config/serverless.common.yml` per stage): `OBS_FIREHOSE_NAME`,
   `OBS_LOG_LEVEL`, `OBS_SAMPLE_RATE` (0..1, head sampling).
 - Span budget env (same file, `custom.obs` keys `spanBudget`, `slowSpanMs`, `slowSpanCap`, `inboundW3cOnly`):
@@ -156,10 +168,15 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
   auth material, URL paths/queries. Shapes asserted in `src/shared/__tests__/redact-shapes.test.ts`.
 - `context` objects go through `redactContext`: an allow-list (web `redactionAllowList`) keeps only
   listed top-level keys, a deny-list replaces matching keys at any depth, `scrubText` runs on the rest.
-- Node (`src/node/logger.ts`): the allow-list is `BASE_CONTEXT_ALLOW_LIST` plus the project's
-  `contextAllowList` (see §3 Arguments). A free-form key such as `data` is admitted only by the project,
-  and only together with `DEFAULT_CONTEXT_DENY_LIST`, which blanks names, documents, birth dates, addresses
-  and request carriers at any depth. A bare `name` key is not denied.
+- Node (`src/node/logger.ts`): no allow-list. The closed shape bounds the top level (§3 Behaviour), and a
+  deny-list runs at any depth of `context` and `payload` (one classifier, `isDeniedKey` in `src/node/redact.ts`):
+  - Credential class: lower-case the key, strip `_` and `-`; denied if it contains `secret`, `token`,
+    `password`, `passwd`, `apikey`, `signature`, `credential`, `cvv`, `cvc`, `authorization` or `cookie`.
+    Exceptions: `tokencount`, `pagetoken`, `nexttoken`, `tokentype`. No opt-out.
+  - Person and payment class: exact name, case-insensitive, from `redactionDenyList` (default
+    `DEFAULT_CONTEXT_DENY_LIST`: names, documents, birth dates, addresses, contacts, IPs, card fields and
+    request carriers). `[]` turns this class off. A bare `name` key is not denied.
+  - A denied value becomes `[denied]`.
 - `ipHash` needs `OBS_IP_HASH_SALT` (SSM `/<project>/observability/ip_hash_salt`); absent = no `ipHash`.
 
 ## 8. Deploy

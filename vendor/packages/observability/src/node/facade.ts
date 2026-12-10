@@ -6,7 +6,7 @@ import { INTERNAL_METRIC, METRIC_KIND, METRIC_UNIT } from './interfaces.js'
 import type { LogLevel, ObservabilityConfig, ObservabilityInstruments } from './interfaces.js'
 import { handOverRecords } from './local-transport.js'
 import type { HandoverOptions, HandoverResult } from './local-transport.js'
-import { BASE_CONTEXT_ALLOW_LIST, BufferedLogger } from './logger.js'
+import { BufferedLogger } from './logger.js'
 import { Metrics } from './metrics.js'
 import { registerOtelSink } from './otel-bootstrap.js'
 import { isOtelLayerExpected, resolveRecordResource } from './otel-env.js'
@@ -56,8 +56,8 @@ const lossMetricOf = (result: HandoverResult): string => {
 }
 
 /** Thin facade over the three instruments; they share ONE buffer and therefore ONE handover to the extension. */
-export class Observability implements ObservabilityInstruments {
-  readonly logger: BufferedLogger
+export class Observability<TSeverity = number> implements ObservabilityInstruments<TSeverity> {
+  readonly logger: BufferedLogger<TSeverity>
   readonly metrics: Metrics
   readonly tracer: W3CTracer
   /** Sink the OTel span processor binds to; it drains into the same buffer as logs and metrics. */
@@ -85,13 +85,11 @@ export class Observability implements ObservabilityInstruments {
     const resourceOptions = resolveRecordResource()
 
     this.tracer = new W3CTracer()
-    // `getTraceId` lets logs share the invocation traceId with metrics/spans.
-    // The allow-list is the package's own keys plus the project's; the deny-list stays the logger's default.
-    this.logger = new BufferedLogger(
+    // `getTraceId` lets logs share the invocation traceId with metrics/spans. The deny-list stays the logger's default.
+    this.logger = new BufferedLogger<TSeverity>(
       {
         serviceName: config.serviceName,
         logLevel: resolveLogLevel(),
-        redactionAllowList: [...BASE_CONTEXT_ALLOW_LIST, ...config.contextAllowList],
         ...resourceOptions,
       },
       buffer,

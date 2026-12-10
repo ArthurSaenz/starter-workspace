@@ -112,7 +112,7 @@ useLayerExpected()
 
 describe('withObservability handler wrapper', () => {
   it('drains root + child + log + metric in ONE batch, all sharing the invocation traceId', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId() })
@@ -154,7 +154,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('adopts an inbound traceparent, else mints — X-Amzn Root is no longer consulted', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const seen: string[] = []
 
     const wrapped = withObservability(obs)(async () => {
@@ -172,7 +172,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('mints DISTINCT trace-ids across two warm-container invocations (resetMintedTraceId)', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const ids: string[] = []
 
     const wrapped = withObservability(obs)(async () => {
@@ -189,7 +189,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('re-propagates when the handler throws, and still drains the batch', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const boom = new Error('boom')
 
     const wrapped = withObservability(obs)(async () => {
@@ -201,7 +201,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('still runs the handler when an event cannot even be read for its trace header', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const hostile = {
       get headers(): never {
@@ -223,7 +223,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('never fails the request when Firehose delivery throws (telemetry is best-effort)', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     handOverMock.mockRejectedValueOnce(new Error('extension unreachable'))
 
@@ -237,10 +237,10 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('resets logger keys between warm invocations (no key bleed)', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     await withObservability(obs)(async () => {
-      obs.logger.appendKeys({ leakedKey: 'from-invocation-1' })
+      obs.logger.appendKeys({ leakedKey: 'from-invocation-1' } as never)
       obs.logger.info('first')
 
       return 'ok'
@@ -262,7 +262,7 @@ describe('withObservability handler wrapper', () => {
 
   it('flushes shortly before the Lambda deadline while the handler is still pending (fake timers)', async () => {
     vi.useFakeTimers()
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const context = {
       getRemainingTimeInMillis: () => {
@@ -301,7 +301,7 @@ describe('withObservability handler wrapper', () => {
   })
 
   it('resolves only after the final hand-over, which is what puts the records in before runtimeDone', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     let release: () => void = () => {}
 
     handOverMock.mockImplementationOnce(async (records: readonly unknown[]) => {
@@ -336,7 +336,7 @@ describe('withObservability handler wrapper', () => {
 
   it('clears the timer on normal completion — no double flush at the deadline', async () => {
     vi.useFakeTimers()
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const context = {
       getRemainingTimeInMillis: () => {
@@ -361,7 +361,7 @@ describe('withObservability handler wrapper', () => {
   // inside the margin a rescue would fire at once, before the handler emitted anything worth rescuing
   it('schedules no rescue flush when the invocation starts inside the margin', async () => {
     vi.useFakeTimers()
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const context = {
       getRemainingTimeInMillis: () => {

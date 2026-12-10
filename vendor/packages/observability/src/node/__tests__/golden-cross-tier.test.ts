@@ -82,7 +82,7 @@ describe('golden cross-tier join (live FE→BE round trip, S4)', () => {
     expect(feTraceparent).toBe(`00-${feTraceId}-${feSpanId}-01`)
     expect(feTraceparent.split('-')[1]).toBe(feTraceId)
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const handler = withObservability(obs)(async () => {
       // the wrapper adopts the inbound trace before seeding the root span

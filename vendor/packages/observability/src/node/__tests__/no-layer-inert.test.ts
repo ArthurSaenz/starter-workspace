@@ -53,12 +53,12 @@ const withoutTimestamp = (line: string | undefined): Record<string, unknown> => 
 }
 
 const emitRequestLines = (): string[] => {
-  const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
   return captureOutput(() => {
     obs.logger.appendKeys({ awsRequestId: 'req-1' })
-    obs.logger.info('lookup', { dealId: 'D-1' })
-    obs.logger.error('Lambda error', { httpErrorCode: 500, errorType: 'GENERAL' })
+    obs.logger.info('lookup', { dealId: 'D-1' } as never)
+    obs.logger.error('Lambda error', { httpErrorCode: 500, errorType: 'GENERAL' } as never)
   })
 }
 
@@ -75,7 +75,7 @@ afterEach(() => {
 // nothing beyond the CloudWatch line it always wrote
 describe('no layer attached — the SDK is inert', () => {
   it('buffers no log, metric or span record', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     captureOutput(() => {
       obs.logger.info('lookup')
@@ -117,7 +117,7 @@ describe('no layer attached — the SDK is inert', () => {
   })
 
   it('flushes without a handover and without minting a HandoverUnreachable counter', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     captureOutput(() => {
       obs.logger.info('lookup')

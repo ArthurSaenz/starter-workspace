@@ -35,7 +35,7 @@ const captureOutput = (emit: () => void): string[] => {
 }
 
 const levelsWritten = (emit: (obs: Observability) => void): string[] => {
-  const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
   return captureOutput(() => {
     emit(obs)
@@ -52,7 +52,7 @@ describe('cloudWatch level is independent of OBS_LOG_LEVEL', () => {
   it('keeps CloudWatch at INFO while the lake floor is DEBUG', () => {
     vi.stubEnv(LOG_LEVEL_ENV, 'DEBUG')
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const levels = captureOutput(() => {
       obs.logger.debug('lake only')

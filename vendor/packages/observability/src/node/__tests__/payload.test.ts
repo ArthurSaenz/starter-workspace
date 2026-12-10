@@ -152,13 +152,9 @@ describe('redactPayload — key deny rules (AC2)', () => {
   it('keeps the default person list in step with the logger deny list', () => {
     const carriers = new Set(['event', 'body', 'headers'])
 
-    const expected = [
-      ...DEFAULT_CONTEXT_DENY_LIST.filter((key) => {
-        return !carriers.has(key)
-      }),
-      'cardNumber',
-      'expiry',
-    ]
+    const expected = DEFAULT_CONTEXT_DENY_LIST.filter((key) => {
+      return !carriers.has(key)
+    })
 
     expect([...PAYLOAD_PERSON_DENY_LIST].sort()).toEqual(expected.sort())
   })
@@ -448,6 +444,8 @@ describe('redactPayload — hostile input (AC7)', () => {
 describe('payload.ts ships unwired (AC8)', () => {
   const sourceRoot = fileURLToPath(new URL('../../', import.meta.url))
   const PAYLOAD_IMPORT = /from\s+['"](?:\.{1,2}\/)+(?:[\w-]+\/)*payload(?:\.js)?['"]/
+  // `LogExtra.payload` imports the entry TYPE; a one-line type-only import or re-export wires nothing.
+  const TYPE_ONLY_STATEMENT = /^(?:import|export) type .*$/gm
 
   const listSources = (directory: string): string[] => {
     return readdirSync(directory, { withFileTypes: true }).flatMap((dirent) => {
@@ -459,9 +457,9 @@ describe('payload.ts ships unwired (AC8)', () => {
     })
   }
 
-  it('is imported by no source file in src/', () => {
+  it('has no runtime importer in src/', () => {
     const importers = listSources(sourceRoot).filter((path) => {
-      return PAYLOAD_IMPORT.test(readFileSync(path, 'utf8'))
+      return PAYLOAD_IMPORT.test(readFileSync(path, 'utf8').replace(TYPE_ONLY_STATEMENT, ''))
     })
 
     expect(importers).toEqual([])

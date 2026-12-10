@@ -63,7 +63,7 @@ describe('mid-invocation handover', () => {
     useLayerExpected()
 
     it('hands over a slice once the high-water mark is crossed, without waiting for the flush', async () => {
-      const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
       logMany(obs, MID_RUN_HANDOVER_RECORDS)
       expect(handOverMock).not.toHaveBeenCalled()
@@ -85,7 +85,7 @@ describe('mid-invocation handover', () => {
         return { accepted: records.length, rejected: 0, unreachable: false }
       })
 
-      const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
       logMany(obs, MID_RUN_HANDOVER_RECORDS, 'a')
       await settle()
@@ -110,7 +110,7 @@ describe('mid-invocation handover', () => {
     })
 
     it('skips the slice when a flush in the same tick already took everything', async () => {
-      const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
       logMany(obs, MID_RUN_HANDOVER_RECORDS)
       await obs.flush()
@@ -120,7 +120,7 @@ describe('mid-invocation handover', () => {
     })
 
     it('closes the metric window with the slice, so later values are not appended to an encoded record', async () => {
-      const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
       obs.metrics.addMetric('processed', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
       logMany(obs, MID_RUN_HANDOVER_RECORDS)
@@ -140,7 +140,7 @@ describe('mid-invocation handover', () => {
     it('never surfaces a failed slice in the caller', async () => {
       handOverMock.mockRejectedValueOnce(new Error('wedged'))
 
-      const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
       logMany(obs, MID_RUN_HANDOVER_RECORDS)
       await settle()
@@ -150,7 +150,7 @@ describe('mid-invocation handover', () => {
   })
 
   it('stays inert without the layer', async () => {
-    const obs = new Observability({ serviceName: 'cron', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'cron', namespace: 'acme' })
 
     logMany(obs, MID_RUN_HANDOVER_RECORDS)
     await settle()

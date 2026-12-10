@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { Observability } from './facade.js'
 import { withObservability } from './handler.js'
+import { emitSdkLine } from './logger.js'
 import type { BufferedLogger } from './logger.js'
 
 export interface MappedError {
@@ -15,16 +16,14 @@ export interface MappedError {
 export interface HandlerKitOptions<TErrorResult> {
   /** `MetricRecord.namespace`. Required, not defaulted: a package default would stamp one project's name on another's metrics. */
   namespace: string
-  /** Lake `context` keys this project admits on top of `BASE_CONTEXT_ALLOW_LIST`. Fail-closed: `[]` admits only the base. */
-  contextAllowList: readonly string[]
   /** App-side adapter (e.g. lib-core `handleError`), so the SDK never depends on lib-core types. */
   mapError: (error: unknown) => MappedError
   errorResponse: (status: number, body: unknown) => TErrorResult
 }
 
-export interface HandlerKitContext {
-  obs: Observability
-  logger: BufferedLogger
+export interface HandlerKitContext<TSeverity = number> {
+  obs: Observability<TSeverity>
+  logger: BufferedLogger<TSeverity>
 }
 
 export type LambdaFn<TEvent, TResult> = (event: TEvent, context: Context) => Promise<TResult>
@@ -82,18 +81,24 @@ const statusCodeOf = (result: unknown): number | undefined => {
   return typeof statusCode === 'number' ? statusCode : undefined
 }
 
-/** Wraps handlers with the start/error/end lines every controller hand-wrote; `context()` runs at module scope (one obs per container). */
-export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TErrorResult>) => {
-  const { namespace, contextAllowList, mapError, errorResponse } = options
+/**
+ * Wraps handlers with the start/error/end lines every controller hand-wrote; `context()` runs at module
+ * scope (one obs per container). `TSeverity` is the project's alert-routing type for `ctx.logger`.
+ */
+export const createHandlerKit = <TErrorResult, TSeverity = number>(options: HandlerKitOptions<TErrorResult>) => {
+  const { namespace, mapError, errorResponse } = options
 
-  // the `Lambda error` keys are the logger.ts context allow-list / gate-12 contract
-  const logLambdaError = (logger: BufferedLogger, error: unknown): MappedError => {
+  /**
+   * The `Lambda error` line `api`/`task` write, for a `raw` handler that owns its catch. Its keys are
+   * `SDK_CONTEXT_KEYS` and the gate-12 contract. The mapped body is not logged: it is the response the
+   * customer gets, and may carry their data.
+   */
+  const logLambdaError = (ctx: HandlerKitContext<TSeverity>, error: unknown): MappedError => {
     const mapped = mapError(error)
 
-    logger.error('Lambda error', {
+    emitSdkLine(ctx.logger, 'ERROR', 'Lambda error', {
       error,
       httpErrorCode: mapped.status,
-      retErr: mapped.body,
       errorType: mapped.type,
       errorMessage: mapped.message,
     })
@@ -102,7 +107,7 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
   }
 
   const withRequestLines = <TEvent, TResult>(
-    ctx: HandlerKitContext,
+    ctx: HandlerKitContext<TSeverity>,
     fn: LambdaFn<TEvent, TResult>,
     startData?: (event: TEvent) => Record<string, unknown>,
   ): LambdaFn<TEvent, TResult> => {
@@ -116,7 +121,7 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
       let statusCode: number | undefined
 
       try {
-        ctx.logger.info('Request start', { data: { awsRequestId, ...startData?.(event) } })
+        emitSdkLine(ctx.logger, 'INFO', 'Request start', { data: { awsRequestId, ...startData?.(event) } })
 
         const result = await fn(event, context)
 
@@ -125,20 +130,24 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
 
         return result
       } finally {
-        ctx.logger.info('Request end', { durationMs: Date.now() - startedAt, outcome, data: { statusCode } })
+        emitSdkLine(ctx.logger, 'INFO', 'Request end', {
+          durationMs: Date.now() - startedAt,
+          outcome,
+          data: { statusCode },
+        })
       }
     })
   }
 
-  const context = (importMetaUrl: string): HandlerKitContext => {
+  const context = (importMetaUrl: string): HandlerKitContext<TSeverity> => {
     // basename of the raw URL string, exactly as the hand-written controllers computed it
-    const obs = new Observability({ serviceName: path.basename(importMetaUrl), namespace, contextAllowList })
+    const obs = new Observability<TSeverity>({ serviceName: path.basename(importMetaUrl), namespace })
 
     return { obs, logger: obs.logger }
   }
 
   const api = <TEvent, TResult>(
-    ctx: HandlerKitContext,
+    ctx: HandlerKitContext<TSeverity>,
     fn: LambdaFn<TEvent, TResult>,
   ): LambdaFn<TEvent, TResult | TErrorResult> => {
     return withRequestLines(
@@ -147,7 +156,7 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
         try {
           return await fn(event, lambdaContext)
         } catch (error) {
-          const { status, body } = logLambdaError(ctx.logger, error)
+          const { status, body } = logLambdaError(ctx, error)
 
           return errorResponse(status, body)
         }
@@ -158,7 +167,7 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
 
   // swallow returns undefined (SQS deletes the message); rethrow hands retries to SQS redrive or the invoker
   const task = <TEvent, TResult, TOnError extends TaskOnError>(
-    ctx: HandlerKitContext,
+    ctx: HandlerKitContext<TSeverity>,
     fn: LambdaFn<TEvent, TResult>,
     taskOptions: TaskOptions<TEvent, TOnError>,
   ): LambdaFn<TEvent, TaskResult<TResult, TOnError>> => {
@@ -168,7 +177,7 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
         try {
           return (await fn(event, lambdaContext)) as TaskResult<TResult, TOnError>
         } catch (error) {
-          logLambdaError(ctx.logger, error)
+          logLambdaError(ctx, error)
 
           if (taskOptions.onError === TASK_ON_ERROR.rethrow) {
             throw error
@@ -181,12 +190,15 @@ export const createHandlerKit = <TErrorResult>(options: HandlerKitOptions<TError
     )
   }
 
-  /** Keys and start/end only: the handler owns its errors (own response, own handover). */
-  const raw = <TEvent, TResult>(ctx: HandlerKitContext, fn: LambdaFn<TEvent, TResult>): LambdaFn<TEvent, TResult> => {
+  /** Keys and start/end only: the handler owns its errors (own response, own handover) and logs them with `logLambdaError`. */
+  const raw = <TEvent, TResult>(
+    ctx: HandlerKitContext<TSeverity>,
+    fn: LambdaFn<TEvent, TResult>,
+  ): LambdaFn<TEvent, TResult> => {
     return withRequestLines(ctx, fn)
   }
 
-  return { context, api, task, raw }
+  return { context, api, task, raw, logLambdaError }
 }
 
-export type HandlerKit<TErrorResult> = ReturnType<typeof createHandlerKit<TErrorResult>>
+export type HandlerKit<TErrorResult, TSeverity = number> = ReturnType<typeof createHandlerKit<TErrorResult, TSeverity>>

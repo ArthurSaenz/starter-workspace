@@ -61,7 +61,7 @@ describe('oBS_LOG_LEVEL — facade default and override', () => {
   useLayerExpected()
 
   it('defaults to INFO when unset: debug is suppressed, info is kept', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const logs = await emitAndDrain(obs, (logger) => {
       logger.debug('too quiet to keep')
@@ -79,7 +79,7 @@ describe('oBS_LOG_LEVEL — facade default and override', () => {
   it('oBS_LOG_LEVEL=DEBUG lowers the floor so debug records are kept', async () => {
     process.env[LOG_LEVEL_ENV] = 'DEBUG'
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const logs = await emitAndDrain(obs, (logger) => {
       logger.debug('now kept')
@@ -95,7 +95,7 @@ describe('oBS_LOG_LEVEL — facade default and override', () => {
   it('an unrecognized OBS_LOG_LEVEL falls back to INFO', async () => {
     process.env[LOG_LEVEL_ENV] = 'VERBOSE'
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const logs = await emitAndDrain(obs, (logger) => {
       logger.debug('still too quiet')

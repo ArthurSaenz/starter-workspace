@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ObservabilityBuffer } from '../buffer.js'
 import { LOG_LEVEL_ENV, Observability } from '../facade.js'
-import { BASE_CONTEXT_ALLOW_LIST, BufferedLogger } from '../logger.js'
+import { BufferedLogger, SDK_CONTEXT_KEYS, emitSdkLine } from '../logger.js'
 import { useLayerExpected } from './layer-env.js'
 
 interface StoredRecord {
@@ -41,9 +41,9 @@ interface LoggedError {
   error?: { name?: string; message?: string; stack?: string }
 }
 
-describe('allow-list by default', () => {
-  // redactContext itself is fail-OPEN without a list; the deny-by-default guarantee has to hold at the LOGGER
-  it('bufferedLogger keeps only BASE_CONTEXT_ALLOW_LIST keys when no allow-list is given', () => {
+describe('lake context = SDK keys + data + severity', () => {
+  // A public call cannot write an SDK key at the top, even by name: only the SDK path can.
+  it('folds every unknown top-level key of a public call into data', () => {
     const buffer = new ObservabilityBuffer()
     const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
@@ -51,55 +51,52 @@ describe('allow-list by default', () => {
       data: { passengerName: 'John Smith', dealId: 'D-1' },
       awsRequestId: 'req-123',
       durationMs: 12,
-      stray: 'dropped',
-    })
+      stray: 'kept',
+    } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ awsRequestId: 'req-123', durationMs: 12 })
-    expect(BASE_CONTEXT_ALLOW_LIST).not.toContain('data')
+    expect(record?.context).toEqual({
+      data: { passengerName: '[denied]', dealId: 'D-1', awsRequestId: 'req-123', durationMs: 12, stray: 'kept' },
+    })
+    expect(SDK_CONTEXT_KEYS).not.toContain('data')
   })
 
-  it('bufferedLogger drops non-allow-listed keys and blanks customer data under `data` by default', () => {
+  it('blanks customer data under `data` by default', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: ['data', 'awsRequestId'] }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     logger.info('booking failed', {
       data: { passengerName: 'John Smith', passportNumber: 'X1234567', dealId: 'D-1' },
-      awsRequestId: 'req-123',
-      stray: 'dropped',
     })
 
     const [record] = buffer.drain() as StoredRecord[]
-    const context = record?.context as Record<string, unknown>
 
-    expect(context).toEqual({
+    expect(record?.context).toEqual({
       data: { passengerName: '[denied]', passportNumber: '[denied]', dealId: 'D-1' },
-      awsRequestId: 'req-123',
     })
     expect(JSON.stringify(record)).not.toContain('John Smith')
     expect(JSON.stringify(record)).not.toContain('X1234567')
   })
 
-  it('bufferedLogger honours an explicit allow-list over the default', () => {
+  it("lets data's own key win a clash with a folded key", () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: ['dealType'] }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('ok', { dealType: 'flight', awsRequestId: 'req-1' })
+    logger.info('ok', { data: { dealType: 'flight' }, dealType: 'bus' } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ dealType: 'flight' })
+    expect(record?.context).toEqual({ data: { dealType: 'flight' } })
   })
 })
 
 describe('pII redaction wiring', () => {
   it('scrubs message, context values, and error message/stack before emit', () => {
-    // profile is allow-listed so it survives to be VALUE-scrubbed; the logger is deny-by-default
-    const logger = new BufferedLogger({ serviceName: 'orders', redactionAllowList: ['profile'] })
+    const logger = new BufferedLogger({ serviceName: 'orders' })
 
     logger.error('failed for user@example.com', {
-      profile: 'card 4111111111111111',
+      data: { profile: 'card 4111111111111111' },
       error: Object.assign(new Error('token at https://x.io/a?token=zzz'), {
         stack: 'at handler https://x.io/a?token=zzz',
       }),
@@ -107,25 +104,24 @@ describe('pII redaction wiring', () => {
 
     const record = logger.buffer.drain()[0] as {
       message?: string
-      context?: { profile?: unknown }
+      context?: { data?: { profile?: unknown } }
       error?: { message?: string; stack?: string }
     }
 
     expect(record.message).toBe('failed for [email]')
-    expect(record.context?.profile).toBe('card [redacted]')
+    expect(record.context?.data?.profile).toBe('card [redacted]')
     expect(record.error?.message).toBe('token at https://x.io/a')
     expect(record.error?.stack).toBe('at handler https://x.io/a')
   })
 
-  it('honors the redactionAllowList (fail-closed) for context keys', () => {
-    const logger = new BufferedLogger({ serviceName: 'orders', redactionAllowList: ['dealType'] })
+  it('denies a credential-class key that arrived at the top level and was folded', () => {
+    const logger = new BufferedLogger({ serviceName: 'orders' })
 
-    logger.info('ctx', { dealType: 'RoundTrip', secretUser: 'a@b.com' })
+    logger.info('ctx', { dealType: 'RoundTrip', secretUser: 'a@b.com' } as never)
 
     const record = logger.buffer.drain()[0] as { context?: Record<string, unknown> }
 
-    expect(record.context).toEqual({ dealType: 'RoundTrip' })
-    expect(record.context).not.toHaveProperty('secretUser')
+    expect(record.context).toEqual({ data: { dealType: 'RoundTrip', secretUser: '[denied]' } })
   })
 })
 
@@ -133,7 +129,8 @@ describe('error normalization at any level', () => {
   it('captures error passed to .info()/.warn(), not only ERROR/FATAL', () => {
     const logger = new BufferedLogger({ serviceName: 'orders' })
 
-    logger.info('non-error level', { error: new Error('boom') })
+    // Rejected by the type (`error` only from WARN up); a caller typed `any` still gets it captured.
+    logger.info('non-error level', { error: new Error('boom') } as never)
     logger.warn('warn level', { error: new Error('kaboom') })
 
     const records = logger.buffer.drain() as Array<{ level?: string; error?: { message?: string } }>
@@ -162,7 +159,7 @@ describe('extras that are not object literals', () => {
     expect(error?.stack).toBeTruthy()
   })
 
-  // the `error` field is NOT part of `context`, so it survives the deny-by-default allow-list
+  // the `error` field is NOT part of `context`, so no key rule applies to it
   it('surfaces that exception in the dedicated error field, not in the redacted context', () => {
     const buffer = new ObservabilityBuffer()
 
@@ -176,7 +173,7 @@ describe('extras that are not object literals', () => {
     expect(record?.context ?? {}).toEqual({})
   })
 
-  it('parks a bare string under one key instead of shredding it into index→character pairs', () => {
+  it('parks a bare string under data.extra instead of shredding it into index→character pairs', () => {
     const buffer = new ObservabilityBuffer()
 
     const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer, undefined, undefined)
@@ -188,28 +185,26 @@ describe('extras that are not object literals', () => {
 
     expect(context['0']).toBeUndefined()
     expect(context['1']).toBeUndefined()
+    expect(context).toEqual({ data: { extra: 'abc' } })
   })
 
-  it('leaves a normal object literal exactly as it was', () => {
+  it('keeps the keys of a normal object literal, folded under data', () => {
     const buffer = new ObservabilityBuffer()
     const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer, undefined, undefined)
 
-    logger.info('ok', { awsRequestId: 'req-9' })
+    logger.info('ok', { awsRequestId: 'req-9' } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ awsRequestId: 'req-9' })
+    expect(record?.context).toEqual({ data: { awsRequestId: 'req-9' } })
   })
 })
 
-describe('deny-list composes with the allow-list', () => {
-  it('lets allow-listed keys through untouched when the deny-list is empty', () => {
+describe('deny-list', () => {
+  it('lets data and severity through untouched when the deny-list is empty', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data', 'severity'], redactionDenyList: [] },
-      buffer,
-    )
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: [] }, buffer)
 
     logger.info('lookup', { data: { dealId: 'D-1', category: 'FLT' }, severity: 3 })
 
@@ -221,10 +216,7 @@ describe('deny-list composes with the allow-list', () => {
   it('suppresses a denied key nested inside `data`, not only at the top level', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: ['passengerName'] },
-      buffer,
-    )
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['passengerName'] }, buffer)
 
     logger.info('booking', { data: { passengerName: 'Dana Cohen', dealId: 'D-1' } })
 
@@ -239,10 +231,7 @@ describe('deny-list composes with the allow-list', () => {
   it('matches denied keys case-insensitively', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: ['dob'] },
-      buffer,
-    )
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['dob'] }, buffer)
 
     logger.info('pax', { data: { DOB: '1980-04-12', Dob: '1990-01-01' } })
 
@@ -256,10 +245,7 @@ describe('deny-list composes with the allow-list', () => {
   it('still scrubs credentials and PII by VALUE even with an empty deny-list', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: [] },
-      buffer,
-    )
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: [] }, buffer)
 
     logger.info('outbound', {
       data: { contact: 'someone@example.com', auth: 'Bearer abc.def.ghi' },
@@ -272,60 +258,80 @@ describe('deny-list composes with the allow-list', () => {
     expect(String(data?.auth)).not.toContain('abc.def.ghi')
   })
 
-  it('carries both lists into createChild — the path the whole service layer uses', () => {
+  it('carries the deny-list into createChild — the path the whole service layer uses', () => {
     const buffer = new ObservabilityBuffer()
 
-    const parent = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: ['passengerName'] },
-      buffer,
-    )
+    const parent = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['passengerName'] }, buffer)
 
     const child = parent.createChild()
 
-    child.info('via child', { data: { dealId: 'D-9', passengerName: 'Dana' }, stray: 'dropped' })
+    child.info('via child', { data: { dealId: 'D-9', passengerName: 'Dana' }, stray: 'kept' } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ data: { dealId: 'D-9', passengerName: '[denied]' } })
+    expect(record?.context).toEqual({ data: { dealId: 'D-9', passengerName: '[denied]', stray: 'kept' } })
   })
 
-  // C-D3: a deny-list used to REPLACE the default allow-list, so the facade's 24 consumers were
-  // fail-OPEN — any key at any depth reached the lake after `scrubText` alone.
-  it('keeps the default allow-list fail-closed when only a deny-list is configured', () => {
+  // The credential class has no opt-out: a project list replaces the default NAMES, never the fragments.
+  it('replaces the default names with a configured list, and keeps the credential class', () => {
     const buffer = new ObservabilityBuffer()
     const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['event'] }, buffer)
 
-    logger.info('lookup', { awsRequestId: 'req-1', foo: { email: 'someone@example.com' } })
+    logger.info('lookup', {
+      data: { passengerName: 'Dana', apiToken: 'T-1', foo: { email: 'someone@example.com' } },
+    })
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ awsRequestId: 'req-1' })
+    expect(record?.context).toEqual({
+      data: { passengerName: 'Dana', apiToken: '[denied]', foo: { email: '[email]' } },
+    })
   })
 
-  it('still marks a denied key `[denied]` when the allow-list admits it', () => {
+  it('marks a denied top-level key `[denied]` once folded into data', () => {
     const buffer = new ObservabilityBuffer()
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['event'] }, buffer)
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['awsRequestId', 'event'], redactionDenyList: ['event'] },
-      buffer,
-    )
-
-    logger.info('lookup', { awsRequestId: 'req-1', event: { headers: { cookie: 'a=b' } } })
+    logger.info('lookup', { awsRequestId: 'req-1', event: { headers: { cookie: 'a=b' } } } as never)
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ awsRequestId: 'req-1', event: '[denied]' })
+    expect(record?.context).toEqual({ data: { awsRequestId: 'req-1', event: '[denied]' } })
   })
 
-  it('falls back to BASE_CONTEXT_ALLOW_LIST when NO list is configured', () => {
+  it('denies the person and payment names added for the deny-list model', () => {
     const buffer = new ObservabilityBuffer()
     const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
-    logger.info('legacy', { data: { dealId: 'D-1' }, awsRequestId: 'req-1', rank: 3 })
+    logger.info('checkout', {
+      data: {
+        sourceIp: '203.0.113.7',
+        IP: '203.0.113.7',
+        clientIp: '203.0.113.7',
+        cardNumber: '4111111111111111',
+        expiry: '12/30',
+        email: 'dana@example.com',
+        emails: ['dana@example.com'],
+        phone: '+972 50 123 4567',
+        dealId: 'D-1',
+      },
+    })
 
     const [record] = buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ awsRequestId: 'req-1' })
+    expect(record?.context).toEqual({
+      data: {
+        sourceIp: '[denied]',
+        IP: '[denied]',
+        clientIp: '[denied]',
+        cardNumber: '[denied]',
+        expiry: '[denied]',
+        email: '[denied]',
+        emails: '[denied]',
+        phone: '[denied]',
+        dealId: 'D-1',
+      },
+    })
   })
 })
 
@@ -333,10 +339,7 @@ describe('deny-side filtering', () => {
   it('carries a NON-empty deny-list through createChild', () => {
     const buffer = new ObservabilityBuffer()
 
-    const parent = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: ['passportNumber'] },
-      buffer,
-    )
+    const parent = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['passportNumber'] }, buffer)
 
     parent.createChild().info('via child', { data: { passportNumber: 'X1234567', dealId: 'D-1' } })
 
@@ -351,10 +354,7 @@ describe('deny-side filtering', () => {
   it('suppresses a denied key inside an ARRAY of objects', () => {
     const buffer = new ObservabilityBuffer()
 
-    const logger = new BufferedLogger(
-      { serviceName: 'svc.js', redactionAllowList: ['data'], redactionDenyList: ['passengerName'] },
-      buffer,
-    )
+    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionDenyList: ['passengerName'] }, buffer)
 
     logger.info('pax list', { data: { pax: [{ passengerName: 'Dana Cohen', seat: '12A' }] } })
 
@@ -375,7 +375,7 @@ describe('facade level and context configuration', () => {
   })
 
   it('defaults to INFO — no longer hardcoded to DEBUG on the facade', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     expect(obs.logger.getLevelName()).toBe('INFO')
   })
@@ -383,7 +383,7 @@ describe('facade level and context configuration', () => {
   it('captures DEBUG once OBS_LOG_LEVEL=DEBUG is set — the level is effective, not merely reported', () => {
     process.env[LOG_LEVEL_ENV] = 'DEBUG'
 
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.debug('low level line')
 
@@ -391,22 +391,20 @@ describe('facade level and context configuration', () => {
     expect(obs.logger.buffer.drain()).toHaveLength(1)
   })
 
-  // C-D3: the facade's deny-list used to REPLACE the default allow-list, so its 24 consumers were
-  // fail-OPEN. It now composes with it.
-  it('is fail-closed like a bare logger: context off the allow-list never reaches the record', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: ['data'] })
+  it('folds like a bare logger: a key off the closed shape lands in data', () => {
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.appendKeys({ awsRequestId: 'req-1' })
-    obs.logger.info('lookup', { data: { dealId: 'D-1' }, rank: 3 })
+    obs.logger.info('lookup', { data: { dealId: 'D-1' }, rank: 3 } as never)
 
     const [record] = obs.logger.buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ data: { dealId: 'D-1' } })
+    expect(record?.context).toEqual({ data: { dealId: 'D-1', rank: 3 } })
   })
 
   // handler-kit appends `awsRequestId`; left in `context` it kept the lake's `requestid` column NULL on every row
   it('promotes an appended awsRequestId to the requestId column, out of context', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.appendKeys({ awsRequestId: 'req-1', functionName: 'Repo - find' })
     obs.logger.info('lookup')
@@ -420,7 +418,7 @@ describe('facade level and context configuration', () => {
   // the ELoggerSeverity ordinal routes an ERROR line to a Slack channel; without it the lake cannot tell a
   // routed sync summary from a real failure
   it('keeps the Slack-routing severity in context', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.error('Sync of Flights completed, 208 deals synced', { severity: 4 })
 
@@ -431,36 +429,34 @@ describe('facade level and context configuration', () => {
 
   // a second lock behind the BO reveal path: a decrypted agent key must never reach the lake under any casing
   it('denies an apiKey field at any depth, matched case-insensitively', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.error('reveal failed', {
-      errorMessage: { apiKey: 'FAKE-KEY-DO-NOT-USE', nested: { APIKEY: 'FAKE-KEY-DO-NOT-USE' } },
+      data: { apiKey: 'FAKE-KEY-DO-NOT-USE', nested: { APIKEY: 'FAKE-KEY-DO-NOT-USE' } },
     })
 
     const [record] = obs.logger.buffer.drain() as StoredRecord[]
 
-    expect(record?.context).toEqual({ errorMessage: { apiKey: '[denied]', nested: { APIKEY: '[denied]' } } })
+    expect(record?.context).toEqual({ data: { apiKey: '[denied]', nested: { APIKEY: '[denied]' } } })
     expect(JSON.stringify(record)).not.toContain('FAKE-KEY-DO-NOT-USE')
   })
 
-  // the leak this deny-list exists for: five controllers logged the raw APIGatewayEvent at INFO
-  it('admits BASE_CONTEXT_ALLOW_LIST plus the given contextAllowList, and only the base for []', () => {
-    const extended = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: ['tenantId'] })
-    const baseOnly = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: [] })
-    const extra = { tenantId: 't-1', outcome: 'returned', rank: 3 }
+  it('keeps an SDK key at the top only on the SDK path', () => {
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
+    const extra = { tenantId: 't-1', outcome: 'returned' }
 
-    extended.logger.info('probe', extra)
-    baseOnly.logger.info('probe', extra)
+    emitSdkLine(obs.logger, 'INFO', 'probe', extra)
+    obs.logger.info('probe', extra as never)
 
-    const [extendedRecord] = extended.logger.buffer.drain() as StoredRecord[]
-    const [baseRecord] = baseOnly.logger.buffer.drain() as StoredRecord[]
+    const [sdkRecord, publicRecord] = obs.logger.buffer.drain() as StoredRecord[]
 
-    expect(extendedRecord?.context).toEqual({ tenantId: 't-1', outcome: 'returned' })
-    expect(baseRecord?.context).toEqual({ outcome: 'returned' })
+    expect(sdkRecord?.context).toEqual({ outcome: 'returned', data: { tenantId: 't-1' } })
+    expect(publicRecord?.context).toEqual({ data: { tenantId: 't-1', outcome: 'returned' } })
   })
 
+  // the leak this deny-list exists for: five controllers logged the raw APIGatewayEvent at INFO
   it('blanks a raw request event nested under `data`', () => {
-    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme', contextAllowList: ['data'] })
+    const obs = new Observability({ serviceName: 'svc.js', namespace: 'acme' })
 
     obs.logger.info('Request start', {
       data: {
@@ -478,9 +474,9 @@ describe('facade level and context configuration', () => {
 })
 
 describe('customer data under `data`', () => {
-  it('blanks names, documents and passenger lists, masks contacts, keeps ids', () => {
+  it('blanks names, documents, contacts and passenger lists, keeps ids', () => {
     const buffer = new ObservabilityBuffer()
-    const logger = new BufferedLogger({ serviceName: 'svc.js', redactionAllowList: ['data'] }, buffer)
+    const logger = new BufferedLogger({ serviceName: 'svc.js' }, buffer)
 
     logger.info('order placed', {
       data: {
@@ -509,8 +505,8 @@ describe('customer data under `data`', () => {
           FirstName: '[denied]',
           lastName: '[denied]',
           dateOfBirth: '[denied]',
-          email: '[email]',
-          phone: '[phone]',
+          email: '[denied]',
+          phone: '[denied]',
           clientDetails: '[denied]',
           passengers: '[denied]',
           hotelName: 'Royal Beach',

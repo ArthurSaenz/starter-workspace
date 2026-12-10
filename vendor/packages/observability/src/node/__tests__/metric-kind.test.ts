@@ -30,7 +30,7 @@ const flushed = (): StoredMetric[] => {
 }
 
 const newObservability = (): InstanceType<typeof Observability> => {
-  return new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  return new Observability({ serviceName: 'orders', namespace: 'acme' })
 }
 
 beforeEach(() => {

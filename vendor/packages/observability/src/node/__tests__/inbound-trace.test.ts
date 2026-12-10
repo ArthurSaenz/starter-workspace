@@ -71,7 +71,7 @@ describe('lazy span processor', () => {
   // A span can close after the next warm invocation adopted ITS traceparent; reading the inbound id at
   // end time stamped the earlier span into the later request's trace.
   it('keeps a span in its own trace when it ends after a different inbound trace was adopted', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const push = vi.spyOn(obs.spanSink.buffer, 'push')
 
     obs.tracer.adoptInboundTrace({ version: '00', traceId: INBOUND_TRACE_ID, spanId: INBOUND_SPAN_ID, flags: '01' })
@@ -83,7 +83,7 @@ describe('lazy span processor', () => {
 
 describe('withObservability inbound trace adoption', () => {
   it('stamps the inbound traceparent id on the invocation, whatever the header casing', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     let seen: string | undefined
 
     await withObservability(obs)(async () => {
@@ -95,7 +95,7 @@ describe('withObservability inbound trace adoption', () => {
 
   // a non-HTTP event can carry any shape under `headers`; header parsing runs outside the handler's try
   it('mints instead of throwing when a non-HTTP event carries a non-string traceparent', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     let seen: string | undefined
 
     await withObservability(obs)(async () => {
@@ -107,7 +107,7 @@ describe('withObservability inbound trace adoption', () => {
   })
 
   it('does not carry a previous invocation’s adopted parent into the next one', async () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
     const seen: string[] = []
 
     const wrapped = withObservability(obs)(async () => {

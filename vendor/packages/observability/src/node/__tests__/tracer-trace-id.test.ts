@@ -22,7 +22,7 @@ afterEach(() => {
 
 describe('w3CTracer.getRootTraceId', () => {
   it('adopts the inbound traceparent trace-id verbatim', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     obs.tracer.adoptInboundTrace({ version: '00', traceId: TRACE_ID, spanId: SPAN_ID, flags: '01' })
 
@@ -39,7 +39,7 @@ describe('w3CTracer.getRootTraceId', () => {
       },
     })
 
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     expect(obs.tracer.getRootTraceId()).not.toBe('5759e988bd862e3fe1be46a994272793')
     expect(obs.tracer.getRootTraceId()).toMatch(W3C_TRACE)
@@ -50,7 +50,7 @@ describe('w3CTracer.getRootTraceId', () => {
     const uninstallContextManager = installContextManager()
 
     try {
-      const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+      const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
       expect(
         withActiveSpan(OTEL_ROOT_TRACE_ID, 'b'.repeat(16), () => {
@@ -63,7 +63,7 @@ describe('w3CTracer.getRootTraceId', () => {
   })
 
   it('mints a valid 32-hex id, stable across calls, when there is no inbound and no X-Ray root', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const first = obs.tracer.getRootTraceId()
 
@@ -74,7 +74,7 @@ describe('w3CTracer.getRootTraceId', () => {
 
   it('mints a FRESH id after resetMintedTraceId — warm-container invocations do not collide', () => {
     // a module-scoped W3CTracer survives warm containers; without a per-invocation reset invocations would collide
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     const invocation1 = obs.tracer.getRootTraceId()
 
@@ -88,14 +88,14 @@ describe('w3CTracer.getRootTraceId', () => {
   })
 
   it('mints a DIFFERENT id per W3CTracer instance', () => {
-    const a = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
-    const b = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const a = new Observability({ serviceName: 'orders', namespace: 'acme' })
+    const b = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     expect(a.tracer.getRootTraceId()).not.toBe(b.tracer.getRootTraceId())
   })
 
   it('no longer adopts an inbound X-Amzn-Trace-Id — X-Ray is off our identity chain entirely', () => {
-    const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+    const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
 
     expect('adoptXrayRootTraceId' in obs.tracer).toBe(false)
     expect(obs.tracer.getRootTraceId()).toMatch(W3C_TRACE)

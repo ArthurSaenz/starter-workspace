@@ -182,8 +182,8 @@ export interface LogRecord extends RecordEnvelope {
  * base still satisfies the contract, and narrowing would break this package's own callers for no gain —
  * the implementation floors the level at ERROR either way (`floorAtError`, `logger.ts`).
  */
-export interface IObservabilityLogger extends ObservabilityLoggerContract {
-  createChild: (options?: { logLevel?: LogLevel }) => IObservabilityLogger
+export interface IObservabilityLogger<TSeverity = number> extends ObservabilityLoggerContract<TSeverity> {
+  createChild: (options?: { logLevel?: LogLevel }) => IObservabilityLogger<TSeverity>
   /** `LogLevel` is a subset of `LogLevelName`, so this narrows the contract's return. */
   getLevelName: () => LogLevel
 }
@@ -311,12 +311,10 @@ export interface IObservabilityTracer {
 export interface ObservabilityConfig {
   serviceName: string
   namespace: string
-  /** Lake `context` keys this project admits on top of `BASE_CONTEXT_ALLOW_LIST`. Fail-closed: `[]` admits only the base. */
-  contextAllowList: readonly string[]
 }
 
-export interface ObservabilityInstruments {
-  logger: IObservabilityLogger
+export interface ObservabilityInstruments<TSeverity = number> {
+  logger: IObservabilityLogger<TSeverity>
   metrics: IObservabilityMetrics
   tracer: IObservabilityTracer
 }
@@ -324,11 +322,10 @@ export interface ObservabilityInstruments {
 export interface LoggerOptions {
   serviceName: string
   logLevel?: LogLevel
-  /** Fail-CLOSED: only these `context` keys survive, top level only. */
-  redactionAllowList?: readonly string[]
   /**
-   * Applied INSIDE the allow-list, never instead of it. Matched case-insensitively at ANY depth,
-   * and a denied key survives as `[denied]`. Use SPECIFIC compound names — `name`/`id` blank everything.
+   * Person/payment key names, matched exactly and case-insensitively at ANY depth; a denied key survives
+   * as `[denied]`. Defaults to `DEFAULT_CONTEXT_DENY_LIST`; `[]` turns the names off, never the credential
+   * class. Use SPECIFIC compound names — `name`/`id` blank everything.
    */
   redactionDenyList?: readonly string[]
   /** Stamped as `LogRecord.serviceVersion`; the facade resolves it once from `OTEL_RESOURCE_ATTRIBUTES`. */

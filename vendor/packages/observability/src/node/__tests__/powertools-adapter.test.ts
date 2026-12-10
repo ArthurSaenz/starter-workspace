@@ -47,7 +47,7 @@ describe('powertoolsLoggerAdapter — verbatim delegation', () => {
   it('forwards a message with extra as two arguments', () => {
     const vendor = vendorSpy()
 
-    adapterOver(vendor).info('with extra', { orderId: '7' })
+    adapterOver(vendor).info('with extra', { orderId: '7' } as never)
 
     expect(vendor.info.mock.calls[0]).toEqual(['with extra', { orderId: '7' }])
   })
@@ -101,7 +101,7 @@ describe('powertoolsLoggerAdapter — fatal must page', () => {
   it('keeps the caller extra alongside the severity', () => {
     const vendor = vendorSpy()
 
-    adapterOver(vendor).fatal('worse', { orderId: '7' })
+    adapterOver(vendor).fatal('worse', { orderId: '7' } as never)
 
     expect(vendor.error.mock.calls[0]?.[1]).toEqual({ orderId: '7', lakeLevel: 'FATAL' })
   })
@@ -109,7 +109,7 @@ describe('powertoolsLoggerAdapter — fatal must page', () => {
   it('a caller-supplied lakeLevel cannot override the true severity', () => {
     const vendor = vendorSpy()
 
-    adapterOver(vendor).fatal('worse', { lakeLevel: 'INFO' })
+    adapterOver(vendor).fatal('worse', { lakeLevel: 'INFO' } as never)
 
     // This is the case the spread ORDER exists for: severity last. With `{ lakeLevel: 'FATAL', ...extra }`
     // the caller would silently mislabel the record in the 180-day lake.
@@ -123,7 +123,7 @@ describe('powertoolsLoggerAdapter — fatal must page', () => {
     )
 
     const lines = captureStderr(() => {
-      adapter.fatal('worse', { lakeLevel: 'INFO' })
+      adapter.fatal('worse', { lakeLevel: 'INFO' } as never)
     })
 
     expect(lines).toHaveLength(1)

@@ -23,7 +23,7 @@ interface StoredLog {
 }
 
 const emitAndDrain = async (emit: (logger: InstanceType<typeof BufferedLogger>) => void): Promise<StoredLog[]> => {
-  const obs = new Observability({ serviceName: 'orders', namespace: 'acme', contextAllowList: [] })
+  const obs = new Observability({ serviceName: 'orders', namespace: 'acme' })
   const logger = new BufferedLogger({ serviceName: 'orders', logLevel: 'DEBUG' }, obs.metrics.buffer)
 
   emit(logger)
@@ -68,7 +68,7 @@ describe('log severityNumber', () => {
   it('never emits a log without a severity number', async () => {
     const logs = await emitAndDrain((logger) => {
       logger.info('plain')
-      logger.error('boom', { dealId: 'D-1' })
+      logger.error('boom', { data: { dealId: 'D-1' } })
     })
 
     expect(logs.length).toBeGreaterThan(0)
