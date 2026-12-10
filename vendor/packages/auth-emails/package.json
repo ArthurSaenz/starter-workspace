@@ -15,7 +15,7 @@
     "build": "pnpm exec tsc -b",
     "clean-cache": "rm -rf node_modules/.cache .eslintcache tsconfig.tsbuildinfo .turbo .swc .react-email",
     "clean-artifacts": "rm -rf dist tsconfig.tsbuildinfo",
-    "ts-check": "tsc --noEmit",
+    "ts-check": "tsgo --noEmit",
     "prettier-check": "pnpm exec prettier --check * --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore --cache --cache-strategy content",
     "prettier-fix": "pnpm exec prettier --write * --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore --cache --cache-strategy content",
     "eslint-check": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src",
