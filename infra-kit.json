@@ -34,7 +34,7 @@
       { "path": "vendor/packages/mobile-native-build", "module": "mobile-native-build" },
       { "path": ".github/workflows/_cache-nodemodules-jobs.yml" },
       { "path": ".github/workflows/_notify-success-jobs.yml" },
-      { "path": ".github/workflows/_terraform-apply-infrastructure-jobs.yml", "module": "terraform" },
+      { "path": ".github/workflows/_terraform-infrastructure-jobs.yml", "module": "terraform" },
       { "path": "devops/scripts/rotate-grafana-tokens.sh", "module": "grafana-rotation" },
       { "path": ".github/workflows/_rotate-grafana-tokens-jobs.yml", "module": "grafana-rotation" },
       { "path": "devops/grafana/provisioner-token.sh", "module": "grafana-rotation" },

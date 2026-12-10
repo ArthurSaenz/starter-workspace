@@ -208,8 +208,8 @@ const COPY_CONFIG = [
   // },
   // {
   //   name: 'GH Workflow: Terraform Apply Infrastructure',
-  //   source: '.github/workflows/_terraform-apply-infrastructure-jobs.yml',
-  //   target: '.github/workflows/_terraform-apply-infrastructure-jobs.yml',
+  //   source: '.github/workflows/_terraform-infrastructure-jobs.yml',
+  //   target: '.github/workflows/_terraform-infrastructure-jobs.yml',
   //   type: 'file',
   // },
   // {

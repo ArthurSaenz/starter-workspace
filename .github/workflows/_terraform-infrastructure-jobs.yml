@@ -1,4 +1,4 @@
-name: _terraform-apply-infrastructure-jobs
+name: _terraform-infrastructure-jobs
 
 on:
   workflow_call:
@@ -9,9 +9,14 @@ on:
       environment:
         required: true
         type: string
+      # Only 'apply' changes infrastructure; any other value plans. Callers that omit it apply.
+      action:
+        required: false
+        type: string
+        default: apply
 
 jobs:
-  apply-infrastructure:
+  infrastructure:
     runs-on: ubuntu-24.04-arm
     environment: ${{ inputs.environment }}
     # One apply per stack+workspace at a time, across every workflow that calls this one.
@@ -48,8 +53,13 @@ jobs:
       - name: terraform change workspace
         run: terraform workspace select -or-create ${{ inputs.environment }}
 
+      - name: Terraform Plan
+        if: inputs.action != 'apply'
+        run: TF_VAR_slack_token=${{ secrets.SLACK_TOKEN }} terraform plan -input=false -lock-timeout=5m
+
       - name: Terraform Apply
         id: apply
+        if: inputs.action == 'apply'
         run: TF_VAR_slack_token=${{ secrets.SLACK_TOKEN }} terraform apply -auto-approve -lock-timeout=5m
 
       - name: Notify Slack on failure

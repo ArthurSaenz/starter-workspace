@@ -60,7 +60,7 @@ The only thing that makes "cannot" literally true. Needs repo-admin on travelist
    is a `workflow_call` *input*; the `service:` job has only `name`/`runs-on`/`env`. GitHub's
    Environment protection rules gate **only** jobs that declare the key — so today, configuring
    required reviewers would gate **zero jobs**. Add to the three reusable job files in each repo
-   (`service`, `media`, `apply-infrastructure`):
+   (`service`, `media`, `infrastructure`):
    ```yaml
    environment: ${{ inputs.environment }}
    ```
