@@ -4,7 +4,7 @@ import { readSessionStorage, safeRandomId, writeSessionStorage } from '../safe-g
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-// F-24: mirrors `EVENT_ID_SHAPE` in the public collector (`observabilityCollect.ts`), which validates
+// F-24: mirrors `EVENT_ID_SHAPE` in the public collector (`src/collector/validation.ts`), which validates
 // `eventId` on receipt without a version/variant constraint — looser than UUID_V4 above, but this is
 // the actual bar every id this function mints must clear to not be rejected server-side.
 const COLLECTOR_EVENT_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

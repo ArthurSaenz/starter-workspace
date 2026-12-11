@@ -11,6 +11,10 @@
     "./node": {
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
+    },
+    "./collector": {
+      "types": "./dist/collector/index.d.ts",
+      "default": "./dist/collector/index.js"
     }
   },
   "scripts": {
@@ -31,6 +35,7 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/logger": "catalog:",
+    "bowser": "catalog:",
     "web-vitals": "catalog:"
   },
   "devDependencies": {

@@ -98,6 +98,8 @@ export const INTERNAL_METRIC = {
   HandoverRejected: 'observability.handover.rejected',
   CollectorRejected: 'observability.collector.rejected',
   CollectorDeliveryFailed: 'observability.collector.delivery_failed',
+  /** A request without a valid origin secret: it did not come through the project's CloudFront. */
+  CollectorOriginRejected: 'observability.collector.origin_rejected',
   /** Spans the OTel layer closed before the facade registered its sink (e.g. top-level I/O at module load). */
   OtelPreSinkDropped: 'observability.otel.presink_dropped',
   /** Leaf spans the per-invocation span budget dropped; dims `{ reason, span }`. */
@@ -151,8 +153,8 @@ export interface SpanLink {
 
 // ---------------------------------------------------------------------------------------------
 // Frontend wire contract. Declared here rather than in `../web` because the collector
-// (`apps/client/api/src/controllers_lambda/observabilityCollect.ts`) validates these shapes from the
-// backend side: they are a two-tier contract, not web-tier detail.
+// (`src/collector/`) validates these shapes from the backend side: they are a two-tier contract, not
+// web-tier detail.
 // ---------------------------------------------------------------------------------------------
 
 export type WebVitalName = 'CLS' | 'INP' | 'LCP' | 'FCP' | 'TTFB'

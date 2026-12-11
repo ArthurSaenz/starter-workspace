@@ -99,8 +99,8 @@ describe('golden cross-signal / cross-tier join (SDK-produced records)', () => {
 
     expect(Array.isArray(backendMetric?.value)).toBe(true)
 
-    // the FE event stays a collector-shaped literal: the collector's mapAndRedact lives in apps/client/api,
-    // outside lib-core's module graph, so it cannot be SDK-produced here without a cross-package dependency
+    // the FE event stays a collector-shaped literal: the collector's mapAndRedact (`src/collector/`) is
+    // tested on its own, and this case pins only the cross-tier join on `traceId`
     const frontendEvent = { _v: '1', service: 'website-ui', origin: 'web', eventId: 'fe1', traceId: TRACE }
 
     // the span's own OTel traceId ('fff…') deliberately does NOT land; the mapper takes it from the sink

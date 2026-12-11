@@ -194,8 +194,9 @@ export const createHandlerKit = <TErrorResult, TSeverity = number>(options: Hand
   const raw = <TEvent, TResult>(
     ctx: HandlerKitContext<TSeverity>,
     fn: LambdaFn<TEvent, TResult>,
+    startData?: (event: TEvent) => Record<string, unknown>,
   ): LambdaFn<TEvent, TResult> => {
-    return withRequestLines(ctx, fn)
+    return withRequestLines(ctx, fn, startData)
   }
 
   return { context, api, task, raw, logLambdaError }

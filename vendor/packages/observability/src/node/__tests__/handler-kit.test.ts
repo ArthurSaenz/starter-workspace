@@ -325,6 +325,24 @@ describe('createHandlerKit', () => {
     expect(spies.flush).toHaveBeenCalledTimes(1)
   })
 
+  it('raw: startData merges under data next to awsRequestId', async () => {
+    const { ctx, spies } = createCtx()
+
+    await kit.raw(
+      ctx,
+      async () => {
+        return undefined
+      },
+      () => {
+        return { secFetchMode: 'no-cors' }
+      },
+    )({}, LAMBDA_CONTEXT)
+
+    expect(spies.info).toHaveBeenCalledWith('Request start', {
+      data: { awsRequestId: REQUEST_ID, secFetchMode: 'no-cors' },
+    })
+  })
+
   it('raw: success passes the result through and flushes', async () => {
     const { ctx, spies } = createCtx()
 

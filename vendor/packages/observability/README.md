@@ -7,7 +7,8 @@
 - Layers are attached per stage
   (`custom.obs` in `packages/serverless-config/serverless.common.yml`). Gate: `enable_observability` per
   workspace in `devops/terraform/infrastructure/config.tf`. Off = nothing is created, SDK calls are inert.
-- Two entry points: `@wl/observability/node` (Lambda) and `@wl/observability/web` (browser).
+- Three entry points: `@wl/observability/node` (Lambda), `@wl/observability/web` (browser) and
+  `@wl/observability/collector` (the Lambda that receives the browser's beacons, §5).
 
 ## 2. Data path
 
@@ -17,7 +18,7 @@ Lambda handler ──▶ Observability facade (BufferedLogger / Metrics / OTel s
                ──▶ Firehose (RecordDeAggregation → partition-key query → JSON→Parquet → S3)
                ──▶ s3://obs-lake-<project>-{env}/signal=/dt=yyyy-MM-dd-HH/
 
-Browser ──▶ initObservability() ──▶ sendBeacon ──▶ client-api observabilityCollect ──▶ extension handover (same path)
+Browser ──▶ initObservability() ──▶ sendBeacon ──▶ CloudFront ──▶ collector Function URL (src/collector/) ──▶ extension handover (same path)
 ```
 
 - `toAtRestRecord` (`src/node/at-rest.ts`, applied in `handOverRecords`) flattens records to the at-rest
@@ -149,7 +150,57 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 - `withTraceparent` adds the W3C `traceparent` header so backend spans join the browser trace;
   `getActiveTraceId()` for the current trace.
 
-## 5. Record contract
+## 5. Collector
+
+`@wl/observability/collector` — the public endpoint the web SDK beacons to: a Lambda Function URL
+(payload v2) behind the project's CloudFront. It validates and redacts the batch server-side
+(`mapAndRedact`) and hands the records to the extension.
+
+```ts
+import { collectorStartData, createCollectorHandler } from '@wl/observability/collector'
+
+const ctx = kit.context(import.meta.url)
+
+export const awsLambdaHandler = kit.raw(
+  ctx,
+  createCollectorHandler({
+    allowedServices: ['web-app'],
+    allowedDimensionKeys: ['region'],
+    ipHashSalt: process.env['OBS_IP_HASH_SALT'] || undefined,
+    originSecrets: [current, previous].filter(Boolean),
+    originSecretHeader: 'x-origin-verify',
+    metrics: ctx.obs.metrics,
+    logError: (error) => kit.logLambdaError(ctx, error),
+  }),
+  collectorStartData,
+)
+```
+
+- Options, all required (the package reads no env):
+  - `allowedServices` — frontend `service` names accepted; any other refuses the envelope (400).
+  - `allowedDimensionKeys` — low-cardinality metric keys kept in the indexed `dimensions` map; the rest
+    goes to `metadata`.
+  - `ipHashSalt` — salt of `ipHash` (salted SHA-256 of the viewer IP, 16 hex). `undefined` = no `ipHash`.
+  - `originSecrets` — the current secret and, during a rotation, the previous one. Empty = every request is 403.
+  - `originSecretHeader` — the header CloudFront adds with the secret.
+  - `metrics`, `logError` — the controller's `ctx.obs.metrics` and `kit.logLambdaError`.
+- Order of checks: origin secret (403, counter `observability.collector.origin_rejected`) → `OPTIONS`
+  (204) → not `POST` (405) → body over 256 KB (413) → base64 → `JSON.parse` (400) → refused envelope
+  (400) → 202. A throw is a fixed 500 body. Every response has `Access-Control-Allow-Origin: *` and no
+  `Access-Control-Allow-Credentials`.
+- Wrap it in `kit.raw(ctx, handler, collectorStartData)`: the kit hands over the span and the collector's
+  counters, and `collectorStartData` writes `data.secFetchMode` (closed set) on the `Request start` line.
+- CloudFront requirements:
+  - A custom origin header with the secret. The secret does not limit access — the CloudFront path is
+    public. It makes `CloudFront-Viewer-Address` and `User-Agent` trustworthy: without it a direct call
+    to the raw Function URL could forge the `ipHash` input.
+  - An origin request policy that forwards `CloudFront-Viewer-Address` (the viewer IP; `sourceIp` of
+    the event is the edge, never used), `User-Agent` (for `uaFamily`), `Origin`, `Content-Type` and
+    `Sec-Fetch-Mode`.
+- CORS: the SDK sends `text/plain`, so `sendBeacon` goes out in `no-cors` mode and the fetch fallback is
+  `credentials: 'omit'`; `*` is enough for both (`src/web/transport/beacon.ts`).
+
+## 6. Record contract
 
 - Schema: `src/shared/records.ts` (declared once; node and web tiers re-export it).
 - Envelope on every record: `_v`, `signal`, `service`, `origin`, `eventId`, `ingestTs`, `traceId?`,
@@ -157,14 +208,14 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 - At-rest layout (verbatim): `signal={logs|metrics|traces|interactions}/dt=yyyy-MM-dd-HH/` (UTC hour of `ingestTs`);
   `service` is a data column.
 
-## 6. Querying
+## 7. Querying
 
 - DDL + rules: `devops/athena/observability/README.md` (run order 01 → 02 → 03).
 - Read the `v_*_dedup` / read-contract views, never the raw tables.
 - Bind `dt` (`dt BETWEEN '2026-10-12-08' AND '2026-10-12-14'`) — it is the only partition pruning; `service` is an optional filter.
 - Parquet at rest; MAP keys are lowercase (`toAtRestRecord` lowercases them): `dimensions['traceid']`.
 
-## 7. PII
+## 8. PII
 
 - Every free-text field goes through `src/shared/redact.ts` (`scrubText`): emails, phones, cards,
   auth material, URL paths/queries. Shapes asserted in `src/shared/__tests__/redact-shapes.test.ts`.
@@ -181,9 +232,9 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
     `DEFAULT_CONTEXT_DENY_LIST`: names, documents, birth dates, addresses, contacts, IPs, card fields and
     request carriers). `[]` turns this class off. A bare `name` key is not denied.
   - A denied value becomes `[denied]`. A `Map` is walked as an object of its entries, a `Set` as an array.
-- `ipHash` needs `OBS_IP_HASH_SALT` (SSM `/<project>/observability/ip_hash_salt`); absent = no `ipHash`.
+- `ipHash` needs the collector's `ipHashSalt` option (§5); absent = no `ipHash`.
 
-## 8. Deploy
+## 9. Deploy
 
 - Order and rollback: `devops/terraform/infrastructure/src/DEPLOY-observability-runbook.md`.
 - Layer: published by every deploy workflow between terraform and the services (`_publish-observability-extension-jobs.yml` → `make publish`, a no-op for an unchanged binary) → SSM `layer_arn` → read by each serverless deploy.
@@ -197,17 +248,17 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 - Project values (lake bucket, SSM paths, stage list, the web switch): the project's runbook,
   `devops/terraform/infrastructure/src/DEPLOY-observability-runbook.md`.
 
-## 9. Checks
+## 10. Checks
 
 - `pnpm run aiops-checks` — 4 source-only gates (`scripts/aiops-checks/README.md`): error-field
   scrub, handler wrapping, createLogger facade, Terraform-table vs record-type schema drift. CI runs it on PRs.
 
-## 10. Decisions
+## 11. Decisions
 
 - `spec/tasks/aiops/ADR-000-flat-at-rest-schema.md` — flat at-rest schema, why not OTLP. The rest is git history.
 - Field docs: `spec/tasks/aiops/02-schemas.md`, `05-frontend-sdk.md`, `08-security-privacy-rollout.md`.
 
-## 11. Known gaps
+## 12. Known gaps
 
 - A stage can have the lake but no layers (`custom.obs` decides per stage).
 - A new lake column is lost for up to an hour after its apply (Firehose's cached schema): ship it one release

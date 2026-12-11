@@ -4,9 +4,10 @@ import type { CollectorPayload } from '../../shared/records.js'
 // sendBeacon can't carry custom headers, so trace context rides inside the payload, not a traceparent header
 export const MAX_BEACON_BYTES = 60_000
 
-// CORS-safelisted, so the cross-origin POST (backoffice, the Capacitor WebView) goes out with no preflight.
-// `application/json` would preflight, and sendBeacon is always credentialed, which the collector's
-// `Access-Control-Allow-Origin: *` cannot satisfy — the browser would block it while sendBeacon still returns true.
+// CORS-safelisted, so the cross-origin POST (a second app, the Capacitor WebView) goes out with no preflight.
+// `text/plain` keeps sendBeacon in `no-cors` mode, so the response's CORS headers are never checked; a
+// non-safelisted type switches it to credentialed `cors` mode, which the collector's `*` cannot satisfy —
+// the browser would block it while sendBeacon still returns true. The fetch fallback is `credentials: 'omit'`.
 const BODY_CONTENT_TYPE = 'text/plain;charset=UTF-8'
 
 const utf8Encoder = typeof TextEncoder === 'undefined' ? undefined : new TextEncoder()

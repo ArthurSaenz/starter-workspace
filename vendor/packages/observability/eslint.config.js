@@ -19,5 +19,14 @@ export default config({
         ],
       },
     },
+    {
+      // The collector reads client-supplied `Record<string, unknown>` maps, which
+      // `noPropertyAccessFromIndexSignature` (tsconfig) requires in bracket form; core `dot-notation`
+      // is not type-aware and demands the opposite.
+      files: ['src/collector/**'],
+      rules: {
+        'dot-notation': 'off',
+      },
+    },
   ],
 })
