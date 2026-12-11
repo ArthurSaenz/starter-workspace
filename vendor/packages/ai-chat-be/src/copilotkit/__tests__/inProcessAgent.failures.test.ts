@@ -24,6 +24,7 @@ const failingGraph: StreamableGraph = {
       yield { event: 'on_tool_start', name: 'live_hotels_search', run_id: 't1' } as never
       yield { event: 'on_tool_end', name: 'live_hotels_search', run_id: 't1', data: { output: {} } } as never
       yield { event: 'on_tool_start', name: 'web_read', run_id: 't2' } as never
+
       throw new Error('model exploded')
     })()
   },

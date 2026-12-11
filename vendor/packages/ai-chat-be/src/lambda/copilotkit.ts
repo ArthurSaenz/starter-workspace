@@ -339,6 +339,7 @@ const memoizeFetchHandler = (deps: RuntimeDeps): (() => Promise<FetchHandler>) =
       return fetchHandlerCache
     } catch (err) {
       initFailure = { error: err, at: Date.now() }
+
       throw err
     }
   }

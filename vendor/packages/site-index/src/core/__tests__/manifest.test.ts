@@ -9,6 +9,7 @@ const getError = (raw: unknown, source = 's3://bucket/manifests/seo.json'): Site
     parseManifest(raw, source)
   } catch (error) {
     if (error instanceof SiteIndexError) return error
+
     throw error
   }
 

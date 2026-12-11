@@ -145,6 +145,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
 
     if (!(await checkRate(`verify:ip:${ipBucket(input.ipAddress)}`, limits.perIpVerify, ctx))) {
       ctx?.logger?.warn('Magic link verify rate limit exceeded', { data: { ipAddress: input.ipAddress } })
+
       throw fail('Too many requests', 'RATE_LIMITED', 429)
     }
 
@@ -182,6 +183,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       ctx?.logger?.warn('Magic link verify rejected: address may not sign in', {
         data: { exists: Boolean(user) },
       })
+
       throw fail(notInvitedMessage, 'NOT_INVITED', 403)
     }
 

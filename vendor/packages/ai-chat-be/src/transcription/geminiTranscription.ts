@@ -105,6 +105,7 @@ export class GeminiTranscriptionService extends TranscriptionService {
       this.logger.error('transcription request failed', {
         rawMessage: error instanceof Error ? error.message : String(error),
       })
+
       throw new Error(TRANSCRIPTION_ERRORS.failed)
     }
 
@@ -115,6 +116,7 @@ export class GeminiTranscriptionService extends TranscriptionService {
         mimeType,
         bytes: audioFile.size,
       })
+
       throw new Error(failureFor(response.status))
     }
 

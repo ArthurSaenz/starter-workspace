@@ -612,6 +612,7 @@ describe('inProcessAgent', () => {
             event: 'on_chat_model_stream',
             data: { chunk: { id: 'm1', tool_call_chunks: [{ id: 'c1', name: 't', args: '{', index: 0 }] } },
           } as never
+
           throw new Error('provider dropped the connection')
         })()
       },
@@ -851,6 +852,7 @@ describe('inProcessAgent', () => {
         streamEvents: () => {
           return (async function* () {
             yield reasoningChunk('Hmm') as never
+
             throw new Error('provider quota exceeded')
           })()
         },
@@ -969,6 +971,7 @@ describe('inProcessAgent', () => {
         streamEvents: () => {
           return (async function* () {
             yield nodeStart('agent') as never
+
             throw new Error('boom')
           })()
         },
@@ -1113,6 +1116,7 @@ describe('inProcessAgent', () => {
                 },
               },
             } as never
+
             throw new Error('provider down')
           })()
         },

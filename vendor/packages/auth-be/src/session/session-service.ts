@@ -107,6 +107,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
       ctx?.logger?.error('Refresh token subject does not match its session row', {
         data: { sessionId: rotatedId, successorSessionId: String(successor.id) },
       })
+
       throw invalidSession()
     }
 
@@ -139,6 +140,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
     // replay of this token is not evidence of theft.
     if (!successor) {
       ctx?.logger?.warn('Refresh with a revoked, never-rotated token', { data: { userId: session.userId } })
+
       throw invalidSession()
     }
 
@@ -165,6 +167,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
 
     if (!(await deps.checkRate(`refresh:ip:${ipBucket(ipAddress)}`, deps.refreshLimit, ctx))) {
       ctx?.logger?.warn('Refresh rate limit exceeded', { data: { ipAddress } })
+
       throw fail('Too many requests', 'RATE_LIMITED', 429)
     }
 
@@ -178,6 +181,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
 
     if (String(session.userId) !== payload.sub) {
       ctx?.logger?.error('Refresh token subject does not match its session row', { data: { sessionId } })
+
       throw invalidSession()
     }
 

@@ -75,6 +75,7 @@ export const createE2eLogin = <TUser extends AuthUser, TCtx extends AuthContext>
       // 404 vs 401 reveals that the endpoint is enabled; fine, the gates are the secret and the allowlist.
       if (!safeSecretEqual(input.providedSecret, config.secret)) {
         ctx?.logger?.warn('E2E login rejected: bad secret')
+
         throw createError({ message: 'Invalid or expired token', code: 'UNAUTHENTICATED', status: 401 })
       }
 
@@ -84,6 +85,7 @@ export const createE2eLogin = <TUser extends AuthUser, TCtx extends AuthContext>
         ctx?.logger?.warn('E2E login rejected: email not on allowlist', {
           data: { emailDomain: email.split('@')[1] ?? '' },
         })
+
         throw createError({ message: 'E2E login is not permitted for this email.', code: 'FORBIDDEN', status: 403 })
       }
 
