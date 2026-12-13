@@ -18,6 +18,14 @@ export {
   type RedactionInput,
 } from './map-and-redact.js'
 export {
+  type CollectorListenerOptions,
+  type CollectorServerOptions,
+  createCollectorListener,
+  createCollectorServer,
+  type RequestListener,
+} from './node-http.js'
+export { createRequestLineWriter, type RequestLineOptions, toRequestLines } from './request-line.js'
+export {
   normalizeSecFetchMode,
   normalizeSecFetchSite,
   SEC_FETCH_ABSENT,

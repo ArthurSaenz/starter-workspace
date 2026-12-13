@@ -152,24 +152,41 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 
 ## 5. Collector
 
-`@wl/observability/collector` — the public endpoint the web SDK beacons to. `createCollector` returns a
+`@wl/observability/collector` — the public endpoint the web SDK beacons to, built for an AWS Lambda Web
+Function (a long-running `node:http` server) behind the project's CloudFront. `createCollector` returns a
 transport-neutral `collect(request) → response`; it validates and redacts the batch server-side
-(`mapAndRedact`) and answers only after `deliver` has run.
+(`mapAndRedact`), delivers it to Firehose and only then answers: a Web Function runs no extension and its
+SIGTERM grace is under 1 s, so nothing may stay buffered after the response.
 
 ```ts
-import { createCollector, createSsmSecretLoader } from '@wl/observability/collector'
+import {
+  createCollector,
+  createCollectorListener,
+  createCollectorServer,
+  createFirehoseDelivery,
+  createRequestLineWriter,
+  createSsmSecretLoader,
+} from '@wl/observability/collector'
 
 const collect = createCollector({
   allowedServices: ['web-app'],
   allowedDimensionKeys: ['region'],
   ipHashSalt: createSsmSecretLoader({ parameterName: '/acme/observability/ip_hash_salt', region }),
-  deliver,
+  deliver: createFirehoseDelivery({ streamName, region }),
   maxEventsPerPayload: 500,
   maxDeliveredBytesPerRequest: 512 * 1024,
 })
+
+const listener = createCollectorListener({
+  collect,
+  path: '/api/v1/observability/collect',
+  writeLine: createRequestLineWriter({ emfNamespace: 'Acme/Collector', stage }),
+})
+
+createCollectorServer({ listener }).listen(port, host)
 ```
 
-- Options (the package reads no env; only `maxEventsPerPayload` has a default, 5000):
+- `createCollector` options (the package reads no env; only `maxEventsPerPayload` has a default, 5000):
   - `allowedServices` — frontend `service` names accepted; any other refuses the envelope (400).
   - `allowedDimensionKeys` — low-cardinality metric keys kept in the indexed `dimensions` map; the rest
     goes to `metadata`.
@@ -179,15 +196,36 @@ const collect = createCollector({
   - `deliver` — `(records) → { delivered, failed }`, never throws.
   - `maxEventsPerPayload`, `maxDeliveredBytesPerRequest` — protect the shared stream: the envelope
     context is copied into every record, so the output is about 12× the input in the worst case. Records
-    past the byte budget are not delivered and count as rejected (`line.budgetCut`).
-- Order of checks: `OPTIONS` (204) → not `POST` (405) → `bodyTooLarge` (413) → `JSON.parse` (400) →
-  refused envelope (400) → deliver → 202 `{ accepted, rejected }`. A failed delivery is still 202. A throw
-  is a fixed 500 body. Every response has `Access-Control-Allow-Origin: *` and no
-  `Access-Control-Allow-Credentials`.
+    past the byte budget are not delivered and count as rejected (`BudgetCut`).
+- Order of checks: `OPTIONS` (204) → not `POST` (405) → body over the cap (413) → `JSON.parse` (400) →
+  refused envelope (400) → deliver → 202 `{ accepted, rejected }`. A failed delivery is still 202 (seen in
+  `DeliveryFailed`). A throw is a fixed 500 body. Every response has `Access-Control-Allow-Origin: *` and
+  no `Access-Control-Allow-Credentials`.
+- `createFirehoseDelivery` — the extension's wire format and retry rules (`observability-extension`
+  `sink.go`, `buffer.go`): one at-rest JSON object per line, packed ≤ 500 sub-records and ≤ 1000 KiB per
+  Firehose record, `PutRecordBatch` ≤ 500 records and ≤ 3 MiB − 64 KiB, failed packs retried up to 4
+  attempts, the same 12 non-retryable codes. A per-process circuit breaker skips the network for 60 s
+  (doubling to 10 min) after 3 unhealthy deliveries, measured against `deadlineMs` (3000).
+- `createCollectorListener` — half-duplex, as the Web Function path requires: the whole body is read
+  before the response. Over `maxBodyBytes` (256 KB) the body is drained and answered 413; past
+  `maxDiscardBytes` (1 MiB) the answer is 413 with `Connection: close` and the socket is destroyed.
+  Any other path is 404.
+- `createCollectorServer` — `requestTimeout` and `headersTimeout` 9000 ms (under a 10 s revision timeout),
+  `connectionsCheckingInterval` 1000 ms (Node checks both timeouts only that often; its default is 30 s),
+  `keepAliveTimeout` 72 000 ms.
+- `createRequestLineWriter` — one JSON line per request on stdout with an EMF block: namespace
+  `emfNamespace`, dimension `Stage`, metrics `Accepted`, `Rejected`, `BudgetCut`, `DeliveryFailed`,
+  `PayloadTooLarge`, `BadRequest`. CloudWatch, not the lake: a failing stream cannot report itself. The
+  line carries no IP, user agent or body. A caught error adds an `ERROR` line with the scrubbed error.
 - `ipHash` comes from `CloudFront-Viewer-Address` only. `Sec-Fetch-Mode` and `Sec-Fetch-Site` are
   normalized to closed sets (`absent` when missing) and written as server keys into `logs.context`,
   `metrics.metadata` and `interactions.metadata` (`context['secfetchmode']` at rest).
-- `response.line` holds the request facts for the request line; no IP, user agent or body.
+- CloudFront requirements:
+  - The Web Function endpoint as an origin with an Origin Access Control of type `lambda` and an
+    `IamAuth` endpoint whose resource policy admits only the distribution. No origin secret.
+  - An origin request policy that forwards `CloudFront-Viewer-Address` (the viewer IP), `User-Agent`
+    (for `uaFamily`), `Origin`, `Content-Type`, `Sec-Fetch-Mode` and `Sec-Fetch-Site` — and never `Host`
+    (the endpoint answers 404 to a foreign host). No Lambda@Edge on that behavior.
 - CORS: the SDK sends `text/plain`, so `sendBeacon` goes out in `no-cors` mode and the fetch fallback is
   `credentials: 'omit'`; `*` is enough for both (`src/web/transport/beacon.ts`).
 
