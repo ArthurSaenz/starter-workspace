@@ -10,6 +10,7 @@ export {
   type DeliverRecords,
   type DeliveryResult,
 } from './collect.js'
+export { createFirehoseDelivery, type FirehoseDeliveryOptions, type FirehoseLike } from './firehose-delivery.js'
 export {
   mapAndRedact,
   type MapAndRedactOptions,
