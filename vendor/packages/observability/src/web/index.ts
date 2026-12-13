@@ -316,20 +316,6 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
 
 export { TRACEPARENT_HEADER }
 
-export interface ObservabilityStageOptions {
-  /** Stages with no collector behind them; the project's deploy config owns this list. */
-  excludedStages: readonly string[]
-  /** Project-wide kill switch: `false` keeps browser telemetry off on every stage. */
-  enabled: boolean
-}
-
-export const isObservabilityStage = (stage: string | undefined, options: ObservabilityStageOptions): boolean => {
-  const { excludedStages, enabled } = options
-
-  if (!enabled) return false
-
-  return stage !== undefined && !excludedStages.includes(stage)
-}
 export type {
   CollectorPayload,
   FrontendContext,

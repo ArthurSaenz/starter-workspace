@@ -52,41 +52,6 @@ const config = {
 const pageLocation = { href: 'https://app.example.test/page' }
 const checkoutLocation = { href: 'https://app.example.test/checkout?token=secret#frag' }
 
-describe('isObservabilityStage', () => {
-  const EXCLUDED_STAGES = ['staging', 'production']
-
-  it('is off on every stage while the project switch is disabled', async () => {
-    const { isObservabilityStage } = await import('../index.js')
-    const options = { excludedStages: EXCLUDED_STAGES, enabled: false }
-
-    expect(isObservabilityStage('alice', options)).toBe(false)
-    expect(isObservabilityStage('dev', options)).toBe(false)
-    expect(isObservabilityStage('staging', options)).toBe(false)
-    expect(isObservabilityStage('production', options)).toBe(false)
-    expect(isObservabilityStage(undefined, options)).toBe(false)
-  })
-
-  it('is on for every stage but the excluded ones while enabled', async () => {
-    const { isObservabilityStage } = await import('../index.js')
-    const options = { excludedStages: EXCLUDED_STAGES, enabled: true }
-
-    expect(isObservabilityStage('alice', options)).toBe(true)
-    expect(isObservabilityStage('dev', options)).toBe(true)
-    expect(isObservabilityStage('staging', options)).toBe(false)
-    expect(isObservabilityStage('production', options)).toBe(false)
-    expect(isObservabilityStage(undefined, options)).toBe(false)
-  })
-
-  it('rejects a call without the stage options at compile time', async () => {
-    const { isObservabilityStage } = await import('../index.js')
-
-    expect(() => {
-      // @ts-expect-error -- the excluded stages and the switch are the project's, never a package default
-      return isObservabilityStage('dev')
-    }).toThrow()
-  })
-})
-
 describe('initObservability — SSR / non-browser guard', () => {
   it('returns an inert SDK without throwing when window is undefined', async () => {
     expect(typeof window).toBe('undefined')

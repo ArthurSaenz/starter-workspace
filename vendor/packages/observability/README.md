@@ -118,10 +118,8 @@ is a type error, not a silent default.
 
 ## 4. Web usage
 
-- `isObservabilityStage(stage, { excludedStages, enabled })` — `true` only when `enabled` and `stage` is
-  defined and not in `excludedStages`. Pass its result as `initObservability({ enabled })`; `false` gives
-  the inert SDK (no listeners, no requests). `excludedStages` are the stages with no collector behind
-  them; `enabled` is the project's kill switch. Both are the project's, never a package default.
+- Pass the project's own switch as `initObservability({ enabled })`; `false` gives the inert SDK (no
+  listeners, no requests). The switch is the project's, never a package default.
 
 ```ts
 import { getActiveTraceparent, initObservability, withTraceparent } from '@wl/observability/web'
@@ -132,7 +130,7 @@ export const observability = initObservability({
   context: { release, commitHash },
   sampleRate,
   redactionAllowList: ['section'],
-  enabled: isObservabilityStage(stage, { excludedStages: ['staging', 'production'], enabled: true }),
+  enabled: telemetryEnabled,
 })
 const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 ```
