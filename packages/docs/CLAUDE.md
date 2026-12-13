@@ -24,7 +24,7 @@ This repo's docs site. The `@slip-stream-kit/docs` engine renders it: this packa
 - `pnpm --filter @pkg/docs build` — static site in `.output/public`.
 - `pnpm run qa` at the repo root — the full gate.
 <!-- infra-kit:package:begin -->
-<!-- infra-kit:package:version 0.57.0 lib -->
+<!-- infra-kit:package:version 0.67.0 lib -->
 
 # @pkg/docs
 
