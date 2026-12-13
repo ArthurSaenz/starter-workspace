@@ -29,7 +29,7 @@ export const MultiDateFilter = (props: MultiDateFilterProps) => {
 
   const availableDateSet = availableDates && availableDates.length > 0 ? new Set(availableDates) : null
 
-  const isDateDisabled = (date: Date) => {
+  const hasDisabledDate = (date: Date) => {
     if (!availableDateSet) {
       return false
     }
@@ -86,7 +86,7 @@ export const MultiDateFilter = (props: MultiDateFilterProps) => {
             selected={selectedDates}
             defaultMonth={selectedDates[0]}
             onSelect={handleSelect}
-            disabled={isDateDisabled}
+            disabled={hasDisabledDate}
             autoFocus
           />
         </PopoverContent>

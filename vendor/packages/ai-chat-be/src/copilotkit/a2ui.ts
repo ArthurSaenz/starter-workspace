@@ -158,7 +158,7 @@ interface A2uiMiddlewareShape {
 }
 
 // The runtime builds the middleware itself (and its class name is minified), so it is known by shape.
-const isA2uiMiddleware = (middleware: AgentMiddleware): boolean => {
+const hasA2uiMiddlewareShape = (middleware: AgentMiddleware): boolean => {
   const shape = middleware as A2uiMiddlewareShape
 
   return typeof shape.injectSchemaContext === 'function' && typeof shape.processStream === 'function'
@@ -215,13 +215,13 @@ export const withoutA2uiOperations = (content: string): string => {
   return stripped === parsed ? content : JSON.stringify(stripped)
 }
 
-const isResume = (input: RunAgentInput): boolean => {
+const hasResumeShape = (input: RunAgentInput): boolean => {
   const command = (input.forwardedProps as { command?: { resume?: unknown } } | undefined)?.command
 
   return (input.resume ?? []).length > 0 || command?.resume !== undefined
 }
 
-const isRenderedResult = (content: unknown): boolean => {
+const hasRenderedResultShape = (content: unknown): boolean => {
   if (typeof content !== 'string') return false
 
   try {
@@ -239,7 +239,7 @@ const isRenderedResult = (content: unknown): boolean => {
  * surface — a follow-up, a button press — is not this run.
  */
 export const endsOnPaintedSurfaces = (input: RunAgentInput, renderToolNames: ReadonlySet<string>): boolean => {
-  if (isResume(input)) return false
+  if (hasResumeShape(input)) return false
 
   // Neither reaches the model, so neither is something said after the surface.
   const spoken = input.messages.filter((message) => {
@@ -271,7 +271,7 @@ export const endsOnPaintedSurfaces = (input: RunAgentInput, renderToolNames: Rea
   )
 
   const isEveryResultAPaint = tail.every((message) => {
-    return message.role === 'tool' && isRenderedResult(message.content) && pending.delete(message.toolCallId)
+    return message.role === 'tool' && hasRenderedResultShape(message.content) && pending.delete(message.toolCallId)
   })
 
   return isEveryResultAPaint && pending.size === 0
@@ -327,7 +327,7 @@ export class A2uiToolResultGuard extends Middleware {
 /** The middlewares with a result guard placed inside each A2UI middleware (nearer the agent). */
 export const guardA2uiMiddleware = (middlewares: readonly AgentMiddleware[]): AgentMiddleware[] => {
   return middlewares.flatMap((middleware) => {
-    return isA2uiMiddleware(middleware)
+    return hasA2uiMiddlewareShape(middleware)
       ? [middleware, new A2uiToolResultGuard(renderToolNamesOf(middleware))]
       : [middleware]
   })

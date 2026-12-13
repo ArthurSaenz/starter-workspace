@@ -4,7 +4,7 @@ import {
   formatTraceparent,
   getActiveTraceId,
   getActiveTraceparent,
-  isSampled,
+  hasSampledFlag,
   mintSpanId,
   mintTraceId,
   resetActiveTrace,
@@ -42,24 +42,24 @@ describe('formatTraceparent', () => {
   })
 })
 
-describe('isSampled — the single decision', () => {
+describe('hasSampledFlag — the single decision', () => {
   afterEach(() => {
     return vi.restoreAllMocks()
   })
 
   it('always samples at rate 1 and never at rate 0', () => {
-    expect(isSampled(1)).toBe(true)
-    expect(isSampled(0)).toBe(false)
+    expect(hasSampledFlag(1)).toBe(true)
+    expect(hasSampledFlag(0)).toBe(false)
   })
 
   it('defaults to always-sampled when no rate is given', () => {
-    expect(isSampled()).toBe(true)
+    expect(hasSampledFlag()).toBe(true)
   })
 
   it('is a pure function of the sample rate: one decision reused across formats', () => {
     // Simulate the SDK: decide ONCE, then reuse for every header/event.
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
-    const sampled = isSampled(0.2) // 0.5 < 0.2 → false, decided once
+    const sampled = hasSampledFlag(0.2) // 0.5 < 0.2 → false, decided once
 
     // Even if Math.random later changes, the captured decision stays constant.
     vi.spyOn(Math, 'random').mockReturnValue(0.0)

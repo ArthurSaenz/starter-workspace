@@ -565,7 +565,7 @@ export const installRuntimeScenario = (scenario: RuntimeScenario): FakeRuntime =
     }
 
     // Everything off the allow-list — `threads/:id/*`, `threads/clear`, the thread mutations — the
-    // Lambda's own `isAllowedRoute` (vendor/packages/ai-chat-be/src/lambda/copilotkit.ts) 404s the same way.
+    // Lambda's own `hasAllowedRoute` (vendor/packages/ai-chat-be/src/lambda/copilotkit.ts) 404s the same way.
     denied.push(request)
 
     return jsonResponse(NOT_FOUND_BODY, 404)

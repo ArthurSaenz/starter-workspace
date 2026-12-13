@@ -5,7 +5,7 @@ import { Observable } from 'rxjs'
 import type { Subscriber } from 'rxjs'
 
 import { modelIdentityLabel } from '../langgraph/modelIdentity.js'
-import { PROVIDER_CREDIT_EXHAUSTED_METRIC, isProviderBillingError } from '../langgraph/providerBilling.js'
+import { PROVIDER_CREDIT_EXHAUSTED_METRIC, matchesProviderBillingError } from '../langgraph/providerBilling.js'
 import { consoleJsonLogger } from '../ports.js'
 import type { ChatLogger, ChatLoggerFactory, RunFailure, RunFailureToolCall } from '../ports.js'
 import { trackBackgroundWrite } from '../tools/backgroundWrites.js'
@@ -69,7 +69,7 @@ const failRun = (
   subscriber: Subscriber<BaseEvent>,
   { logger, unavailableMessage }: { logger: ChatLogger; unavailableMessage: string },
 ): void => {
-  if (!isProviderBillingError(err)) {
+  if (!matchesProviderBillingError(err)) {
     subscriber.error(toRunError(err, logger))
 
     return
@@ -318,7 +318,7 @@ interface TextContentBlock {
   text: string
 }
 
-const isTextContentBlock = (block: unknown): block is TextContentBlock => {
+const hasTextContentBlockShape = (block: unknown): block is TextContentBlock => {
   return (
     block !== null &&
     typeof block === 'object' &&
@@ -345,7 +345,7 @@ const extractTextDelta = (content: unknown): string => {
         return block
       }
 
-      return isTextContentBlock(block) ? block.text : ''
+      return hasTextContentBlockShape(block) ? block.text : ''
     })
     .join('')
 }
@@ -1053,7 +1053,7 @@ export class InProcessAgent extends AbstractAgent {
             runId: input.runId,
             promptVersion: this.promptVersion ?? null,
             model: modelIdentityLabel(),
-            errorCode: isProviderBillingError(err) ? SERVICE_UNAVAILABLE : (code ?? errorName),
+            errorCode: matchesProviderBillingError(err) ? SERVICE_UNAVAILABLE : (code ?? errorName),
             errorMessage: rawMessage,
             toolCalls,
           })

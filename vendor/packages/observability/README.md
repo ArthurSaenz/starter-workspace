@@ -249,7 +249,7 @@ createCollectorServer({ listener }).listen(port, host)
 - `context` objects go through `redactContext`: an allow-list (web `redactionAllowList`) keeps only
   listed top-level keys, a deny-list replaces matching keys at any depth, `scrubText` runs on the rest.
 - Node (`src/node/logger.ts`): no allow-list. The closed shape bounds the top level (§3 Behaviour), and a
-  deny-list runs at any depth of `context` and `payload` (one classifier, `isDeniedKey` in `src/node/redact.ts`):
+  deny-list runs at any depth of `context` and `payload` (one classifier, `hasDeniedKey` in `src/node/redact.ts`):
   - Both classes compare the key lower-cased with `_` and `-` removed: `card_number` matches `cardNumber`.
   - Credential class: denied if the key contains `secret`, `token`, `password`, `passwd`, `apikey`,
     `signature`, `credential`, `cvv`, `cvc`, `authorization`, `cookie`, `sessionid`, `privatekey`,

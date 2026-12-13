@@ -8,7 +8,7 @@ type CheckboxSelectCellProps<TData> = CellRendererProps<TData, CheckboxSelectCel
 export const CheckboxSelectCell = <TData,>(props: CheckboxSelectCellProps<TData>) => {
   const { config, row } = props
 
-  const { isSelected, onToggle, disabled, ariaLabel, className } = config
+  const { selected, onToggle, disabled, ariaLabel, className } = config
 
   const isDisabled = disabled?.(row) ?? false
 
@@ -18,7 +18,7 @@ export const CheckboxSelectCell = <TData,>(props: CheckboxSelectCellProps<TData>
 
   return (
     <Checkbox
-      checked={isSelected(row)}
+      checked={selected(row)}
       disabled={isDisabled}
       aria-label={ariaLabel?.(row)}
       className={cn(SELECTION_CHECKBOX_CLASS, className)}

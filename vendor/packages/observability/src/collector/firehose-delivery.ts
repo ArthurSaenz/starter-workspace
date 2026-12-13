@@ -248,7 +248,7 @@ export const createFirehoseDelivery = (options: FirehoseDeliveryOptions): Delive
     return client
   }
 
-  const isBreakerOpen = (at: number): boolean => {
+  const hasOpenBreaker = (at: number): boolean => {
     return openUntil !== undefined && at < openUntil
   }
 
@@ -397,7 +397,7 @@ export const createFirehoseDelivery = (options: FirehoseDeliveryOptions): Delive
 
     // Open: count the records failed without touching the network, so an outage does not multiply
     // the load on a stream every producer shares.
-    if (isBreakerOpen(startedAt)) {
+    if (hasOpenBreaker(startedAt)) {
       return { delivered: 0, failed: records.length }
     }
 

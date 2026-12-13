@@ -43,7 +43,7 @@ const recordStates = (store: AuthStore<TestUser>) => {
   return seen
 }
 
-const isAuthenticatedWithoutUser = (state: AuthState<TestUser>) => {
+const hasAuthWithoutUser = (state: AuthState<TestUser>) => {
   return state.status === 'authenticated' && state.user === null
 }
 
@@ -211,7 +211,7 @@ describe('verify', () => {
 
     await store.verify('t')
 
-    expect(seen.some(isAuthenticatedWithoutUser)).toBe(false)
+    expect(seen.some(hasAuthWithoutUser)).toBe(false)
     expect(client.me).toHaveBeenCalledOnce()
     expect(store.getState()).toMatchObject({ status: 'authenticated', user: USER })
   })
@@ -289,7 +289,7 @@ describe('verify', () => {
     expect(store.getState()).toMatchObject({ status: 'authenticated', user: OTHER_USER })
     expect(me).toHaveBeenCalledTimes(2)
     expect(refresh).toHaveBeenCalledOnce()
-    expect(seen.some(isAuthenticatedWithoutUser)).toBe(false)
+    expect(seen.some(hasAuthWithoutUser)).toBe(false)
   })
 
   it('ignores a pre-verify /me that returns the previously signed-in user', async () => {

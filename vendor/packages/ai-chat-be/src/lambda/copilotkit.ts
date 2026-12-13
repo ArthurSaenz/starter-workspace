@@ -157,7 +157,7 @@ const modelRouteOf = (path: string): ModelRoute | undefined => {
 }
 
 // `agent/:id/connect`: replays the caller's kept chat (`CustomerChatsRunner.connect`). No model call.
-const isConnectRoute = (path: string): boolean => {
+const matchesConnectRoute = (path: string): boolean => {
   const segments = path.split('/').filter(Boolean)
 
   return segments.at(-3) === 'agent' && segments.at(-1) === 'connect'
@@ -165,14 +165,14 @@ const isConnectRoute = (path: string): boolean => {
 
 // `GET threads` on the runtime root (react-core `useThreads`) — the list only; `threads/:id/*` and
 // `threads/clear` stay unreachable.
-const isThreadListRoute = (path: string): boolean => {
+const matchesThreadListRoute = (path: string): boolean => {
   const segments = path.split('/').filter(Boolean)
 
   return segments.at(-1) === 'threads' && segments.at(-2) === 'copilotkit'
 }
 
 // `POST feedback` on the runtime root: answered by this Lambda (`feedback.ts`), never by the runtime.
-const isFeedbackRoute = (path: string): boolean => {
+const matchesFeedbackRoute = (path: string): boolean => {
   const segments = path.split('/').filter(Boolean)
 
   return segments.at(-1) === 'feedback' && segments.at(-2) === 'copilotkit'
@@ -274,8 +274,7 @@ const createFetchHandler = async ({ loadAgent, storage, app, createLogger }: Run
     },
   })
 
-  const { GeminiTranscriptionService, isTranscriptionConfigured } =
-    await import('../transcription/geminiTranscription.js')
+  const { GeminiTranscriptionService, hasTranscriptionConfig } = await import('../transcription/geminiTranscription.js')
 
   const { CustomerChatsRunner } = await import('../copilotkit/customerChatsRunner.js')
 
@@ -298,7 +297,7 @@ const createFetchHandler = async ({ loadAgent, storage, app, createLogger }: Run
     // names nobody, because the list is answered below from the caller's own chats, never by the runtime.
     threads: { access: 'open' },
     ...(a2ui ? { a2ui } : {}),
-    ...(isTranscriptionConfigured() ? { transcriptionService: new GeminiTranscriptionService({ createLogger }) } : {}),
+    ...(hasTranscriptionConfig() ? { transcriptionService: new GeminiTranscriptionService({ createLogger }) } : {}),
   })
 
   const runtimeHandler = createCopilotRuntimeHandler({ runtime, cors: true })
@@ -307,7 +306,8 @@ const createFetchHandler = async ({ loadAgent, storage, app, createLogger }: Run
   // is answered here, from the caller's chats. `/info` still reports `threadEndpoints.list: true`
   // because the runner declares local thread endpoints and thread access is `open`.
   return async (request) => {
-    if (request.method !== 'GET' || !isThreadListRoute(new URL(request.url).pathname)) return runtimeHandler(request)
+    if (request.method !== 'GET' || !matchesThreadListRoute(new URL(request.url).pathname))
+      return runtimeHandler(request)
 
     const query = new URL(request.url).searchParams
     const limit = Number.parseInt(query.get('limit') ?? '', 10)
@@ -388,19 +388,19 @@ const buildBody = (event: ProxyEventLike, method: string): BodyInit | null => {
 // frontend actually uses are reachable, and the two that read history (`agent/:id/connect`,
 // `GET threads`) are answered from the caller's own chats by `CustomerChatsRunner`. OPTIONS
 // passes for CORS.
-export const isAllowedRoute = (path: string, method: string): boolean => {
+export const hasAllowedRoute = (path: string, method: string): boolean => {
   if (method === 'OPTIONS') return true
 
   const segments = path.split('/').filter(Boolean)
   const last = segments.at(-1)
 
-  if (method === 'GET') return last === 'info' || isThreadListRoute(path)
+  if (method === 'GET') return last === 'info' || matchesThreadListRoute(path)
   if (method !== 'POST') return false
 
   // react-core posts `agent/:id/run`, `agent/:id/connect`, `agent/:id/stop/:threadId`, the
   // suggestion engine `agent/:id/suggest` — a stateless run that never touches the runner — and
   // the composer's microphone `transcribe`. `feedback` is answered before the runtime.
-  if (modelRouteOf(path) || isConnectRoute(path) || isFeedbackRoute(path)) return true
+  if (modelRouteOf(path) || matchesConnectRoute(path) || matchesFeedbackRoute(path)) return true
 
   return segments.at(-4) === 'agent' && segments.at(-2) === 'stop'
 }
@@ -605,7 +605,7 @@ interface RuntimeGate {
 // that smuggles encoded separators) is refused, so the gate and the router always agree.
 const SMUGGLED_SEPARATOR = /[?#\\]|%(?:2e|2f|3f|23|5c)/iu
 
-export const isRoutablePath = (path: string): boolean => {
+export const hasRoutablePath = (path: string): boolean => {
   if (SMUGGLED_SEPARATOR.test(path)) return false
 
   try {
@@ -651,7 +651,7 @@ const answerFeedback = async (
 // forged follow-up buys only a rerun of the kept history, which the burst throttle bounds. A surface
 // button press also ends on a tool result, but the A2UI middleware turns its `forwardedProps.a2uiAction`
 // into a user message the model answers, so it is a turn of its own.
-export const isFollowUpRun = (event: ProxyEventLike): boolean => {
+export const hasFollowUpRun = (event: ProxyEventLike): boolean => {
   const body = buildBody(event, 'POST')
 
   try {
@@ -787,7 +787,7 @@ const refuseOverDailyQuota = async (
     storage.dropConnections()
   }
 
-  if (route === 'run' && !isFollowUpRun(event)) {
+  if (route === 'run' && !hasFollowUpRun(event)) {
     return {
       response: refusalOf(
         await admitDailyRun(customerId, countKey, { usage, dropConnections, createLogger }),
@@ -851,7 +851,7 @@ const gateBeforeRuntime = async (
 ): Promise<RuntimeGate> => {
   const { logger } = logs
 
-  if (!isRoutablePath(path) || !isAllowedRoute(path, method)) {
+  if (!hasRoutablePath(path) || !hasAllowedRoute(path, method)) {
     return { response: jsonResponse(404, NOT_FOUND_BODY, baseHeaders) }
   }
   if (method === 'OPTIONS') return {}
@@ -870,11 +870,12 @@ const gateBeforeRuntime = async (
 
   const admitted = { customerId: session.customerId }
 
-  if (isFeedbackRoute(path)) return { response: await answerFeedback(event, session.customerId, baseHeaders, logs) }
+  if (matchesFeedbackRoute(path))
+    return { response: await answerFeedback(event, session.customerId, baseHeaders, logs) }
 
   const modelRoute = modelRouteOf(path)
 
-  if (!modelRoute && !isConnectRoute(path)) return admitted
+  if (!modelRoute && !matchesConnectRoute(path)) return admitted
 
   if ((event.body?.length ?? 0) > MAX_BODY_BYTES) {
     logger.warn('CopilotKit run rejected: body over the ceiling', { bytes: event.body?.length })

@@ -7,7 +7,7 @@ import { SiteIndexError } from '../core/errors.js'
 import { parseManifest } from '../core/manifest.js'
 import type { SiteIndexConfig, SiteIndexFileName, SiteIndexFiles } from '../core/types.js'
 import type { PutObjectsOutcome } from './s3.js'
-import { isNoSuchKey, listJsonKeys, putObject, putObjects, readJson } from './s3.js'
+import { listJsonKeys, matchesNoSuchKey, putObject, putObjects, readJson } from './s3.js'
 
 export const MANIFESTS_PREFIX = 'manifests/'
 export const PUBLIC_PREFIX = 'public/'
@@ -50,7 +50,7 @@ const readPreviousUrlCount = async (s3: S3Client, bucket: string): Promise<numbe
 
     return typeof state?.urlCount === 'number' ? state.urlCount : undefined
   } catch (error) {
-    if (isNoSuchKey(error)) return undefined
+    if (matchesNoSuchKey(error)) return undefined
 
     throw error
   }

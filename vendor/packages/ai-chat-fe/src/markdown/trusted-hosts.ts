@@ -21,7 +21,7 @@ export const CHAIN_DOMAINS: Readonly<Record<string, readonly string[]>> = {
 export const TRUSTED_LINK_DOMAINS: readonly string[] = Object.values(CHAIN_DOMAINS).flat()
 
 /** `host` is one of `domains` or a subdomain of one. */
-export const isHostIn = (host: string, domains: readonly string[]): boolean => {
+export const hasHostIn = (host: string, domains: readonly string[]): boolean => {
   const normalised = host.toLowerCase()
 
   return domains.some((domain) => {
@@ -37,6 +37,6 @@ export const isHostIn = (host: string, domains: readonly string[]): boolean => {
  */
 export const TrustedHostsContext = createContext<readonly string[]>([])
 
-export const isTrustedHost = (host: string, trustedHosts: readonly string[] = []): boolean => {
-  return isHostIn(host, trustedHosts) || isHostIn(host, TRUSTED_LINK_DOMAINS)
+export const hasTrustedHost = (host: string, trustedHosts: readonly string[] = []): boolean => {
+  return hasHostIn(host, trustedHosts) || hasHostIn(host, TRUSTED_LINK_DOMAINS)
 }

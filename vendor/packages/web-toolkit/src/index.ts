@@ -14,7 +14,7 @@ export type { ExtractAtomActionArgs, ExtractAtomSetter, ExtractedAtomType } from
 export { gtmNoScript, gtmScript, ScriptGtm } from './gtm-connector'
 export { HttpClient, ServerError } from './http-client'
 export { idb } from './idb-slim'
-export { isAbsoluteURL } from './is-absolute-url'
+export { hasAbsoluteURL } from './is-absolute-url'
 export { loadable } from './loadable'
 export type { Loadable } from './loadable'
 export { poll } from './long-polling'

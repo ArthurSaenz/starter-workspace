@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultIsAllowed, defaultRolesOf } from '../config.js'
+import { defaultHasAccess, defaultRolesOf } from '../config.js'
 
 const user = { id: 'u1', email: 'ada@example.com' }
 
@@ -11,7 +11,7 @@ describe('config defaults', () => {
     [{ ...user, invited: null }, false],
     [user, false],
   ])('allows only an explicitly invited user: %j → %s', (row, allowed) => {
-    expect(defaultIsAllowed(row)).toBe(allowed)
+    expect(defaultHasAccess(row)).toBe(allowed)
   })
 
   it('reads the roles claim from the row, empty when it has none', () => {

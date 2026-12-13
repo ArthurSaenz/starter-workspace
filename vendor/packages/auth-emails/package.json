@@ -34,12 +34,12 @@
     "react-dom": "catalog:"
   },
   "dependencies": {
-    "@react-email/render": "^2.3.1",
+    "@react-email/render": "^2.3.2",
     "@wl/auth-be": "workspace:*",
-    "react-email": "^6.11.19"
+    "react-email": "^6.11.20"
   },
   "devDependencies": {
-    "@react-email/ui": "^6.11.19",
+    "@react-email/ui": "^6.11.20",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

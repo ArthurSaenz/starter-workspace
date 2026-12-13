@@ -13,7 +13,7 @@ const hasUnsafeChars = (value: string): boolean => {
   return value.includes('\\') || value.includes(':')
 }
 
-const isUnsafeDecodedPath = (pathname: string): boolean => {
+const hasUnsafeDecodedPath = (pathname: string): boolean => {
   try {
     const decoded = decodeURIComponent(pathname)
 
@@ -40,7 +40,7 @@ export const safeRedirect = (value?: unknown): string => {
     !hasUnsafeChars(value) &&
     // `/.//evil.com` resolves to `//evil.com`, and a router that decodes the path turns `/%2f%2fevil.com`
     // into it too; either may be handed on as protocol-relative.
-    !isUnsafeDecodedPath(new URL(value, 'https://origin.invalid').pathname)
+    !hasUnsafeDecodedPath(new URL(value, 'https://origin.invalid').pathname)
 
   return isInAppPath ? value : '/'
 }

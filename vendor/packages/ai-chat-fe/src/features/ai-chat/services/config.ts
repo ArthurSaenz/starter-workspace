@@ -108,7 +108,7 @@ export const mergeChatProps = (
     const defaultSlot = base[slot]
     const overrideSlot = defined[slot]
 
-    if (isPlainObject(defaultSlot) && isPlainObject(overrideSlot)) {
+    if (hasPlainObjectShape(defaultSlot) && hasPlainObjectShape(overrideSlot)) {
       merged[slot] = { ...defaultSlot, ...withoutUndefined(overrideSlot) }
     }
   }
@@ -137,13 +137,13 @@ const applyFeatures = (chat: AiChatChatProps, features: AiChatFeatures): AiChatC
   if (disclaimer === false) next.input = withSlotProps(next.input, { disclaimer: NoDisclaimer })
   else if (typeof disclaimer === 'string') {
     next.labels = { ...next.labels, chatDisclaimerText: disclaimer }
-    if (isPlainObject(next.input) && next.input.disclaimer === NoDisclaimer) {
+    if (hasPlainObjectShape(next.input) && next.input.disclaimer === NoDisclaimer) {
       next.input = withoutSlotProp(next.input, 'disclaimer')
     }
   } else if (disclaimer) next.input = withSlotProps(next.input, { disclaimer })
 
   if (feedback) {
-    const assistantMessage = isPlainObject(next.messageView) ? next.messageView.assistantMessage : undefined
+    const assistantMessage = hasPlainObjectShape(next.messageView) ? next.messageView.assistantMessage : undefined
 
     next.messageView = withSlotProps(next.messageView, {
       assistantMessage: withSlotProps(assistantMessage, withoutUndefined(feedback)),
@@ -159,10 +159,10 @@ const withSafeMarkdown = (chat: AiChatChatProps): AiChatChatProps => {
 
   if (typeof messageView === 'function') return chat
 
-  const assistantMessage = isPlainObject(messageView) ? messageView.assistantMessage : undefined
+  const assistantMessage = hasPlainObjectShape(messageView) ? messageView.assistantMessage : undefined
 
   if (typeof assistantMessage === 'function') return chat
-  if (isPlainObject(assistantMessage) && assistantMessage.markdownRenderer !== undefined) return chat
+  if (hasPlainObjectShape(assistantMessage) && assistantMessage.markdownRenderer !== undefined) return chat
 
   return {
     ...chat,
@@ -307,6 +307,6 @@ const withoutUndefined = <TObject extends object>(value: TObject | undefined): P
   ) as Partial<TObject>
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+const hasPlainObjectShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

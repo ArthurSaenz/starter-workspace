@@ -45,7 +45,7 @@ export interface GeminiTranscriptionOptions {
   createLogger?: ChatLoggerFactory
 }
 
-export const isTranscriptionConfigured = (): boolean => {
+export const hasTranscriptionConfig = (): boolean => {
   // eslint-disable-next-line dot-notation
   return Boolean(process.env['GEMINI_API_KEY'])
 }

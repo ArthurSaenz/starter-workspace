@@ -3,7 +3,7 @@ import {
   SCHEMA_VERSION,
   SEVERITY_NUMBER,
   boundRecordSize,
-  isServiceSegment,
+  matchesServiceSegment,
   scrubText,
   stripUrlQuery,
   toFlatStringMap,
@@ -28,14 +28,14 @@ import {
 import type { SecFetchMode, SecFetchSite } from './sec-fetch.js'
 import {
   VALID_ORIGINS,
-  isLakeInt,
-  isLogLevel,
-  isMetricKind,
-  isSpanId,
-  isTimestamp,
-  isTraceId,
-  isValidEvent,
-  isValidInteractionType,
+  hasValidEvent,
+  hasValidInteractionType,
+  matchesLakeInt,
+  matchesLogLevel,
+  matchesMetricKind,
+  matchesSpanId,
+  matchesTimestamp,
+  matchesTraceId,
   toMetricUnit,
 } from './validation.js'
 
@@ -89,11 +89,11 @@ export const mapAndRedact = (
   const events = allEvents.slice(0, options.maxEventsPerPayload ?? DEFAULT_MAX_EVENTS_PER_PAYLOAD)
   const shed = allEvents.length - events.length
 
-  // Both, not either: `isServiceSegment` is the at-rest charset guard, the allow-list is the identity check.
+  // Both, not either: `matchesServiceSegment` is the at-rest charset guard, the allow-list is the identity check.
   const envelopeValid =
     Boolean(payload) &&
     payload._v === SCHEMA_VERSION &&
-    isServiceSegment(payload.service) &&
+    matchesServiceSegment(payload.service) &&
     options.allowedServices.includes(payload.service) &&
     VALID_ORIGINS.has(payload.origin)
 
@@ -147,7 +147,7 @@ export const mapAndRedact = (
   }
 
   for (const event of events) {
-    if (!isValidEvent(event)) {
+    if (!hasValidEvent(event)) {
       rejected += 1
       continue
     }
@@ -164,13 +164,13 @@ export const mapAndRedact = (
     seenEventIds.add(eventId)
 
     // Present-but-malformed only: the join key is optional, a forged one is not.
-    if (event.traceId !== undefined && !isTraceId(event.traceId)) {
+    if (event.traceId !== undefined && !matchesTraceId(event.traceId)) {
       rejected += 1
       continue
     }
 
     // Both `ts` spellings are the record's own time axis; unparsed, the column held free text.
-    if (!isTimestamp(event.ts)) {
+    if (!matchesTimestamp(event.ts)) {
       rejected += 1
       continue
     }
@@ -215,14 +215,14 @@ export const mapAndRedact = (
       const level = event.payload['level']
 
       // VALIDATED, not cast: `severityNumber` is derived from it and every severity filter keys on it.
-      if (!isLogLevel(level)) {
+      if (!matchesLogLevel(level)) {
         rejected += 1
         continue
       }
 
       appendRecord({
         ...base,
-        // PASSED THROUGH, not re-derived: `isValidEvent` already checked this against `VALID_SIGNALS`,
+        // PASSED THROUGH, not re-derived: `hasValidEvent` already checked this against `VALID_SIGNALS`,
         // and it is what the transform routes on instead of duck-typing `level` + `message`.
         signal: event.signal,
         ts: event.ts,
@@ -235,7 +235,7 @@ export const mapAndRedact = (
         // it, so a frontend error could be joined to a page-view but never to the span it happened
         // inside. Validated by SHAPE and never scrubbed, for the reason the trace branch below states:
         // `scrubText`'s Luhn-gated card rule matches an all-digit 16-hex span id and would rewrite it.
-        ...(isSpanId(event.spanId) ? { spanId: event.spanId } : {}),
+        ...(matchesSpanId(event.spanId) ? { spanId: event.spanId } : {}),
         ...(method === undefined ? {} : { method }),
         ...(requestId === undefined ? {} : { requestId }),
         ...(error ? { error: redactErrorDetails(error as LogErrorDetails) } : {}),
@@ -265,7 +265,7 @@ export const mapAndRedact = (
         value: normalizeMetricValue(event.payload['value']),
         unit: toMetricUnit(event.payload['unit']),
         // VALIDATED, not cast: an unrecognised kind yields a silent NULL that reads as "no anomaly".
-        ...(isMetricKind(event.payload['kind']) ? { kind: event.payload['kind'] } : {}),
+        ...(matchesMetricKind(event.payload['kind']) ? { kind: event.payload['kind'] } : {}),
         // Server-stamped, never read from the payload — same reasoning as `severityNumber` above. A
         // web client emits one point per measurement and carries no running total, so every browser
         // metric is delta by construction; letting a caller declare 'cumulative' would only give it a
@@ -297,7 +297,10 @@ export const mapAndRedact = (
       // `name` is coerced, never dropped, but a record missing its page/ordering key or discriminator
       // is rejected here, where it is COUNTED.
       const malformed =
-        coercedName === undefined || viewId === undefined || !isLakeInt(seq) || !isValidInteractionType(interactionType)
+        coercedName === undefined ||
+        viewId === undefined ||
+        !matchesLakeInt(seq) ||
+        !hasValidInteractionType(interactionType)
 
       if (malformed) {
         rejected += 1
@@ -320,7 +323,7 @@ export const mapAndRedact = (
         seq,
         ...(actionId === undefined ? {} : { actionId }),
         // Same SHAPE check as the logs branch — `typeof` alone let free text into the span join key.
-        ...(isSpanId(spanId) ? { spanId } : {}),
+        ...(matchesSpanId(spanId) ? { spanId } : {}),
         ...(typeof route === 'string' ? { route: stripUrlQuery(route) } : {}),
         ...(attributes ? { attributes: toFlatStringMap(redactClientMap(attributes)) } : {}),
         metadata: toFlatStringMap({ ...redactClientMap(metadata), ...secFetchFold }),

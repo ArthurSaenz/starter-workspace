@@ -78,9 +78,9 @@ Root barrel (`src/index.ts`, re-exporting `src/features/auth/index.ts`):
     or `error` when the token fails or no user was loaded. `render(state)` with `'idle' | 'loading' | 'error'`.
   - `UserMenuContainer({ onLoggedOut, render })` — `null` unless authenticated with a user; `render`
     gets `{ user, onLogout }`, and `onLogout` logs out then awaits `onLoggedOut()`.
-  - `RequireAuthContainer({ onUnauthenticated, onLoggedOut, fallback, isAllowed?, renderDenied?, children })`
+  - `RequireAuthContainer({ onUnauthenticated, onLoggedOut, fallback, hasAccess?, renderDenied?, children })`
     — resolves an `unknown` session; calls `onUnauthenticated()` once it is `unauthenticated`; renders
-    `children` for a user `isAllowed` accepts, `renderDenied({ user, onLogout })` for one it rejects
+    `children` for a user `hasAccess` accepts, `renderDenied({ user, onLogout })` for one it rejects
     (the children never mount), and `fallback` otherwise.
 
   Host callbacks are read through a ref, so an inline arrow does not re-run a container's effect (and
@@ -90,7 +90,7 @@ Root barrel (`src/index.ts`, re-exporting `src/features/auth/index.ts`):
   `:` or control character, no dot segments that resolve to `//…`, no percent-decoded path that starts with `//` or holds a backslash or fails to decode, at most 2048 characters), else `'/'`. Browsers read `/\evil.com` as `//evil.com`.
 - `parseAuthRedirectError(value)` — the `auth_error` value as an `AuthRedirectError`, or `null` for
   anything else (unknown text, a non-string).
-- `AuthHttpError`, `isUnauthorized(error)` (duck-typed on `status === 401`, so a custom `AuthClient`
+- `AuthHttpError`, `hasUnauthorizedStatus(error)` (duck-typed on `status === 401`, so a custom `AuthClient`
   only has to throw something carrying `status`), `DEFAULT_REQUEST_ERROR_TEXT`.
 - Types: `AuthClient`, `AuthClientOptions`, `AuthPaths`, `AuthStore`, `AuthStoreOptions`, `AuthState`,
   `AuthStatus`, `AuthRedirectError`, `AuthProviderProps`, `AuthFormContainerProps`, `AuthFormRenderProps`,

@@ -7,7 +7,7 @@ const Leak = () => {
   return <img alt="leak" src="https://evil.example/leak" />
 }
 
-const isHoverMe = (element: Element) => {
+const matchesHoverMe = (element: Element) => {
   return element.textContent === 'hover me'
 }
 
@@ -37,7 +37,7 @@ describe('safeMarkdownRenderer', () => {
     await expect.element(screen.getByRole('heading', { name: 'Plan' })).toBeVisible()
     await expect.element(screen.getByText('bold')).toBeVisible()
     // Without the guard the span becomes markup (its handler sanitised away); with it only its text stays.
-    expect([...screen.container.querySelectorAll('span')].filter(isHoverMe)).toEqual([])
+    expect([...screen.container.querySelectorAll('span')].filter(matchesHoverMe)).toEqual([])
     expect(screen.container.querySelector('img, script, a, [data-raw-html]')).toBeNull()
     await new Promise((resolve) => {
       setTimeout(resolve, 50)

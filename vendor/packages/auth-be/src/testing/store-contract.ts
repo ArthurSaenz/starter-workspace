@@ -190,12 +190,12 @@ export const sessionStoreContract: StoreContractCase<Sessions>[] = [
         }),
       )
 
-      const isPresent = (value: unknown): boolean => {
+      const hasValue = (value: unknown): boolean => {
         return value !== null
       }
 
-      check(results.filter(isPresent).length === 1, 'exactly one rotate resolves a row')
-      check(rows.filter(isPresent).length === 1, 'exactly one successor row is written')
+      check(results.filter(hasValue).length === 1, 'exactly one rotate resolves a row')
+      check(rows.filter(hasValue).length === 1, 'exactly one successor row is written')
     },
   },
   {

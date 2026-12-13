@@ -24,7 +24,7 @@ const serializedLength = (value: unknown): number => {
   return (JSON.stringify(value) ?? '').length
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -75,7 +75,7 @@ export const capPayload = (value: unknown, max: number = MAX_TOOL_RESULT_CHARS):
     return value
   }
 
-  if (!isRecord(value)) {
+  if (!hasRecordShape(value)) {
     return REFUSAL
   }
 

@@ -153,7 +153,7 @@ export const __resetGlobalBudgetCache = (): void => {
 }
 
 // Every traveller's estimated USD today, per container at most once a minute.
-const isServiceBudgetExhausted = async (usage: UsageStore, logger: ChatLogger, now = Date.now()): Promise<boolean> => {
+const hasExhaustedServiceBudget = async (usage: UsageStore, logger: ChatLogger, now = Date.now()): Promise<boolean> => {
   const day = utcDay()
 
   if (globalSpend === undefined || globalSpend.day !== day || now - globalSpend.readAt >= GLOBAL_BUDGET_CACHE_MS) {
@@ -225,7 +225,7 @@ const countRun = async (
   runId: string | undefined,
   logger: ChatLogger,
 ): Promise<SpendAdmission> => {
-  if (await isServiceBudgetExhausted(usage, logger)) return 'service_exhausted'
+  if (await hasExhaustedServiceBudget(usage, logger)) return 'service_exhausted'
 
   const count = async () => {
     return usage.countRun(customerId, runId)
@@ -248,7 +248,7 @@ const checkSpend = async (
   requireCustomer: boolean,
   logger: ChatLogger,
 ): Promise<SpendAdmission> => {
-  if (await isServiceBudgetExhausted(usage, logger)) return 'service_exhausted'
+  if (await hasExhaustedServiceBudget(usage, logger)) return 'service_exhausted'
 
   const [day, exists] = await withOneRetry(async () => {
     return Promise.all([usage.day(customerId), requireCustomer ? usage.customerExists(customerId) : true])

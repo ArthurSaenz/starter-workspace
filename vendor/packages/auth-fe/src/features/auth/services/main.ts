@@ -7,7 +7,7 @@ import type {
   MagicLinkResult,
   VerifyMagicLinkResult,
 } from '../types.js'
-import { isUnauthorized } from './api.js'
+import { hasUnauthorizedStatus } from './api.js'
 
 export const DEFAULT_REQUEST_ERROR_TEXT = 'We could not send your sign-in link. Please try again.'
 
@@ -72,7 +72,7 @@ export const createAuthStore = <TUser>(
       } catch (error) {
         // The short-lived access token may have expired while the refresh token is still valid —
         // on a 401, attempt a single silent refresh, then retry once.
-        if (!isUnauthorized(error) || !(await client.refresh())) throw error
+        if (!hasUnauthorizedStatus(error) || !(await client.refresh())) throw error
 
         user = await client.me()
       }

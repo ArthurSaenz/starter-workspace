@@ -13,11 +13,11 @@ export interface MergedEntries {
   duplicates: DuplicateEntry[]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const isChangefreq = (value: unknown): value is Changefreq => {
+const matchesChangefreq = (value: unknown): value is Changefreq => {
   return CHANGEFREQS.includes(value as Changefreq)
 }
 
@@ -52,7 +52,7 @@ const getProducerIssue = (producer: unknown): string | null => {
 }
 
 const parseEntry = (raw: unknown, at: string, issues: string[]): SiteIndexEntry | null => {
-  if (!isRecord(raw)) {
+  if (!hasRecordShape(raw)) {
     issues.push(`${at}: not an object`)
 
     return null
@@ -82,7 +82,7 @@ const W3C_DATE = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/
 const W3C_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
 const W3C_ZONE = /^[+-](?:[01]\d|2[0-3]):[0-5]\d$/
 
-const isW3cDate = (value: string): boolean => {
+const matchesW3cDate = (value: string): boolean => {
   if (!W3C_DATE.test(value)) return false
 
   const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
@@ -91,7 +91,7 @@ const isW3cDate = (value: string): boolean => {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
-const isW3cTime = (value: string): boolean => {
+const matchesW3cTime = (value: string): boolean => {
   const match = W3C_TIME.exec(value)
 
   if (!match) return false
@@ -101,44 +101,44 @@ const isW3cTime = (value: string): boolean => {
   return Number(hour) < 24 && Number(minute) < 60 && Number(second) < 60 && (zone === 'Z' || W3C_ZONE.test(zone))
 }
 
-const isW3cDatetime = (value: unknown): boolean => {
+const matchesW3cDatetime = (value: unknown): boolean => {
   if (typeof value !== 'string') return false
 
   const [date = '', time, ...rest] = value.split('T')
 
-  if (rest.length > 0 || !isW3cDate(date)) return false
+  if (rest.length > 0 || !matchesW3cDate(date)) return false
 
   // A time is only defined on a full date (YYYY-MM-DDThh:mm...).
-  return time === undefined || (date.length === 10 && isW3cTime(time))
+  return time === undefined || (date.length === 10 && matchesW3cTime(time))
 }
 
 interface FieldRule {
-  isValid: (value: unknown) => boolean
+  accepts: (value: unknown) => boolean
   expected: string
 }
 
-const isString = (value: unknown) => {
+const matchesString = (value: unknown) => {
   return typeof value === 'string'
 }
 
 // Strict on purpose: a typo (`titel`) or a wrong type would otherwise vanish from llms.txt silently.
 const OPTIONAL_FIELD_RULES: Record<Exclude<keyof SiteIndexEntry, 'path'>, FieldRule> = {
-  group: { isValid: isString, expected: 'a string' },
-  title: { isValid: isString, expected: 'a string' },
-  description: { isValid: isString, expected: 'a string' },
+  group: { accepts: matchesString, expected: 'a string' },
+  title: { accepts: matchesString, expected: 'a string' },
+  description: { accepts: matchesString, expected: 'a string' },
   lastmod: {
-    isValid: isW3cDatetime,
+    accepts: matchesW3cDatetime,
     expected: 'a W3C Datetime such as "2026-10-22" or "2026-10-22T09:11:00Z"',
   },
   llms: {
-    isValid: (value) => {
+    accepts: (value) => {
       return typeof value === 'boolean'
     },
     expected: 'true or false',
   },
-  changefreq: { isValid: isChangefreq, expected: `one of ${CHANGEFREQS.join(', ')}` },
+  changefreq: { accepts: matchesChangefreq, expected: `one of ${CHANGEFREQS.join(', ')}` },
   priority: {
-    isValid: (value) => {
+    accepts: (value) => {
       return typeof value === 'number' && value >= 0 && value <= 1
     },
     expected: 'a number in 0..1',
@@ -165,7 +165,7 @@ const parseOptionalFields = (
       continue
     }
 
-    if (!rule.isValid(value)) {
+    if (!rule.accepts(value)) {
       issues.push(`${at}.${key}: got ${JSON.stringify(value)}, expected ${rule.expected}`)
       continue
     }
@@ -180,7 +180,7 @@ const MANIFEST_FIELDS = ['producer', 'version', 'generatedAt', 'urls']
 
 /** Validates an untrusted manifest body; `source` names it in the error (an S3 key or a file path). */
 export const parseManifest = (raw: unknown, source: string): SiteIndexManifest => {
-  if (!isRecord(raw)) throw new SiteIndexError(`Manifest ${source} is not a JSON object`)
+  if (!hasRecordShape(raw)) throw new SiteIndexError(`Manifest ${source} is not a JSON object`)
 
   const { producer, version, generatedAt, urls } = raw
 
@@ -245,7 +245,7 @@ export const mergeManifests = (manifests: SiteIndexManifest[]): MergedEntries =>
   return { entries, duplicates }
 }
 
-const isUnderPrefix = (path: string, prefix: string): boolean => {
+const hasPrefixMatch = (path: string, prefix: string): boolean => {
   return (
     path === prefix || path.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`) || path.startsWith(`${prefix}?`)
   )
@@ -265,7 +265,7 @@ export const findDisallowedEntries = (entries: SiteIndexEntry[], config: SiteInd
     const decoded = decodePath(entry.path)
 
     const prefix = config.disallow.find((item) => {
-      return isUnderPrefix(entry.path, item) || isUnderPrefix(decoded, item)
+      return hasPrefixMatch(entry.path, item) || hasPrefixMatch(decoded, item)
     })
 
     return prefix ? [`${entry.path} (under disallowed ${prefix})`] : []

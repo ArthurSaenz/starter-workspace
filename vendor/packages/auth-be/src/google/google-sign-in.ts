@@ -60,7 +60,7 @@ export interface GoogleSignInDeps<TUser extends AuthUser, TCtx extends AuthConte
   identity: JwtIdentity
   accessSecret: string
   users: UserStore<TUser, TCtx>
-  isAllowed: (user: TUser) => boolean
+  hasAccess: (user: TUser) => boolean
   checkRate: RateGate<TCtx>
   verifyLimit: number
   issueSession: (
@@ -92,7 +92,7 @@ const refuse = (reason: GoogleSignInError, step: GoogleFailureStep): { ok: false
 export const createGoogleSignIn = <TUser extends AuthUser, TCtx extends AuthContext>(
   deps: GoogleSignInDeps<TUser, TCtx>,
 ): GoogleSignIn<TCtx> => {
-  const { google, baseUrl, identity, users, isAllowed } = deps
+  const { google, baseUrl, identity, users, hasAccess } = deps
   const fetchImpl = google.fetch ?? fetch
   const errorPath = google.errorPath ?? DEFAULT_GOOGLE_ERROR_PATH
 
@@ -219,7 +219,7 @@ export const createGoogleSignIn = <TUser extends AuthUser, TCtx extends AuthCont
       ? await google.resolveUser(googleIdentity, ctx)
       : await users.findByEmail(googleIdentity.email.trim().toLowerCase(), ctx)
 
-    if (!user || !isAllowed(user)) return refuse('not_allowed', 'user')
+    if (!user || !hasAccess(user)) return refuse('not_allowed', 'user')
 
     return { ok: true, value: user }
   }

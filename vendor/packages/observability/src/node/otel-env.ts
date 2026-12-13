@@ -10,7 +10,7 @@ const OTEL_HANDLER_MARKER = 'otel-handler'
  * pipelines. The exporter variables it needs (`OTEL_TRACES_EXPORTER` unset, metrics/logs `none`) are
  * pinned statically in serverless.common.yml (`obsOtelSignalExporter`) — there is no runtime re-check.
  */
-export const isOtelLayerExpected = (env: NodeJS.ProcessEnv = process.env): boolean => {
+export const expectsOtelLayer = (env: NodeJS.ProcessEnv = process.env): boolean => {
   return (env[EXEC_WRAPPER_ENV] ?? '').includes(OTEL_HANDLER_MARKER)
 }
 

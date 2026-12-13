@@ -16,12 +16,12 @@ const Panel = (props: PanelProps) => {
   return <div ref={ref} />
 }
 
-const isPageLocked = () => {
+const hasPageLock = () => {
   return document.body.hasAttribute('data-noscroll-target-scroll-disabled')
 }
 
 afterEach(() => {
-  while (isPageLocked()) enablePageScroll()
+  while (hasPageLock()) enablePageScroll()
 })
 
 describe('useBodyScrollLock', () => {
@@ -29,17 +29,17 @@ describe('useBodyScrollLock', () => {
     const screen = await render(<Panel />)
 
     await screen.rerender(<Panel />)
-    expect(isPageLocked()).toBe(true)
+    expect(hasPageLock()).toBe(true)
 
     await screen.unmount()
-    expect(isPageLocked()).toBe(false)
+    expect(hasPageLock()).toBe(false)
   })
 
   it('releases its lock when switched to unlocked', async () => {
     const screen = await render(<Panel locked={true} />)
 
     await screen.rerender(<Panel locked={false} />)
-    expect(isPageLocked()).toBe(false)
+    expect(hasPageLock()).toBe(false)
   })
 
   it('leaves a lock held by someone else alone while unlocked', async () => {
@@ -52,7 +52,7 @@ describe('useBodyScrollLock', () => {
     await screen.rerender(<Panel locked={false} />)
     await screen.unmount()
 
-    expect(isPageLocked()).toBe(true)
+    expect(hasPageLock()).toBe(true)
   })
 
   it('marks opted-in scrollable areas while the page is locked by hand', () => {
@@ -79,6 +79,6 @@ describe('useBodyScrollLock', () => {
 
     await render(<Detached />)
 
-    expect(isPageLocked()).toBe(false)
+    expect(hasPageLock()).toBe(false)
   })
 })

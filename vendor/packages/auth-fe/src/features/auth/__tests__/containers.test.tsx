@@ -429,7 +429,7 @@ describe('userMenuContainer', () => {
 describe('requireAuthContainer', () => {
   const renderGuard = (
     state: Partial<AuthState<TestUser>>,
-    options: { onUnauthenticated?: () => void; isAllowed?: (user: TestUser) => boolean } = {},
+    options: { onUnauthenticated?: () => void; hasAccess?: (user: TestUser) => boolean } = {},
   ) => {
     return render(
       <AuthProvider store={storeWith(state)}>
@@ -437,7 +437,7 @@ describe('requireAuthContainer', () => {
           onUnauthenticated={options.onUnauthenticated ?? vi.fn()}
           onLoggedOut={vi.fn()}
           fallback={<div data-testid="fallback" />}
-          isAllowed={options.isAllowed}
+          hasAccess={options.hasAccess}
           renderDenied={(props) => {
             return <div data-testid="denied">{props.user.email}</div>
           }}
@@ -452,7 +452,7 @@ describe('requireAuthContainer', () => {
     const screen = await renderGuard(
       { status: 'authenticated', user: USER },
       {
-        isAllowed: () => {
+        hasAccess: () => {
           return true
         },
       },
@@ -461,11 +461,11 @@ describe('requireAuthContainer', () => {
     await expect.element(screen.getByTestId('protected')).toBeInTheDocument()
   })
 
-  it('renders the denied slot, never the children, for a user isAllowed rejects', async () => {
+  it('renders the denied slot, never the children, for a user hasAccess rejects', async () => {
     const screen = await renderGuard(
       { status: 'authenticated', user: USER },
       {
-        isAllowed: () => {
+        hasAccess: () => {
           return false
         },
       },
@@ -489,7 +489,7 @@ describe('requireAuthContainer', () => {
           onUnauthenticated={vi.fn()}
           onLoggedOut={onLoggedOut}
           fallback={<div data-testid="fallback" />}
-          isAllowed={denyAll}
+          hasAccess={denyAll}
           renderDenied={(props) => {
             return (
               <button
@@ -524,7 +524,7 @@ describe('requireAuthContainer', () => {
           onUnauthenticated={vi.fn()}
           onLoggedOut={vi.fn()}
           fallback={<div data-testid="fallback" />}
-          isAllowed={denyAll}
+          hasAccess={denyAll}
         >
           <div data-testid="protected" />
         </RequireAuthContainer>

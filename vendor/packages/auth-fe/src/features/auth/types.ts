@@ -134,8 +134,8 @@ export interface RequireAuthContainerProps<TUser> {
   /** Shown while the session is unknown, loading, or unauthenticated (redirect in flight). */
   fallback: ReactNode
   /** Authorization on top of authentication; every signed-in user passes when omitted. */
-  isAllowed?: (user: TUser) => boolean
-  /** Rendered for a signed-in user `isAllowed` rejects; the children never mount. */
+  hasAccess?: (user: TUser) => boolean
+  /** Rendered for a signed-in user `hasAccess` rejects; the children never mount. */
   renderDenied?: (props: SessionRenderProps<TUser>) => ReactNode
   children?: ReactNode
 }

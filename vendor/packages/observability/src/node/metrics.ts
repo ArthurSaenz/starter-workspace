@@ -36,12 +36,12 @@ export const MAX_PENDING_KEYS = 5000
 const VALUE_SEPARATOR_BYTES = 1
 
 /** Additive kinds: their per-window values are only ever SUMmed downstream, so one running sum loses nothing. */
-const isAdditive = (kind: MetricKind): boolean => {
+const hasAdditiveKind = (kind: MetricKind): boolean => {
   return kind === METRIC_KIND.Counter || kind === METRIC_KIND.UpDownCounter
 }
 
 /** A counter is monotonic (OTel): a negative increment is a caller bug, and summing it would hide real volume. */
-const isValidValue = (kind: MetricKind, value: number): boolean => {
+const hasValidValue = (kind: MetricKind, value: number): boolean => {
   return Number.isFinite(value) && !(kind === METRIC_KIND.Counter && value < 0)
 }
 
@@ -80,7 +80,7 @@ export class Metrics implements IObservabilityMetrics {
     }
 
     // NaN/Infinity serialize to `null` in the `array<double>` column.
-    if (!isValidValue(kind, value)) {
+    if (!hasValidValue(kind, value)) {
       this.#buffer.incrementDropped(1)
 
       return
@@ -182,7 +182,7 @@ export class Metrics implements IObservabilityMetrics {
       return
     }
 
-    if (isAdditive(kind)) {
+    if (hasAdditiveKind(kind)) {
       const [previous = 0] = values
       const sum = previous + value
 

@@ -20,13 +20,13 @@ export const programSummaryMarkerId = (runId: string): string => {
   return `${ID_PREFIX}${runId}`
 }
 
-export const isProgramSummaryMarkerId = (id: string): boolean => {
+export const matchesProgramSummaryMarkerId = (id: string): boolean => {
   return id.startsWith(ID_PREFIX)
 }
 
 /** The server's turn that starts a finished run's summary: stored as a user message, never the traveller's words. */
-export const isProgramSummaryMarker = (message: Pick<Message, 'id' | 'role'>): boolean => {
-  return message.role === 'user' && isProgramSummaryMarkerId(message.id)
+export const matchesProgramSummaryMarker = (message: Pick<Message, 'id' | 'role'>): boolean => {
+  return message.role === 'user' && matchesProgramSummaryMarkerId(message.id)
 }
 
 export const programSummaryMarkerOf = (appName: string, runId: string): Message => {

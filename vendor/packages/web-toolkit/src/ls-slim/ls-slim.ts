@@ -2,7 +2,7 @@
  * https://github.com/niketpathak/localstorage-slim
  */
 
-const isObject = (item: any): boolean => {
+const hasObjectShape = (item: any): boolean => {
   return item !== null && item.constructor.name === 'Object'
 }
 
@@ -96,7 +96,7 @@ export const get = <T = unknown>(key: string): T | null => {
  */
 export const parseData = <T>(key: string, string: string): T | null => {
   const item = JSON.parse(string)
-  const hasTTL = isObject(item) && APX in item
+  const hasTTL = hasObjectShape(item) && APX in item
 
   // if not using ttl, return immediately
   if (!hasTTL) {
@@ -135,7 +135,7 @@ export const flush = (force = false): false | void => {
       continue
     }
     // flush only if ttl was set and is/is not expired
-    if (isObject(item) && APX in item && (Date.now() > item.ttl || force)) {
+    if (hasObjectShape(item) && APX in item && (Date.now() > item.ttl || force)) {
       localStorage.removeItem(key)
     }
   }

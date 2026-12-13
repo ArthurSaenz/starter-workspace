@@ -65,7 +65,7 @@ const ConfirmationCard = (props: ConfirmationCardProps) => {
   )
 }
 
-const isTripPlanConfirmation = (event: InterruptEvent): boolean => {
+const hasTripPlanConfirmationShape = (event: InterruptEvent): boolean => {
   return (event.value as { reason?: unknown } | undefined)?.reason === TRIP_PLAN_CONFIRM_REASON
 }
 
@@ -91,7 +91,7 @@ const renderConfirmation: Parameters<typeof useInterrupt>[0]['render'] = (props)
 
 /** The confirmation inside the transcript, after the turn that asked. Goes in `AIChat`'s `children`. */
 export const InChatTripPlanConfirmation = () => {
-  useInterrupt({ enabled: isTripPlanConfirmation, render: renderConfirmation })
+  useInterrupt({ enabled: hasTripPlanConfirmationShape, render: renderConfirmation })
 
   return null
 }
@@ -105,7 +105,7 @@ interface HeadlessTripPlanConfirmationProps {
 export const HeadlessTripPlanConfirmation = (props: HeadlessTripPlanConfirmationProps) => {
   const { slot } = props
 
-  const card = useInterrupt({ renderInChat: false, enabled: isTripPlanConfirmation, render: renderConfirmation })
+  const card = useInterrupt({ renderInChat: false, enabled: hasTripPlanConfirmationShape, render: renderConfirmation })
 
   return card && slot ? createPortal(card, slot) : null
 }

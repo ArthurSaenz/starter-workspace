@@ -28,7 +28,7 @@ const buildConfig = (onRowClick: TableConfig<ClickRow>['onRowClick'], selected: 
         label: 'Select',
         cell: {
           kind: 'checkbox-select',
-          isSelected: (row) => {
+          selected: (row) => {
             return selected.has(row.id)
           },
           onToggle: (row) => {

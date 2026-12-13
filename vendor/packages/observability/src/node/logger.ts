@@ -70,7 +70,7 @@ const PUBLIC_TOP_LEVEL_KEYS: ReadonlySet<string> = new Set(['severity'])
  * Request carriers hold raw input; the rest is customer data. `email` and `phone` are listed although
  * `scrubText` masks them by shape: a shape check misses a contact in an unusual format. `clientDetails`
  * and `passengers` are denied whole because their items carry a bare `name`, and denying `name` itself
- * would blank every hotel and product name. Credentials need no entry: `isDeniedKey` matches them by fragment.
+ * would blank every hotel and product name. Credentials need no entry: `hasDeniedKey` matches them by fragment.
  */
 export const DEFAULT_CONTEXT_DENY_LIST: readonly string[] = [
   'event',
@@ -176,7 +176,7 @@ interface ErrorWalk {
   readonly ancestors: WeakSet<object>
 }
 
-const isPlainObject = (value: object): boolean => {
+const hasPlainObjectShape = (value: object): boolean => {
   const prototype = Object.getPrototypeOf(value) as object | null
 
   return prototype === Object.prototype || prototype === null
@@ -245,7 +245,7 @@ const replaceErrors = (value: unknown, depth: number, walk: ErrorWalk): unknown 
         return replaceInArray(value, depth, walk)
       }
 
-      return isPlainObject(value) ? replaceInObject(value, depth, walk) : value
+      return hasPlainObjectShape(value) ? replaceInObject(value, depth, walk) : value
     } finally {
       walk.ancestors.delete(value)
     }
@@ -293,7 +293,7 @@ const foldIntoData = (data: unknown, unknownKeys: readonly [string, unknown][]):
 
   if (data !== undefined) {
     try {
-      if (data !== null && typeof data === 'object' && !Array.isArray(data) && isPlainObject(data)) {
+      if (data !== null && typeof data === 'object' && !Array.isArray(data) && hasPlainObjectShape(data)) {
         Object.assign(folded, data)
       } else {
         folded.extra = data

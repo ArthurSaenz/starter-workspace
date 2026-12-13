@@ -22,7 +22,7 @@ export interface SessionServiceDeps<TUser extends AuthUser, TMe, TCtx extends Au
   refreshTtlSec: number
   refreshGraceSec: number
   cookies: ResolvedCookieOptions
-  isAllowed: (user: TUser) => boolean
+  hasAccess: (user: TUser) => boolean
   rolesOf: (user: TUser) => string[]
   toMe: (user: TUser) => TMe
   checkRate: RateGate<TCtx>
@@ -63,7 +63,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
   const loadAllowedUser = async (userId: string, ctx?: TCtx): Promise<TUser> => {
     const user = await loadUser(userId, ctx)
 
-    if (deps.isAllowed(user)) return user
+    if (deps.hasAccess(user)) return user
 
     ctx?.logger?.warn('Authenticated request by a user who may no longer sign in; revoking every session', {
       data: { userId: String(user.id) },
@@ -81,7 +81,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
   }
 
   // An unparseable timestamp is expired, never "no expiry".
-  const isExpired = (expiresAt: StoredSession['expiresAt']): boolean => {
+  const hasExpired = (expiresAt: StoredSession['expiresAt']): boolean => {
     const expiresAtMs = toMs(expiresAt)
 
     return !Number.isFinite(expiresAtMs) || expiresAtMs < Date.now()
@@ -101,7 +101,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
     method: AuthMethod,
     ctx?: TCtx,
   ): Promise<AccessOnlyPair | null> => {
-    if (!successor || successor.revokedAt || isExpired(successor.expiresAt)) return null
+    if (!successor || successor.revokedAt || hasExpired(successor.expiresAt)) return null
 
     if (String(successor.userId) !== subject) {
       ctx?.logger?.error('Refresh token subject does not match its session row', {
@@ -113,7 +113,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
 
     const user = await users.findById(successor.userId, ctx)
 
-    if (!user || !deps.isAllowed(user)) return null
+    if (!user || !deps.hasAccess(user)) return null
 
     // A thief who refreshed first lands the victim here too; this line is the only trace of it.
     ctx?.logger?.warn('Refresh answered from the grace window with a rotated token', {
@@ -187,7 +187,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
 
     if (session.revokedAt) return refreshRevoked(session, session.revokedAt, payload.sub, method, ctx)
 
-    if (isExpired(session.expiresAt)) throw invalidSession()
+    if (hasExpired(session.expiresAt)) throw invalidSession()
 
     const user = await users.findById(payload.sub, ctx)
 
@@ -195,7 +195,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
 
     // Refresh is where a long-lived session re-earns its right to exist, so a revoked invite must
     // end it here. Revoke every session: the siblings would walk straight back in on their next rotation.
-    if (!deps.isAllowed(user)) {
+    if (!deps.hasAccess(user)) {
       ctx?.logger?.warn('Refresh by a user who may no longer sign in; revoking every session', {
         data: { userId: String(user.id) },
       })

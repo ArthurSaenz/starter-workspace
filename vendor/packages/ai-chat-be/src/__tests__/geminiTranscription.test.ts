@@ -5,7 +5,7 @@ import {
   GeminiTranscriptionService,
   MAX_AUDIO_BYTES,
   TRANSCRIPTION_ERRORS,
-  isTranscriptionConfigured,
+  hasTranscriptionConfig,
 } from '../transcription/geminiTranscription.js'
 import type { FetchLike } from '../transcription/geminiTranscription.js'
 
@@ -89,7 +89,7 @@ describe('geminiTranscriptionService', () => {
   it('reports itself unconfigured, and fails closed, without a key', async () => {
     vi.stubEnv('GEMINI_API_KEY', '')
 
-    expect(isTranscriptionConfigured()).toBe(false)
+    expect(hasTranscriptionConfig()).toBe(false)
     await expect(transcribe(new GeminiTranscriptionService(), audio())).rejects.toThrow(TRANSCRIPTION_ERRORS.auth)
   })
 

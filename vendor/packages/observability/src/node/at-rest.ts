@@ -3,7 +3,7 @@ import lakeSchema from '../schema/lake-schema.json' with { type: 'json' }
 /** Bounds a client `service` to a short identifier before it reaches the lake's `service` column. */
 export const SERVICE_SEGMENT = /^[A-Z0-9][\w.-]{0,63}$/i
 
-export const isServiceSegment = (value: unknown): value is string => {
+export const matchesServiceSegment = (value: unknown): value is string => {
   return typeof value === 'string' && SERVICE_SEGMENT.test(value)
 }
 
@@ -69,7 +69,7 @@ const ATTRIBUTES_FIELD = 'attributes'
 // MAP_FIELDS_BY_SIGNAL covers only the top-level `attributes`.
 const NESTED_SPAN_MAP_FIELDS = ['events', 'links'] as const
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+const hasPlainObjectShape = (value: unknown): value is Record<string, unknown> => {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -93,7 +93,7 @@ const toAtRestSpanEntries = (entries: unknown): unknown => {
   }
 
   return entries.map((entry: unknown) => {
-    if (!isPlainObject(entry) || !isPlainObject(entry[ATTRIBUTES_FIELD])) {
+    if (!hasPlainObjectShape(entry) || !hasPlainObjectShape(entry[ATTRIBUTES_FIELD])) {
       return entry
     }
 
@@ -123,7 +123,7 @@ export const toAtRestRecord = <T extends object>(record: T): T => {
   for (const field of MAP_FIELDS_BY_SIGNAL[signal] ?? []) {
     const value = out[field]
 
-    if (isPlainObject(value)) {
+    if (hasPlainObjectShape(value)) {
       out[field] = toAtRestMap(value)
     }
   }

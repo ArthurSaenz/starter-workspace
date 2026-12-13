@@ -12,7 +12,7 @@ import {
   scrubText,
   stripUrlQuery,
 } from '../shared/redact.js'
-import { isDeniedKey, toDenyKeySet } from './redact.js'
+import { hasDeniedKey, toDenyKeySet } from './redact.js'
 
 export type PayloadBodyKind = 'json' | 'form' | 'xml' | 'text' | 'binary'
 
@@ -144,11 +144,11 @@ const UNICODE_ESCAPE_BYTES = 6
 /** `{`, `}`, `[`, `]`, `,`: one ASCII byte each. */
 const PUNCTUATION_BYTES = 1
 
-const isHighSurrogate = (code: number): boolean => {
+const matchesHighSurrogate = (code: number): boolean => {
   return code >= HIGH_SURROGATE_START && code <= HIGH_SURROGATE_END
 }
 
-const isLowSurrogate = (code: number): boolean => {
+const matchesLowSurrogate = (code: number): boolean => {
   return code >= LOW_SURROGATE_START && code <= LOW_SURROGATE_END
 }
 
@@ -160,9 +160,10 @@ const measureChar = (text: string, index: number): CharCost => {
   if (code < FIRST_PRINTABLE) return { cost: SHORT_ESCAPES.has(code) ? TWO_BYTES : UNICODE_ESCAPE_BYTES, width: 1 }
   if (code < ONE_BYTE_LIMIT) return { cost: 1, width: 1 }
   if (code < TWO_BYTE_LIMIT) return { cost: TWO_BYTES, width: 1 }
-  if (isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(index + 1))) return { cost: FOUR_BYTES, width: 2 }
+  if (matchesHighSurrogate(code) && matchesLowSurrogate(text.charCodeAt(index + 1)))
+    return { cost: FOUR_BYTES, width: 2 }
   // A lone surrogate is written as `\uXXXX` by `JSON.stringify`.
-  if (isHighSurrogate(code) || isLowSurrogate(code)) return { cost: UNICODE_ESCAPE_BYTES, width: 1 }
+  if (matchesHighSurrogate(code) || matchesLowSurrogate(code)) return { cost: UNICODE_ESCAPE_BYTES, width: 1 }
 
   return { cost: THREE_BYTES, width: 1 }
 }
@@ -207,7 +208,7 @@ const QUERY_OR_FRAGMENT = /[?#]/
 const DEFAULT_PERSON_DENY_SET = toDenyKeySet(PAYLOAD_PERSON_DENY_LIST)
 
 /** JSON drops these in objects and writes `null` in arrays; the walk does the same. */
-const isOmittable = (value: unknown): boolean => {
+const canOmit = (value: unknown): boolean => {
   return value === undefined || typeof value === 'function' || typeof value === 'symbol'
 }
 
@@ -292,7 +293,7 @@ const emitElement = (
   try {
     const element = index in value ? value[index] : null
 
-    return emitValue(isOmittable(element) ? null : element, depth + 1, budget, state)
+    return emitValue(canOmit(element) ? null : element, depth + 1, budget, state)
   } catch {
     return emitMarker(UNSERIALIZABLE, budget)
   }
@@ -352,13 +353,13 @@ const emitMember = (
   budget: number,
   state: WalkState,
 ): Fragment | undefined | null => {
-  if (isDeniedKey(key, state.personDeny)) return emitMarker(DENIED, budget)
+  if (hasDeniedKey(key, state.personDeny)) return emitMarker(DENIED, budget)
   if (state.visited >= PAYLOAD_MAX_VISITED_NODES) return undefined
 
   try {
     const member: unknown = (value as Record<string, unknown>)[key]
 
-    if (isOmittable(member)) {
+    if (canOmit(member)) {
       // Counted, or an object of a million `undefined` members would cost its size, not the budget.
       state.visited += 1
 
@@ -535,7 +536,7 @@ const walkEntry = (entry: PayloadEntry, state: WalkState): Fragment => {
   for (const part of ENTRY_PARTS) {
     const value: unknown = entry[part]
 
-    if (isOmittable(value)) continue
+    if (canOmit(value)) continue
 
     const prefix = `${separator}${JSON.stringify(part)}:`
     const prefixCost = escapedCost(prefix)

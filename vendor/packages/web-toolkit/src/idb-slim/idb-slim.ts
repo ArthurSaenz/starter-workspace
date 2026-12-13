@@ -46,7 +46,7 @@ export const set = async <T>(key: string, value: T, ttl: number) => {
  */
 export const get = async <T = unknown>(key: IDBValidKey): Promise<T | null> => {
   try {
-    if (isInternalExpiryTimestampKey(key)) {
+    if (matchesInternalExpiryTimestampKey(key)) {
       const payload = await idb.get(key)
 
       return payload
@@ -72,7 +72,7 @@ export const get = async <T = unknown>(key: IDBValidKey): Promise<T | null> => {
 
 /** Deletes a key together with its expiry entry; either one may be passed. Rejects when IndexedDB fails. */
 export const remove = (key: IDBValidKey): Promise<void> => {
-  const pair = isInternalExpiryTimestampKey(key) ? [key, key.slice(EXPIRY_PREFIX.length)] : [key, expiryKeyOf(key)]
+  const pair = matchesInternalExpiryTimestampKey(key) ? [key, key.slice(EXPIRY_PREFIX.length)] : [key, expiryKeyOf(key)]
 
   return idb.delMany(pair)
 }
@@ -86,7 +86,7 @@ const all = () => {
   return idb.keys()
 }
 
-const isInternalExpiryTimestampKey = (key: IDBValidKey): key is string => {
+const matchesInternalExpiryTimestampKey = (key: IDBValidKey): key is string => {
   return typeof key === 'string' && key.startsWith(EXPIRY_PREFIX)
 }
 
@@ -101,7 +101,7 @@ const getAllInternalTimestampKeys = async (): Promise<IDBValidKey[] | null> => {
     const keys = await all()
 
     const internalKeys = keys.filter((thisKey: IDBValidKey) => {
-      return isInternalExpiryTimestampKey(thisKey)
+      return matchesInternalExpiryTimestampKey(thisKey)
     })
 
     return internalKeys

@@ -6,7 +6,7 @@
  * context, and pnpm's global virtual store then links `@vitest/browser` to the stale copy. Never
  * throws: every caller runs on a request path or inside the SDK's span lifecycle.
  */
-import { isValidSpanId, isValidTraceId } from './trace-ids.js'
+import { hasValidSpanId, hasValidTraceId } from './trace-ids.js'
 
 /** The ids a log, metric or span record is stamped with. */
 export interface ActiveSpanContext {
@@ -39,7 +39,7 @@ export const getActiveSpanContext = (): ActiveSpanContext | undefined => {
 
     const spanContext = span?.spanContext?.()
 
-    if (isValidTraceId(spanContext?.traceId) && isValidSpanId(spanContext.spanId)) {
+    if (hasValidTraceId(spanContext?.traceId) && hasValidSpanId(spanContext.spanId)) {
       return { traceId: spanContext.traceId, spanId: spanContext.spanId }
     }
 

@@ -347,7 +347,7 @@ describe('google sign-in: user resolution', () => {
     )
   })
 
-  it('isAllowed still applies to a user resolveUser returned', async () => {
+  it('hasAccess still applies to a user resolveUser returned', async () => {
     const { callback, expectFailure, fakes } = setup({
       google: {
         resolveUser: async () => {

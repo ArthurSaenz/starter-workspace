@@ -42,17 +42,17 @@ export const describeChatFailure = (event: ChatFailureEvent, text?: ChatFailureT
 const describeNamedFailure = (event: ChatFailureEvent, copy: typeof T & ChatFailureText): ChatFailure | undefined => {
   const { code, error } = event
 
-  if (isConversationNotKept(error)) return { kind: 'not-kept', text: copy['not-kept'] }
+  if (hasUnkeptConversation(error)) return { kind: 'not-kept', text: copy['not-kept'] }
   if (hasCode(error, CONVERSATION_CHANGED)) return { kind: 'conversation-changed', text: copy['conversation-changed'] }
   // Voice input failing is not a failed turn: the conversation is untouched and the traveller can type.
   if (code.startsWith(TRANSCRIPTION_CODE_PREFIX)) {
     return {
       kind: 'transcription-failed',
-      text: isBudgetExhausted(error) ? copy['transcription-budget'] : copy['transcription-failed'],
+      text: hasExhaustedBudget(error) ? copy['transcription-budget'] : copy['transcription-failed'],
     }
   }
 
-  if (isBudgetExhausted(error)) return { kind: 'budget-exhausted', text: copy['budget-exhausted'] }
+  if (hasExhaustedBudget(error)) return { kind: 'budget-exhausted', text: copy['budget-exhausted'] }
   if (hasCode(error, SERVICE_UNAVAILABLE)) return { kind: 'service-unavailable', text: copy['service-unavailable'] }
   if (hasCode(error, THREAD_RUNNING)) return { kind: 'thread-running', text: copy['thread-running'] }
 
@@ -84,7 +84,7 @@ const SERVICE_BUDGET_EXHAUSTED = 'SERVICE_BUDGET_EXHAUSTED'
 // ends, of unknown length — unlike the budget, it is not over at midnight.
 const SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE'
 
-const isBudgetExhausted = (error: Error): boolean => {
+const hasExhaustedBudget = (error: Error): boolean => {
   return (
     hasCode(error, SERVICE_BUDGET_EXHAUSTED) ||
     (readHttpStatus(error) === 503 && error.message.includes(SERVICE_BUDGET_EXHAUSTED))
@@ -95,7 +95,7 @@ const hasCode = (error: Error, code: string): boolean => {
   return (error as Error & { code?: unknown }).code === code || error.message === code
 }
 
-const isConversationNotKept = (error: Error): boolean => {
+const hasUnkeptConversation = (error: Error): boolean => {
   return hasCode(error, CONVERSATION_NOT_KEPT)
 }
 

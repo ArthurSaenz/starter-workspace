@@ -165,7 +165,7 @@ export interface ExpanderCellConfig {
  */
 export interface CheckboxSelectCellConfig<TData> {
   kind: 'checkbox-select'
-  isSelected: (row: TData) => boolean
+  selected: (row: TData) => boolean
   onToggle: (row: TData) => void
   disabled?: (row: TData) => boolean
   /** Accessible name per row, for tables whose checkbox has no visible header text. */

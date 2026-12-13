@@ -58,8 +58,8 @@ describe('public exports', () => {
       'SafeMarkdown',
       'TRUSTED_LINK_DOMAINS',
       'TrustedHostsContext',
-      'isAllowedHref',
-      'isTrustedHost',
+      'hasAllowedHref',
+      'hasTrustedHost',
       'toSafeLink',
     ])
   })

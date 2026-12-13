@@ -301,7 +301,7 @@ describe('errors at any depth', () => {
     const logger = new BufferedLogger(
       { serviceName: 'svc.js' },
       new ObservabilityBuffer({
-        isEnabled: () => {
+        enabled: () => {
           return false
         },
       }),

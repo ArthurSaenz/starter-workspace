@@ -4,7 +4,7 @@ export { AuthProvider, AuthProviderContainer } from './containers/auth-provider-
 export { AuthVerifyContainer } from './containers/auth-verify-container.js'
 export { RequireAuthContainer } from './containers/require-auth-container.js'
 export { UserMenuContainer } from './containers/user-menu-container.js'
-export { AuthHttpError, createAuthClient, isUnauthorized } from './services/api.js'
+export { AuthHttpError, createAuthClient, hasUnauthorizedStatus } from './services/api.js'
 export { parseAuthRedirectError, safeRedirect } from './services/libs.js'
 export { createAuthStore, DEFAULT_REQUEST_ERROR_TEXT } from './services/main.js'
 export type {

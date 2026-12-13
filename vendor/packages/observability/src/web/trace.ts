@@ -54,7 +54,7 @@ export const resetActiveTrace = (): void => {
 }
 
 /** One head-sampling draw; `initObservability` takes it once and reuses it for every log/metric beacon. */
-export const isSampled = (sampleRate?: number): boolean => {
+export const hasSampledFlag = (sampleRate?: number): boolean => {
   // Head-sampling only — not security-sensitive, so a PRNG is acceptable here.
   return Math.random() < (sampleRate ?? DEFAULT_SAMPLE_RATE)
 }
@@ -67,7 +67,7 @@ const resolveRequestUrl = (input: Parameters<typeof fetch>[0]): string => {
   return input.url
 }
 
-const isSameOriginRequest = (input: Parameters<typeof fetch>[0]): boolean => {
+const targetsSameOrigin = (input: Parameters<typeof fetch>[0]): boolean => {
   if (typeof location === 'undefined') return true
 
   try {
@@ -90,7 +90,7 @@ export const withTraceparent = (fetchInstance: typeof fetch, traceparent: string
 
     const headers = new Headers(baseHeaders as HeadersInit | undefined)
 
-    if (resolved && isSameOriginRequest(input)) {
+    if (resolved && targetsSameOrigin(input)) {
       headers.set('traceparent', resolved)
     }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AuthHttpError, createAuthClient, isUnauthorized } from '../services/api.js'
+import { AuthHttpError, createAuthClient, hasUnauthorizedStatus } from '../services/api.js'
 import { PATHS, USER, errorResponse, okResponse } from './fixtures.js'
 import type { TestUser } from './fixtures.js'
 
@@ -131,7 +131,7 @@ describe('createAuthClient', () => {
         return caught
       })
 
-    expect(isUnauthorized(error)).toBe(true)
+    expect(hasUnauthorizedStatus(error)).toBe(true)
     expect(error).toMatchObject({ status: 401, type: 'UNAUTHENTICATED' })
   })
 
@@ -159,7 +159,7 @@ describe('createAuthClient', () => {
 
     expect(error).toBeInstanceOf(AuthHttpError)
     expect(error).toMatchObject({ status: 200, type: 'INVALID_RESPONSE' })
-    expect(isUnauthorized(error)).toBe(false)
+    expect(hasUnauthorizedStatus(error)).toBe(false)
   })
 
   it('sends content-type on POSTs only', async () => {

@@ -54,7 +54,7 @@ const parseArguments = (raw: string): Record<string, unknown> => {
   }
 }
 
-const isSystemMessage = (message: Message): boolean => {
+const hasSystemRole = (message: Message): boolean => {
   return message.role === 'system' || message.role === 'developer'
 }
 
@@ -109,14 +109,14 @@ const newestWithinChars = (messages: readonly Message[], budget: number): Messag
   return kept.reverse()
 }
 
-const isOversized = (message: Message): boolean => {
+const exceedsSizeLimit = (message: Message): boolean => {
   return extractText(message.content).length > MAX_HISTORY_CHARS
 }
 
 // The budget always admits the newest message, so it is the one place a single turn can
 // exceed the character cap (up to the Lambda payload limit). Cut it to the cap instead.
 const truncateOversized = (message: Message): Message => {
-  if (!isOversized(message)) return message
+  if (!exceedsSizeLimit(message)) return message
 
   // Only text-bearing roles can be oversized (`extractText` is '' for activity payloads),
   // so flattening to a string keeps the message within its own role's content type.
@@ -156,10 +156,10 @@ interface HistoryCut {
 
 const cutHistory = (input: readonly Message[]): HistoryCut => {
   const conversation = input.filter((message) => {
-    return !isSystemMessage(message)
+    return !hasSystemRole(message)
   })
 
-  const messages = conversation.some(isOversized) ? conversation.map(truncateOversized) : conversation
+  const messages = conversation.some(exceedsSizeLimit) ? conversation.map(truncateOversized) : conversation
   const turns = userTurnsOf(messages)
   const lastTurn = turns.at(-1) ?? 0
 

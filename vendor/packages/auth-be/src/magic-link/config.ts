@@ -39,7 +39,7 @@ export interface MagicLinkConfigShape<TCtx extends AuthContext> {
   renderEmail?: RenderMagicLinkEmail<TCtx>
 }
 
-export const defaultIsAllowed = (user: AuthUser): boolean => {
+export const defaultHasAccess = (user: AuthUser): boolean => {
   return user.invited === true
 }
 

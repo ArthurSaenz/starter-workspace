@@ -74,7 +74,7 @@ Other entries (`package.json` `exports`; `src/__tests__/public-exports.test.ts` 
   inside `AIChat`'s provider. Exception E1 of the chat dependency rule (below).
 - `@wl/ai-chat-fe/preset` — the light entry: `AI_CHAT_RUNTIME_URL` only, nothing that loads CopilotKit, so
   a consumer's preset module can be read by a page that has not loaded the chat.
-- `@wl/ai-chat-fe/markdown` — `SafeMarkdown` and its link rules (`toSafeLink`, `isTrustedHost`,
+- `@wl/ai-chat-fe/markdown` — `SafeMarkdown` and its link rules (`toSafeLink`, `hasTrustedHost`,
   `TrustedHostsContext`, the chains' `CHAIN_DOMAINS`), without CopilotKit.
 - `@wl/ai-chat-fe/styles.css` — the layout stylesheet (Portability contract).
 

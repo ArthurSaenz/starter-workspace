@@ -61,7 +61,7 @@ forget. New project skills that ship scripts get picked up by putting their test
 `.claude/skills/<name>/__tests__/`.
 
 <!-- infra-kit:begin -->
-<!-- infra-kit:version 0.57.0 -->
+<!-- infra-kit:version 0.67.0 -->
 
 # infra-kit
 

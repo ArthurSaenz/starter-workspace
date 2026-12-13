@@ -22,7 +22,7 @@ export const DEFAULT_MODEL_IDS: Record<LlmProvider, string> = {
 // Reported in place of a model id when the configured provider has no defaults to read.
 const UNKNOWN_MODEL_ID = 'unknown'
 
-const isLlmProvider = (value: string): value is LlmProvider => {
+const matchesLlmProvider = (value: string): value is LlmProvider => {
   return value in LLM_PROVIDERS
 }
 
@@ -42,7 +42,7 @@ export const readLlmProvider = (): LlmProvider => {
     throw new Error(`LLM_PROVIDER is not set; expected one of ${Object.keys(LLM_PROVIDERS).join(', ')}`)
   }
 
-  if (!isLlmProvider(configured)) {
+  if (!matchesLlmProvider(configured)) {
     throw new Error(`Unknown LLM_PROVIDER "${configured}"; expected one of ${Object.keys(LLM_PROVIDERS).join(', ')}`)
   }
 
@@ -61,7 +61,7 @@ export const readModelId = (provider: LlmProvider): string => {
 // follows a redeployed environment.
 export const modelIdentityLabel = (): string => {
   const configured = readConfiguredProvider()
-  const fallback = isLlmProvider(configured) ? DEFAULT_MODEL_IDS[configured] : UNKNOWN_MODEL_ID
+  const fallback = matchesLlmProvider(configured) ? DEFAULT_MODEL_IDS[configured] : UNKNOWN_MODEL_ID
   // eslint-disable-next-line dot-notation
   const modelId = process.env['LANGGRAPH_MODEL_ID'] || fallback
 

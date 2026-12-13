@@ -17,7 +17,7 @@ export const VALID_SIGNALS = new Set<SignalType>([SIGNAL.Logs, SIGNAL.Metrics, S
 
 const VALID_METRIC_KINDS = new Set<string>(Object.values(METRIC_KIND))
 
-export const isMetricKind = (value: unknown): value is MetricKind => {
+export const matchesMetricKind = (value: unknown): value is MetricKind => {
   return typeof value === 'string' && VALID_METRIC_KINDS.has(value)
 }
 
@@ -39,19 +39,19 @@ const TRACE_ID_SHAPE = /^[0-9a-f]{32}$/
 /** Closed set the transform's severity filters key on — a cast let any string into the `level` column. */
 const VALID_LOG_LEVELS = new Set<string>(Object.keys(SEVERITY_NUMBER))
 
-export const isLogLevel = (value: unknown): value is LogLevel => {
+export const matchesLogLevel = (value: unknown): value is LogLevel => {
   return typeof value === 'string' && VALID_LOG_LEVELS.has(value)
 }
 
-export const isTraceId = (value: unknown): value is string => {
+export const matchesTraceId = (value: unknown): value is string => {
   return typeof value === 'string' && TRACE_ID_SHAPE.test(value)
 }
 
-export const isSpanId = (value: unknown): value is string => {
+export const matchesSpanId = (value: unknown): value is string => {
   return typeof value === 'string' && SPAN_ID_SHAPE.test(value)
 }
 
-export const isTimestamp = (value: unknown): value is string => {
+export const matchesTimestamp = (value: unknown): value is string => {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value))
 }
 
@@ -62,7 +62,7 @@ export const isTimestamp = (value: unknown): value is string => {
 // Validated at the edge so an unknown value is counted as rejected here rather than landing in the lake.
 const VALID_INTERACTION_TYPES = new Set<InteractionType>(['view', 'click', 'nav', 'form', 'custom', 'resource'])
 
-export const isValidInteractionType = (value: unknown): value is InteractionType => {
+export const hasValidInteractionType = (value: unknown): value is InteractionType => {
   return typeof value === 'string' && VALID_INTERACTION_TYPES.has(value as InteractionType)
 }
 
@@ -71,7 +71,7 @@ export const isValidInteractionType = (value: unknown): value is InteractionType
 // the column exists for, with no error anywhere. Bound to Hive's signed 32-bit range, not JS's.
 const MAX_INT32 = 2_147_483_647
 
-export const isLakeInt = (value: unknown): value is number => {
+export const matchesLakeInt = (value: unknown): value is number => {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_INT32
 }
 
@@ -81,7 +81,7 @@ export const isLakeInt = (value: unknown): value is number => {
 // rejects a client-chosen dedup key without refusing the envelope.
 const EVENT_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export const isValidEvent = (event: FrontendEvent | undefined): event is FrontendEvent => {
+export const hasValidEvent = (event: FrontendEvent | undefined): event is FrontendEvent => {
   if (!event) {
     return false
   }

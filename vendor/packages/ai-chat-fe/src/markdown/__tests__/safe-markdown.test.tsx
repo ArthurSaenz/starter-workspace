@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { SafeMarkdown, TrustedHostsContext, isAllowedHref, toSafeLink } from '../index.js'
+import { SafeMarkdown, TrustedHostsContext, hasAllowedHref, toSafeLink } from '../index.js'
 
-const isHoverMe = (element: Element) => {
+const matchesHoverMe = (element: Element) => {
   return element.textContent === 'hover me'
 }
 
 describe('safeMarkdown', () => {
   it('a link survives only as https or mailto', () => {
-    expect(isAllowedHref('https://nomadream.ai/x')).toBe(true)
-    expect(isAllowedHref('mailto:hi@nomadream.ai')).toBe(true)
+    expect(hasAllowedHref('https://nomadream.ai/x')).toBe(true)
+    expect(hasAllowedHref('mailto:hi@nomadream.ai')).toBe(true)
     for (const href of ['http://evil.example', 'javascript:alert(1)', 'data:text/html,x', '/relative', undefined]) {
-      expect(isAllowedHref(href)).toBe(false)
+      expect(hasAllowedHref(href)).toBe(false)
     }
   })
 
@@ -58,7 +58,7 @@ describe('safeMarkdown', () => {
     await expect.element(screen.getByText('The end.')).toBeVisible()
     expect(screen.container.querySelector('img, script, iframe')).toBeNull()
     // Without the guard the span becomes markup (its handler sanitised away); with it only its text stays.
-    expect([...screen.container.querySelectorAll('span')].filter(isHoverMe)).toEqual([])
+    expect([...screen.container.querySelectorAll('span')].filter(matchesHoverMe)).toEqual([])
     await new Promise((resolve) => {
       setTimeout(resolve, 50)
     })

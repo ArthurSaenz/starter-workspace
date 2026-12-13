@@ -7,7 +7,7 @@ import {
   A2UI_SURFACE_ACTIVITY,
   a2uiSurfaceActivityId,
 } from './a2ui.js'
-import { isProgramSummaryMarker } from './programSummaryMarker.js'
+import { matchesProgramSummaryMarker } from './programSummaryMarker.js'
 
 /** What the server itself wrote for a thread: the `customer_chats` row, or `null` for a new thread. */
 export interface KeptHistory {
@@ -39,7 +39,7 @@ const NO_TOOLS: ReadonlySet<string> = new Set()
 const lastUserIndex = (messages: readonly Message[]): number => {
   return messages
     .map((message) => {
-      return message.role === 'user' && !isProgramSummaryMarker(message)
+      return message.role === 'user' && !matchesProgramSummaryMarker(message)
     })
     .lastIndexOf(true)
 }
@@ -86,7 +86,7 @@ export const renderResultId = (toolCallId: string): string => {
   return `a2ui-result-${toolCallId}`
 }
 
-const isPaintedSurface = (message: Message): boolean => {
+const hasPaintedSurface = (message: Message): boolean => {
   if (message.role !== 'activity' || message.activityType !== A2UI_SURFACE_ACTIVITY) return false
 
   const operations = (message.content as Record<string, unknown> | null)?.[A2UI_OPERATIONS_KEY]
@@ -110,7 +110,7 @@ export const answerRenderCalls = (kept: readonly Message[], renderToolNames: Rea
 
   for (const message of kept) {
     if (message.role === 'tool') answered.add(message.toolCallId)
-    if (isPaintedSurface(message)) painted.add(message.id)
+    if (hasPaintedSurface(message)) painted.add(message.id)
   }
 
   let owed: Message[] = []
@@ -199,7 +199,7 @@ export const trustedHistory = (
 
     // Only the server writes a summary marker (`programSummaryOf`); a browser copy is never the stored one.
     const accepted =
-      (message.role === 'user' && !isProgramSummaryMarker(message)) ||
+      (message.role === 'user' && !matchesProgramSummaryMarker(message)) ||
       (message.role === 'tool' && awaiting.delete(message.toolCallId))
 
     if (accepted) {

@@ -113,20 +113,20 @@ const getUpdatedAt = (name: string): string | undefined => {
  * Returns true if a cached value exists under the given name.
  *
  * @example
- *     const exists = isExist('user')
+ *     const exists = hasCacheEntry('user')
  * @deprecated
  */
-export const isExist = (name: string): boolean => {
+export const hasCacheEntry = (name: string): boolean => {
   return getUpdatedAt(name) !== undefined
 }
 /**
  * Returns true if a cached value exists and was stored within the given number of seconds.
  *
  * @example
- *     const fresh = isExistAndFresh('user', 300)
+ *     const fresh = hasFreshCacheEntry('user', 300)
  * @deprecated
  */
-export const isExistAndFresh = (name: string, notOlderThan: number): boolean => {
+export const hasFreshCacheEntry = (name: string, notOlderThan: number): boolean => {
   const updatedAt = getUpdatedAt(name)
 
   if (updatedAt === undefined) {

@@ -4,7 +4,7 @@ import type { ClientRequest } from 'node:http'
 import process from 'node:process'
 
 import { toAtRestRecord } from './at-rest.js'
-import { isOtelLayerExpected } from './otel-env.js'
+import { expectsOtelLayer } from './otel-env.js'
 import type { CollectorRecord } from './record-size.js'
 
 /** Loopback address of the first-party observability extension — must never be reachable from outside the sandbox. */
@@ -121,7 +121,7 @@ const recordTimeoutOutcome = (timedOut: boolean): boolean => {
  * A non-2xx means the extension is UP but refused the batch (oversize, malformed, buffer full) — the
  * records are gone just as surely as on an unreachable receiver, yet until this it was silent. Reported
  * like `reportUnreachable`, with the status code so a 413 is not chased as a connectivity fault. Not
- * gated on `isOtelLayerExpected()`: an HTTP answer on the loopback IS the proof a receiver is there.
+ * gated on `expectsOtelLayer()`: an HTTP answer on the loopback IS the proof a receiver is there.
  */
 const reportRefused = (statusCode: number | undefined, records: number): void => {
   if (refusedReported) {
@@ -144,7 +144,7 @@ const reportRefused = (statusCode: number | undefined, records: number): void =>
  * could leave through, so reporting its own failure that way would just die with the sandbox.
  */
 const reportUnreachable = (records: number): void => {
-  if (unreachableReported || !isOtelLayerExpected()) {
+  if (unreachableReported || !expectsOtelLayer()) {
     return
   }
 
@@ -163,7 +163,7 @@ const reportUnreachable = (records: number): void => {
  */
 const reportTimedOut = (records: number, elapsedMs: number, loopLagMs: number, unacked: boolean): void => {
   // latched per fate, so an early unacked warning cannot silence a later real loss
-  if ((unacked ? unackedReported : timedOutReported) || !isOtelLayerExpected()) {
+  if ((unacked ? unackedReported : timedOutReported) || !expectsOtelLayer()) {
     return
   }
 
@@ -245,7 +245,7 @@ export const handOverRecords = async (
   }
 
   // No extension on this stage: skip the serialization and the refused loopback connect on every invocation.
-  if (!isOtelLayerExpected()) {
+  if (!expectsOtelLayer()) {
     return { accepted: 0, rejected: records.length, unreachable: true }
   }
 

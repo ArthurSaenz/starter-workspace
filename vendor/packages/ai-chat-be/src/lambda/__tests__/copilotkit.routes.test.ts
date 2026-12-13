@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAllowedRoute } from '../copilotkit.js'
+import { hasAllowedRoute } from '../copilotkit.js'
 
 const ROOT = '/v1/ai/copilotkit'
 
@@ -48,12 +48,12 @@ const ALLOWED: [method: string, path: string][] = [
   ['POST', `${ROOT}/feedback`],
 ]
 
-describe('isAllowedRoute', () => {
+describe('hasAllowedRoute', () => {
   it.each(REJECTED)('rejects %s %s', (method, path) => {
-    expect(isAllowedRoute(path, method)).toBe(false)
+    expect(hasAllowedRoute(path, method)).toBe(false)
   })
 
   it.each(ALLOWED)('allows %s %s', (method, path) => {
-    expect(isAllowedRoute(path, method)).toBe(true)
+    expect(hasAllowedRoute(path, method)).toBe(true)
   })
 })

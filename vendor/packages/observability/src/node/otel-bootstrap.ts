@@ -5,7 +5,7 @@ import type { ObservabilityBuffer, SpanSink } from './buffer.js'
 import { extractInboundW3cContext } from './inbound-context.js'
 import type { OtelContext } from './inbound-context.js'
 import { handOverRecords } from './local-transport.js'
-import { isOtelLayerExpected } from './otel-env.js'
+import { expectsOtelLayer } from './otel-env.js'
 import { createOtelSpanProcessor } from './otel-exporter.js'
 import type { OtelSpanProcessor } from './otel-exporter.js'
 import { admitSpan } from './span-budget.js'
@@ -141,7 +141,7 @@ export const applyHttpResponseStatus = (span: OtelResponseSpan, info: { err?: un
 
 /** Sets the layer's `configureTracer` hook — a non-empty `spanProcessors` suppresses its own OTLP exporter (left empty it retries against `localhost:4318` with nothing listening, costing ~3.6s on a cold start) — and its `configureLambdaInstrumentation` hook for the response status. No-op if the layer isn't attached. */
 export const installOtelTracerHook = (env: NodeJS.ProcessEnv = process.env): boolean => {
-  if (!isOtelLayerExpected(env)) {
+  if (!expectsOtelLayer(env)) {
     return false
   }
 

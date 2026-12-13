@@ -18,7 +18,7 @@ interface ProviderErrorShape {
   cause?: unknown
 }
 
-const isBillingShape = (err: ProviderErrorShape): boolean => {
+const hasBillingShape = (err: ProviderErrorShape): boolean => {
   const message = typeof err.message === 'string' ? err.message : ''
   // The Anthropic SDK keeps the response body on `.error`; LangChain's wrapper keeps only the message,
   // which still carries that body as JSON.
@@ -37,12 +37,12 @@ const isBillingShape = (err: ProviderErrorShape): boolean => {
  * permission refused). Such a call is not retried, not handed to another model of the same provider,
  * and not worth a "try again" — only an operator topping up or fixing the account lifts it.
  */
-export const isProviderBillingError = (err: unknown): boolean => {
+export const matchesProviderBillingError = (err: unknown): boolean => {
   let current: unknown = err
 
   // A wrapper (LangGraph, LangChain) may hold the provider error as its cause.
   for (let depth = 0; depth < 3 && typeof current === 'object' && current !== null; depth += 1) {
-    if (isBillingShape(current as ProviderErrorShape)) return true
+    if (hasBillingShape(current as ProviderErrorShape)) return true
     current = (current as ProviderErrorShape).cause
   }
 

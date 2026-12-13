@@ -1,1 +1,1 @@
-export { isAbsoluteURL } from './is-absolute-url'
+export { hasAbsoluteURL } from './is-absolute-url'

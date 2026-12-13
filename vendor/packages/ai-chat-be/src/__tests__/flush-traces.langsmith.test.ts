@@ -52,7 +52,7 @@ const fakeLangSmith = async (input: string | URL | Request, init?: RequestInit):
   return Response.json({}, { status: 202 })
 }
 
-const isRunIngest = (request: SentRequest): boolean => {
+const matchesRunIngest = (request: SentRequest): boolean => {
   return request.method === 'POST' && /\/runs(?:\/batch|\/multipart)?$/.test(new URL(request.url).pathname)
 }
 
@@ -79,7 +79,7 @@ describe('flushTraces with the real LangSmith tracer', () => {
     await traced.invoke('which hotel?')
     await flushTraces()
 
-    const ingests = sent.filter(isRunIngest)
+    const ingests = sent.filter(matchesRunIngest)
 
     expect(ingests.length).toBeGreaterThan(0)
 

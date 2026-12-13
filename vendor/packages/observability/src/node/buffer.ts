@@ -67,7 +67,7 @@ export const resolveSampleRate = (): number => {
  * unbucketable record with `rate` would claim it survived a 1-in-N draw it never entered, and
  * `SUM(1/sampleRate)` would then count one record as N.
  */
-export const isBucketable = (traceId: string | undefined): traceId is string => {
+export const canBucket = (traceId: string | undefined): traceId is string => {
   return traceId !== undefined && RANDOMNESS_PATTERN.test(traceId.slice(-RANDOMNESS_HEX_LENGTH))
 }
 
@@ -77,7 +77,7 @@ export const isBucketable = (traceId: string | undefined): traceId is string => 
  * downstream OTEP-235 sampler agrees with this verdict. Deterministic on `traceId`, so a distributed
  * trace is kept or dropped as a whole. Fail-open on an unusable id.
  */
-export const isSampledIn = (traceId: string | undefined, rate: number): boolean => {
+export const hasSampledIn = (traceId: string | undefined, rate: number): boolean => {
   if (rate >= 1) {
     return true
   }
@@ -86,7 +86,7 @@ export const isSampledIn = (traceId: string | undefined, rate: number): boolean 
     return false
   }
 
-  if (!isBucketable(traceId)) {
+  if (!canBucket(traceId)) {
     return true
   }
 
@@ -98,12 +98,12 @@ export const isSampledIn = (traceId: string | undefined, rate: number): boolean 
 }
 
 /** Metrics are aggregates and never sampled — dropping a share would corrupt every counter unless scaled, and a scaled counter corrupts the alarm thresholds built on it. */
-const isMetric = (record: StampedRecord): boolean => {
+const matchesMetric = (record: StampedRecord): boolean => {
   return 'unit' in record
 }
 
 /** Only `LogRecord` carries `level`; ERROR/FATAL is what makes an invocation worth keeping whole. */
-const isErrorLog = (record: BufferInput | StampedRecord): boolean => {
+const matchesErrorLog = (record: BufferInput | StampedRecord): boolean => {
   return 'level' in record && (record.level === 'ERROR' || record.level === 'FATAL')
 }
 
@@ -146,12 +146,12 @@ export class ObservabilityBuffer {
   #sawError = false
   /** Records the sampler discarded, cumulative like `#droppedCount`, so the flush can report true volume. */
   #sampledOutCount = 0
-  readonly #isEnabled: (() => boolean) | undefined
+  readonly #enabled: (() => boolean) | undefined
   readonly #onHighWater: (() => void) | undefined
 
-  /** `isEnabled` absent ⇒ always enabled, so a standalone buffer behaves as before. `onHighWater` fires synchronously on every admit past a high-water mark; the owner dedupes and defers. */
-  constructor(options?: { isEnabled?: () => boolean; onHighWater?: () => void }) {
-    this.#isEnabled = options?.isEnabled
+  /** `enabled` absent ⇒ always enabled, so a standalone buffer behaves as before. `onHighWater` fires synchronously on every admit past a high-water mark; the owner dedupes and defers. */
+  constructor(options?: { enabled?: () => boolean; onHighWater?: () => void }) {
+    this.#enabled = options?.enabled
     this.#onHighWater = options?.onHighWater
   }
 
@@ -161,7 +161,7 @@ export class ObservabilityBuffer {
 
   /** False where nothing can receive a handover (no extension) — producers skip building records at all. */
   get enabled(): boolean {
-    return this.#isEnabled?.() ?? true
+    return this.#enabled?.() ?? true
   }
 
   /**
@@ -189,7 +189,7 @@ export class ObservabilityBuffer {
     } as StampedRecord
 
     // Past the cap, drop (count) rather than grow unbounded.
-    const cap = isErrorLog(record) ? MAX_BUFFERED_RECORDS + MAX_ERROR_RESERVE_RECORDS : MAX_BUFFERED_RECORDS
+    const cap = matchesErrorLog(record) ? MAX_BUFFERED_RECORDS + MAX_ERROR_RESERVE_RECORDS : MAX_BUFFERED_RECORDS
 
     if (!isReserved && this.#records.length >= cap) {
       this.#droppedCount += 1
@@ -200,7 +200,7 @@ export class ObservabilityBuffer {
     const bytes = byteLengthOrZero(stamped)
 
     // ERROR/FATAL is admitted past the byte budget: it is the line that explains the invocation.
-    if (!isReserved && !isErrorLog(record) && this.#bufferedBytes + bytes > MAX_BUFFERED_BYTES) {
+    if (!isReserved && !matchesErrorLog(record) && this.#bufferedBytes + bytes > MAX_BUFFERED_BYTES) {
       this.#droppedCount += 1
 
       return undefined
@@ -218,7 +218,7 @@ export class ObservabilityBuffer {
     this.#bufferedBytes += Math.min(bytes, MAX_RECORD_BYTES)
 
     // Sticky per invocation: one with ERROR/FATAL is kept WHOLE (including the DEBUG lines that explain it), since push-time sampling would keep the error but lose its context.
-    if (isErrorLog(record)) {
+    if (matchesErrorLog(record)) {
       this.#sawError = true
     }
 
@@ -284,18 +284,18 @@ export class ObservabilityBuffer {
 
     for (const record of drained) {
       // Metrics always survive; logs and spans share one verdict per traceId so a kept trace keeps its logs.
-      if (isMetric(record)) {
+      if (matchesMetric(record)) {
         kept.push(record)
 
         continue
       }
 
-      if (isSampledIn(record.traceId, rate)) {
+      if (hasSampledIn(record.traceId, rate)) {
         // Without the stamp the count is unrecoverable: nothing at rest says the survivor stood for
         // `1/rate` others, so every rate and ratio built on logs or spans reads low with no way to
         // correct it. But stamp ONLY what the sampler could bucket — an unbucketable record was kept at
         // probability 1, and claiming `rate` for it over-counts it by a factor of `1/rate`.
-        kept.push(isBucketable(record.traceId) ? { ...record, sampleRate: rate } : record)
+        kept.push(canBucket(record.traceId) ? { ...record, sampleRate: rate } : record)
 
         continue
       }

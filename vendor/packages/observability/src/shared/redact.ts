@@ -48,7 +48,7 @@ const ASCII_NINE = 57
 const NON_DIGIT = /\D/g
 
 /** Luhn gate: lets numeric ids (epoch-ms, order numbers) survive while still catching real PANs. */
-const isLuhnValid = (digits: string): boolean => {
+const passesLuhn = (digits: string): boolean => {
   let sum = 0
   let shouldDouble = false
 
@@ -213,7 +213,7 @@ const ASCII_HYPHEN = 45
 const ASCII_DOT = 46
 
 /** `[\w.-]` — the regex's segment class plus its separator, so the whole run is walked once. */
-const isJwtRunCode = (code: number): boolean => {
+const matchesJwtRunCode = (code: number): boolean => {
   if (code >= ASCII_ZERO && code <= ASCII_NINE) return true
   if (code >= ASCII_UPPER_A && code <= ASCII_UPPER_Z) return true
   if (code >= ASCII_LOWER_A && code <= ASCII_LOWER_Z) return true
@@ -238,7 +238,7 @@ const scrubJwts = (value: string): string => {
   while (start !== -1) {
     let end = start
 
-    while (end < value.length && isJwtRunCode(value.charCodeAt(end))) end += 1
+    while (end < value.length && matchesJwtRunCode(value.charCodeAt(end))) end += 1
 
     const run = value.slice(start, end)
 
@@ -300,7 +300,7 @@ const CARD_LIKE = new RegExp(`\\b\\d(?:[- ]?\\d){${CARD_MIN_DIGITS - 1},${CARD_M
 const scrubCardLike = (match: string): string => {
   const digits = match.replace(NON_DIGIT, '')
 
-  return isLuhnValid(digits) ? REDACTED : match
+  return passesLuhn(digits) ? REDACTED : match
 }
 
 /** Catch a Luhn-valid card that arrives as a NUMBER (`{ pan: 4111111111111111 }`), which `scrubText` never sees. */
@@ -315,7 +315,7 @@ export const scrubNumericLeaf = (value: number): number | string => {
     return value
   }
 
-  return isLuhnValid(digits) ? REDACTED : value
+  return passesLuhn(digits) ? REDACTED : value
 }
 
 /**

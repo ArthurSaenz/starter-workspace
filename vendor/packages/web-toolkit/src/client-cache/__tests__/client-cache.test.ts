@@ -13,7 +13,7 @@ describe('clientCache', () => {
 
     expect(clientCache.load('user')).toEqual({ id: 1 })
     expect(localStorage.getItem('v1.user.updatedAt')).toBe('1000')
-    expect(clientCache.isExist('user')).toBe(true)
+    expect(clientCache.hasCacheEntry('user')).toBe(true)
   })
 
   it('deletes the entry when saving undefined', () => {
@@ -21,7 +21,7 @@ describe('clientCache', () => {
     clientCache.saveSync('user', undefined)
 
     expect(localStorage.getItem('v1.user')).toBeNull()
-    expect(clientCache.isExist('user')).toBe(false)
+    expect(clientCache.hasCacheEntry('user')).toBe(false)
   })
 
   it('saves on the next tick with save()', () => {
@@ -49,9 +49,9 @@ describe('clientCache', () => {
     clientCache.saveSync('fresh', 1)
     clientCache.saveSync('stale', 1, String(Date.now() - 10_000))
 
-    expect(clientCache.isExistAndFresh('fresh', 5)).toBe(true)
-    expect(clientCache.isExistAndFresh('stale', 5)).toBe(false)
-    expect(clientCache.isExistAndFresh('missing', 5)).toBe(false)
+    expect(clientCache.hasFreshCacheEntry('fresh', 5)).toBe(true)
+    expect(clientCache.hasFreshCacheEntry('stale', 5)).toBe(false)
+    expect(clientCache.hasFreshCacheEntry('missing', 5)).toBe(false)
   })
 
   it('imports without throwing when localStorage access is denied', async () => {

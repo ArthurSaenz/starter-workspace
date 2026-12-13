@@ -23,18 +23,18 @@ export const A2UI_ALLOWED_COMPONENTS: ReadonlySet<string> = new Set([
   'Button',
 ])
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 // Swapped for an empty Text rather than dropped, so a parent's `children` never names a missing id.
 const allowedComponent = (component: unknown, allowed: ReadonlySet<string>): unknown => {
-  if (!isRecord(component) || allowed.has(String(component.component))) return component
+  if (!hasRecordShape(component) || allowed.has(String(component.component))) return component
 
   return { id: component.id, component: 'Text', text: '' }
 }
 
-const isV1Operation = (operation: Record<string, unknown>): boolean => {
+const hasV1OperationShape = (operation: Record<string, unknown>): boolean => {
   return operation.version === '1.0'
 }
 
@@ -48,7 +48,7 @@ const V1_ID = /^\w+$/
  */
 const v1IdRenames = (components: readonly unknown[]): ReadonlyMap<string, string> => {
   const ids = components.flatMap((component) => {
-    return isRecord(component) && typeof component.id === 'string' ? [component.id] : []
+    return hasRecordShape(component) && typeof component.id === 'string' ? [component.id] : []
   })
 
   const taken = new Set(ids)
@@ -69,7 +69,7 @@ const v1IdRenames = (components: readonly unknown[]): ReadonlyMap<string, string
 // The places a basic or host component names another one: its own id, `child`, `children` (ids, or a
 // template's `componentId`).
 const withRenamedIds = (component: unknown, renames: ReadonlyMap<string, string>): unknown => {
-  if (renames.size === 0 || !isRecord(component)) return component
+  if (renames.size === 0 || !hasRecordShape(component)) return component
 
   const renamed = (value: unknown): unknown => {
     return typeof value === 'string' ? (renames.get(value) ?? value) : value
@@ -82,21 +82,21 @@ const withRenamedIds = (component: unknown, renames: ReadonlyMap<string, string>
     id: renamed(component.id),
     ...('child' in component ? { child: renamed(component.child) } : {}),
     ...(Array.isArray(children) ? { children: children.map(renamed) } : {}),
-    ...(isRecord(children) ? { children: { ...children, componentId: renamed(children.componentId) } } : {}),
+    ...(hasRecordShape(children) ? { children: { ...children, componentId: renamed(children.componentId) } } : {}),
   }
 }
 
 // Every key that carries a `components` array, not `updateComponents` alone: A2UI 1.0 lets
 // `createSurface` hold components inline, and a later protocol may add another carrier.
 const allowedOperation = (operation: unknown, allowList: A2uiAllowList): unknown => {
-  if (!isRecord(operation)) return operation
+  if (!hasRecordShape(operation)) return operation
 
   // The renderer draws each surface with the basic catalog of its own protocol (react-core 1.88
   // registers the host catalog plus the other protocol's whole basic catalog), so the set follows the op.
-  const allowed = isV1Operation(operation) ? allowList.v1_0 : allowList.v0_9
+  const allowed = hasV1OperationShape(operation) ? allowList.v1_0 : allowList.v0_9
 
   const carriers = Object.entries(operation).filter((entry): entry is [string, Record<string, unknown>] => {
-    return isRecord(entry[1]) && Array.isArray(entry[1].components)
+    return hasRecordShape(entry[1]) && Array.isArray(entry[1].components)
   })
 
   if (carriers.length === 0) return operation
@@ -106,7 +106,7 @@ const allowedOperation = (operation: unknown, allowList: A2uiAllowList): unknown
     ...Object.fromEntries(
       carriers.map(([key, carrier]) => {
         const listed = carrier.components as unknown[]
-        const renames = isV1Operation(operation) ? v1IdRenames(listed) : new Map<string, string>()
+        const renames = hasV1OperationShape(operation) ? v1IdRenames(listed) : new Map<string, string>()
 
         const components = listed.map((component) => {
           return withRenamedIds(allowedComponent(component, allowed), renames)
@@ -128,7 +128,7 @@ const BASIC_ALLOW_LIST: A2uiAllowList = { v0_9: A2UI_ALLOWED_COMPONENTS, v1_0: A
 
 /** `content` with every component outside the allow-list blanked; anything else passes as is. */
 export const allowedSurfaceContent = (content: unknown, allowList: A2uiAllowList = BASIC_ALLOW_LIST): unknown => {
-  if (!isRecord(content) || !Array.isArray(content.a2ui_operations)) return content
+  if (!hasRecordShape(content) || !Array.isArray(content.a2ui_operations)) return content
 
   return {
     ...content,

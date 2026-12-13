@@ -46,7 +46,7 @@ export interface MagicLinkAuthConfig<TUser extends AuthUser, TMe, TCtx extends A
    */
   minResponseMs?: number
   /** The allowlist; re-asked at request, verify AND refresh so a revoke ends running sessions. */
-  isAllowed?: (user: TUser) => boolean
+  hasAccess?: (user: TUser) => boolean
   /** Copied into the access token. Informational: authorise from the loaded row, not from the claim. */
   rolesOf?: (user: TUser) => string[]
   /** Side effects of a successful sign-in (mark the email verified, record the login…). */

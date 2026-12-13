@@ -4,7 +4,7 @@ import { Streamdown } from 'streamdown'
 import type { StreamdownProps } from 'streamdown'
 
 import { cn } from '../lib/utils.js'
-import { TrustedHostsContext, isHostIn, isTrustedHost } from './trusted-hosts.js'
+import { TrustedHostsContext, hasHostIn, hasTrustedHost } from './trusted-hosts.js'
 
 export type SafeMarkdownProps = Omit<StreamdownProps, 'children'> & {
   content?: string
@@ -92,7 +92,7 @@ export const toSafeLink = (
   href: string | undefined,
   trustedHosts: readonly string[] = NO_HOSTS,
 ): AllowedLink | undefined => {
-  if (!isAllowedHref(href)) return undefined
+  if (!hasAllowedHref(href)) return undefined
 
   const url = new URL(href as string)
 
@@ -103,9 +103,9 @@ export const toSafeLink = (
     return { href: url.href }
   }
 
-  const safeHref = isTrustedHost(url.hostname, trustedHosts) ? url.href : `${url.origin}/`
+  const safeHref = hasTrustedHost(url.hostname, trustedHosts) ? url.href : `${url.origin}/`
 
-  return isHostIn(url.hostname, trustedHosts) ? { href: safeHref } : { href: safeHref, host: url.hostname }
+  return hasHostIn(url.hostname, trustedHosts) ? { href: safeHref } : { href: safeHref, host: url.hostname }
 }
 
 const NO_HOSTS: readonly string[] = []
@@ -117,7 +117,7 @@ const NoImage = () => {
 const ALLOWED_PROTOCOLS = new Set(['https:', 'mailto:'])
 
 // No base URL on purpose: a relative or protocol-less href does not parse, so it is refused too.
-export const isAllowedHref = (href: string | undefined): boolean => {
+export const hasAllowedHref = (href: string | undefined): boolean => {
   if (!href) return false
 
   try {

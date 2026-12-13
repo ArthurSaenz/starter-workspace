@@ -94,7 +94,7 @@ const YEARS = /^(?:(?:19|20)\d{2}[ .-]?)+$/
 const THOUSANDS = /^\d{1,3}(?:[ .]\d{3})+$/
 
 // Seven digits or more is a phone or a document number; a date, a span of years or a grouped price is not.
-const isGroupedPersonalNumber = (match: string): boolean => {
+const matchesGroupedPersonalNumber = (match: string): boolean => {
   return match.replaceAll(/\D/g, '').length >= 7 && !DATE.test(match) && !YEARS.test(match) && !THOUSANDS.test(match)
 }
 
@@ -161,7 +161,7 @@ const PII_RULES: readonly Rule[] = [
     return [
       pattern,
       (match) => {
-        return isGroupedPersonalNumber(match) ? '[phone]' : match
+        return matchesGroupedPersonalNumber(match) ? '[phone]' : match
       },
     ]
   }),

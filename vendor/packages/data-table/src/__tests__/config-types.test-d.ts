@@ -75,7 +75,7 @@ describe('tableConfig', () => {
           label: '',
           cell: {
             kind: 'checkbox-select',
-            isSelected: (row) => {
+            selected: (row) => {
               expectTypeOf(row).toEqualTypeOf<MyRow>()
 
               return row.active
@@ -147,11 +147,11 @@ describe('cellConfig', () => {
     expectTypeOf(customCell.cell.kind).toEqualTypeOf<CellKind>()
   })
 
-  it('requires isSelected and onToggle on a checkbox-select cell', () => {
-    // @ts-expect-error - checkbox-select cannot be declared without isSelected and onToggle
+  it('requires selected and onToggle on a checkbox-select cell', () => {
+    // @ts-expect-error - checkbox-select cannot be declared without selected and onToggle
     const missingHandlers: CheckboxSelectCellConfig<MyRow> = { kind: 'checkbox-select' }
 
-    expectTypeOf(missingHandlers.isSelected).toEqualTypeOf<(row: MyRow) => boolean>()
+    expectTypeOf(missingHandlers.selected).toEqualTypeOf<(row: MyRow) => boolean>()
     expectTypeOf(missingHandlers.onToggle).toEqualTypeOf<(row: MyRow) => void>()
   })
 

@@ -10,7 +10,7 @@ export interface BucketObject {
   contentType: string
 }
 
-export const isNoSuchKey = (error: unknown): boolean => {
+export const matchesNoSuchKey = (error: unknown): boolean => {
   return error instanceof Error && error.name === 'NoSuchKey'
 }
 

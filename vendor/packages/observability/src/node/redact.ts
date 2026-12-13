@@ -50,7 +50,7 @@ export const toDenyKeySet = (keys: readonly string[]): ReadonlySet<string> => {
  * `personDeny` (built by `toDenyKeySet`). Credential class: an exact short name, or a fragment minus the
  * exact exceptions; it has no opt-out, because no caller has a reason to log a secret.
  */
-export const isDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
+export const hasDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
   const normalised = normaliseKey(key)
 
   if (personDeny.has(normalised) || CREDENTIAL_EXACT_KEYS.has(normalised)) {
@@ -245,7 +245,7 @@ const deepScrub = (
     return Object.fromEntries(
       entries.map(([key, nested]) => {
         // Deny by key NAME at every depth: call sites nest under a single `data` key, so top-level-only does nothing.
-        return personDeny && isDeniedKey(key, personDeny) ? [key, DENIED] : [key, scrubChild(nested)]
+        return personDeny && hasDeniedKey(key, personDeny) ? [key, DENIED] : [key, scrubChild(nested)]
       }),
     )
   } finally {
@@ -254,7 +254,7 @@ const deepScrub = (
 }
 
 /**
- * `allowList` is fail-CLOSED, top-level only. A given `denyList` (even `[]`) turns on `isDeniedKey` at ANY
+ * `allowList` is fail-CLOSED, top-level only. A given `denyList` (even `[]`) turns on `hasDeniedKey` at ANY
  * depth: its names are the person class, the credential class always applies; a denied value becomes
  * `[denied]`. `scrubText` runs on every surviving value in all modes.
  */
@@ -274,7 +274,7 @@ export const redactContext = (
       continue
     }
 
-    if (personDeny && isDeniedKey(key, personDeny)) {
+    if (personDeny && hasDeniedKey(key, personDeny)) {
       result[key] = DENIED
       continue
     }

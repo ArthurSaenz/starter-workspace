@@ -404,7 +404,7 @@ describe('cell kinds: actions', () => {
 })
 
 describe('cell kinds: checkbox-select', () => {
-  it('reflects isSelected and calls onToggle(row) on click', async () => {
+  it('reflects selected and calls onToggle(row) on click', async () => {
     const onToggle = vi.fn()
 
     const column: TableColumnConfig<Row> = {
@@ -412,7 +412,7 @@ describe('cell kinds: checkbox-select', () => {
       label: 'Select',
       cell: {
         kind: 'checkbox-select',
-        isSelected: () => {
+        selected: () => {
           return true
         },
         onToggle,

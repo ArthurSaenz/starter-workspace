@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CONTEXT_DENY_LIST } from '../logger.js'
-import { isDeniedKey, redactContext, toDenyKeySet } from '../redact.js'
+import { hasDeniedKey, redactContext, toDenyKeySet } from '../redact.js'
 
 describe('redactContext', () => {
   it('redactContext deep-scrubs nested arrays and object leaves', () => {
@@ -128,7 +128,7 @@ describe('redactContext — Map and Set values', () => {
   })
 })
 
-describe('isDeniedKey — one normalised key for both classes', () => {
+describe('hasDeniedKey — one normalised key for both classes', () => {
   const personDeny = toDenyKeySet(DEFAULT_CONTEXT_DENY_LIST)
 
   it.each([
@@ -149,10 +149,10 @@ describe('isDeniedKey — one normalised key for both classes', () => {
     'otp',
     'cvv2',
   ])('denies %s', (key) => {
-    expect(isDeniedKey(key, personDeny)).toBe(true)
+    expect(hasDeniedKey(key, personDeny)).toBe(true)
   })
 
   it.each(['shipping', 'mapping', 'pageToken', 'name', 'optional'])('keeps %s', (key) => {
-    expect(isDeniedKey(key, personDeny)).toBe(false)
+    expect(hasDeniedKey(key, personDeny)).toBe(false)
   })
 })

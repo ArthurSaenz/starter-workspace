@@ -7,8 +7,8 @@ export {
   createCopilotkitHandlers,
   decodeChunk,
   flushTraces,
+  hasAllowedRoute,
   HEARTBEAT_FRAME,
-  isAllowedRoute,
   truncateToLastCompleteFrame,
 } from './lambda/copilotkit.js'
 export type {

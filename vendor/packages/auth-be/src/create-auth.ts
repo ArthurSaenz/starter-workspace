@@ -3,7 +3,7 @@ import { defaultCreateAuthError } from './errors.js'
 import { assertGoogleConfig } from './google/config.js'
 import { createGoogleSignIn } from './google/google-sign-in.js'
 import { resolveCookieOptions } from './http/cookies.js'
-import { assertMagicLinkConfig, defaultIsAllowed, defaultRolesOf } from './magic-link/config.js'
+import { assertMagicLinkConfig, defaultHasAccess, defaultRolesOf } from './magic-link/config.js'
 import { createMagicLinkFlows } from './magic-link/magic-link-flows.js'
 import type { AuthContext, AuthUser } from './ports.js'
 import { createRateGate, resolveRateLimits } from './rate-limit.js'
@@ -31,7 +31,7 @@ export const createMagicLinkAuth = <TUser extends AuthUser, TMe, TCtx extends Au
   const createError = config.createError ?? defaultCreateAuthError
   const notInvitedMessage = config.notInvitedMessage ?? 'This email is not invited.'
   const uninvitedRequest = config.uninvitedRequest ?? 'silent'
-  const isAllowed: (user: TUser) => boolean = config.isAllowed ?? defaultIsAllowed
+  const hasAccess: (user: TUser) => boolean = config.hasAccess ?? defaultHasAccess
 
   const { baseUrl: rawBaseUrl } = config.magicLink
   // `https://app.test/` + `/auth/verify` would mail a `//auth/verify` link no SPA route matches.
@@ -49,7 +49,7 @@ export const createMagicLinkAuth = <TUser extends AuthUser, TMe, TCtx extends Au
     refreshTtlSec: config.jwt.refreshTtlSec ?? DEFAULT_REFRESH_TTL_SEC,
     refreshGraceSec: config.jwt.refreshGraceSec ?? DEFAULT_REFRESH_GRACE_SEC,
     cookies,
-    isAllowed,
+    hasAccess,
     rolesOf: config.rolesOf ?? defaultRolesOf,
     toMe: config.toMe,
     checkRate,
@@ -68,7 +68,7 @@ export const createMagicLinkAuth = <TUser extends AuthUser, TMe, TCtx extends Au
     checkRate,
     limits,
     issueSession: session.issueSession,
-    isAllowed,
+    hasAccess,
     createError,
     notInvitedMessage,
     uninvitedRequest,
@@ -91,7 +91,7 @@ export const createMagicLinkAuth = <TUser extends AuthUser, TMe, TCtx extends Au
             identity,
             accessSecret: config.jwt.accessSecret,
             users,
-            isAllowed,
+            hasAccess,
             checkRate,
             verifyLimit: limits.perIpVerify,
             issueSession: session.issueSession,

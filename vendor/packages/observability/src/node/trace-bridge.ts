@@ -1,5 +1,5 @@
 import type { TraceParent } from './interfaces.js'
-import { isValidSpanId, isValidTraceId } from './trace-ids.js'
+import { hasValidSpanId, hasValidTraceId } from './trace-ids.js'
 
 const VERSION_RE = /^[0-9a-f]{2}$/
 const FLAGS_RE = /^[0-9a-f]{2}$/
@@ -34,8 +34,8 @@ export const parseTraceparent = (header: unknown): TraceParent | undefined => {
   const isValid =
     VERSION_RE.test(version) &&
     version !== INVALID_VERSION &&
-    isValidTraceId(traceId) &&
-    isValidSpanId(spanId) &&
+    hasValidTraceId(traceId) &&
+    hasValidSpanId(spanId) &&
     FLAGS_RE.test(flags)
 
   return isValid ? { version, traceId, spanId, flags } : undefined

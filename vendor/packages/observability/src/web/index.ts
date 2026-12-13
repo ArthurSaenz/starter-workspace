@@ -18,7 +18,7 @@ import { safeRandomId } from './safe-globals.js'
 import {
   getActiveTraceId,
   getActiveTraceparent,
-  isSampled,
+  hasSampledFlag,
   mintSpanId,
   mintTraceId,
   resetActiveTrace,
@@ -139,7 +139,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
     const allowList = [...SDK_CONTEXT_KEYS, ...(config.redactionAllowList ?? [])]
 
     // Local to this tab: gates log/metric beacons only, never the outbound traceparent flag (see trace.ts).
-    const sampled = isSampled(logRate)
+    const sampled = hasSampledFlag(logRate)
 
     setActiveTrace(traceId, mintSpanId())
     currentViewId = safeRandomId()

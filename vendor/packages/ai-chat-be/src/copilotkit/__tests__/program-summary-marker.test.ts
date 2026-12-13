@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  isProgramSummaryMarker,
-  isProgramSummaryMarkerId,
+  matchesProgramSummaryMarker,
+  matchesProgramSummaryMarkerId,
   programSummaryMarker,
   programSummaryMarkerId,
   programSummaryMarkerOf,
@@ -24,9 +24,9 @@ describe('the program summary marker', () => {
   })
 
   it('matches a user message by its id prefix only', () => {
-    expect(isProgramSummaryMarker({ id: 'program-summary:run_1', role: 'user' })).toBe(true)
-    expect(isProgramSummaryMarker({ id: 'program-summary:run_1', role: 'assistant' })).toBe(false)
-    expect(isProgramSummaryMarker({ id: 'u1', role: 'user' })).toBe(false)
-    expect(isProgramSummaryMarkerId('program-summary:run_1')).toBe(true)
+    expect(matchesProgramSummaryMarker({ id: 'program-summary:run_1', role: 'user' })).toBe(true)
+    expect(matchesProgramSummaryMarker({ id: 'program-summary:run_1', role: 'assistant' })).toBe(false)
+    expect(matchesProgramSummaryMarker({ id: 'u1', role: 'user' })).toBe(false)
+    expect(matchesProgramSummaryMarkerId('program-summary:run_1')).toBe(true)
   })
 })

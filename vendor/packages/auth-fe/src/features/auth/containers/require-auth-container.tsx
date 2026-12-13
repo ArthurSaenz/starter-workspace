@@ -6,7 +6,7 @@ import { useLogout } from '../../../lib/use-logout.js'
 import type { AuthState, RequireAuthContainerProps } from '../types.js'
 
 export const RequireAuthContainer = <TUser,>(props: RequireAuthContainerProps<TUser>) => {
-  const { onUnauthenticated, onLoggedOut, fallback, isAllowed, renderDenied, children } = props
+  const { onUnauthenticated, onLoggedOut, fallback, hasAccess, renderDenied, children } = props
 
   const store = useAuthStore<TUser>()
 
@@ -32,7 +32,7 @@ export const RequireAuthContainer = <TUser,>(props: RequireAuthContainerProps<TU
 
   if (status === 'authenticated' && user) {
     // A signed-in user the host does not allow never mounts the protected tree.
-    if (isAllowed && !isAllowed(user)) {
+    if (hasAccess && !hasAccess(user)) {
       return <>{renderDenied?.({ user, onLogout })}</>
     }
 

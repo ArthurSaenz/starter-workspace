@@ -115,7 +115,7 @@ Set per column via `cell: { kind: '...', ... }`.
 | `computed`        | read-only derived value                  | `value(row)`, conditional `className`                    |
 | `actions`         | row of icon buttons                      | `actions[]` — edit / save / copy-link / custom           |
 | `expander`        | chevron that opens the expanded row      | —                                                        |
-| `checkbox-select` | row-selection checkbox                   | `isSelected(row)`, `onToggle(row)`                       |
+| `checkbox-select` | row-selection checkbox                   | `selected(row)`, `onToggle(row)`                         |
 | `custom`          | **anything you want**                    | `render(ctx)`                                            |
 
 ### Custom cells
@@ -144,7 +144,7 @@ By default a column header shows its `label` (with a sort menu when `sortable: t
   id: 'select',
   label: 'Select',
   header: () => <Checkbox checked={allSelected} onCheckedChange={toggleAll} />,
-  cell: { kind: 'checkbox-select', isSelected, onToggle },
+  cell: { kind: 'checkbox-select', selected, onToggle },
 }
 ```
 

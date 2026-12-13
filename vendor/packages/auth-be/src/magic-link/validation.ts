@@ -30,7 +30,7 @@ export const createDefaultVerifyValidator = (createError: CreateAuthError) => {
  * Two hosts sharing one token table would otherwise honour each other's TTLs (a 72 h staff invite
  * redeemed at a 15-minute traveller surface), so no token outlives `maxTokenAgeMs` either.
  */
-export const isTokenRecordLive = (record: StoredMagicToken, maxTokenAgeMs: number): boolean => {
+export const hasLiveTokenRecord = (record: StoredMagicToken, maxTokenAgeMs: number): boolean => {
   const now = Date.now()
   const expiresAtMs = toMs(record.expiresAt)
 

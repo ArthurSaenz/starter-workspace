@@ -1,7 +1,7 @@
 import type { Meta } from '@storybook/react'
 import { describe, expect, it } from 'vitest'
 
-import preview from '../../../../.storybook/preview.js'
+import storybookConfig from '../../../../.storybook/main.js'
 import {
   AREAS,
   CATALOGUE_STORY_TITLE,
@@ -119,16 +119,15 @@ describe('stories files against the registry', () => {
     expect(modulesByTitle.has(CATALOGUE_STORY_TITLE)).toBe(true)
   })
 
-  // The preview's `storySort` is a literal list (Storybook parses it statically), so the registry
-  // order is asserted here instead of derived there.
+  // main.ts cannot import the registry, so its `storySorts` order is a literal list pinned here.
   it('sorts the sidebar as the registry orders the areas', () => {
-    const storySort = preview.parameters?.options?.storySort as { order?: unknown[] } | undefined
+    const [storySort] = (storybookConfig.storySorts ?? []) as { order?: unknown[] }[]
 
     const areaTitles = AREAS.map((area) => {
       return area.title
     })
 
-    expect(storySort?.order).toEqual(['ai-chat', ['Catalogue', ...areaTitles]])
+    expect(storySort?.order).toEqual(['features', ['catalogue', 'ai-chat', areaTitles]])
   })
 
   for (const feature of FEATURES.filter(hasStoriesFile)) {

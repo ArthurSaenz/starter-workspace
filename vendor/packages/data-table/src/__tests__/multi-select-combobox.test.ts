@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { MULTI_SELECT_COMBOBOX_LIST_SLOT, isMultiSelectComboboxListEvent } from '../filters/multi-select-combobox'
+import { MULTI_SELECT_COMBOBOX_LIST_SLOT, matchesMultiSelectComboboxListEvent } from '../filters/multi-select-combobox'
 
-describe('isMultiSelectComboboxListEvent', () => {
+describe('matchesMultiSelectComboboxListEvent', () => {
   it('returns true when the target is inside the portaled list', () => {
     const list = document.createElement('ul')
 
@@ -13,7 +13,7 @@ describe('isMultiSelectComboboxListEvent', () => {
     list.appendChild(button)
     document.body.appendChild(list)
 
-    expect(isMultiSelectComboboxListEvent({ target: button })).toBe(true)
+    expect(matchesMultiSelectComboboxListEvent({ target: button })).toBe(true)
 
     list.remove()
   })
@@ -23,8 +23,8 @@ describe('isMultiSelectComboboxListEvent', () => {
 
     document.body.appendChild(button)
 
-    expect(isMultiSelectComboboxListEvent({ target: button })).toBe(false)
-    expect(isMultiSelectComboboxListEvent({ target: null })).toBe(false)
+    expect(matchesMultiSelectComboboxListEvent({ target: button })).toBe(false)
+    expect(matchesMultiSelectComboboxListEvent({ target: null })).toBe(false)
 
     button.remove()
   })

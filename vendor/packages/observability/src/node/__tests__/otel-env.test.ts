@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { EXEC_WRAPPER_ENV, isOtelLayerExpected } from '../otel-env.js'
+import { EXEC_WRAPPER_ENV, expectsOtelLayer } from '../otel-env.js'
 
-describe('isOtelLayerExpected', () => {
+describe('expectsOtelLayer', () => {
   it('is false when no exec wrapper is set', () => {
-    expect(isOtelLayerExpected({})).toBe(false)
+    expect(expectsOtelLayer({})).toBe(false)
   })
 
   it('is false for an unrelated exec wrapper', () => {
-    expect(isOtelLayerExpected({ [EXEC_WRAPPER_ENV]: '/opt/some-other-wrapper' })).toBe(false)
+    expect(expectsOtelLayer({ [EXEC_WRAPPER_ENV]: '/opt/some-other-wrapper' })).toBe(false)
   })
 
   it('is true for the upstream otel-handler', () => {
-    expect(isOtelLayerExpected({ [EXEC_WRAPPER_ENV]: '/opt/otel-handler' })).toBe(true)
+    expect(expectsOtelLayer({ [EXEC_WRAPPER_ENV]: '/opt/otel-handler' })).toBe(true)
   })
 })

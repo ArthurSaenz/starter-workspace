@@ -1,6 +1,6 @@
 import { TRACEPARENT_HEADER } from './interfaces.js'
 import { parseTraceparent } from './trace-bridge.js'
-import { isValidSpanId, isValidTraceId } from './trace-ids.js'
+import { hasValidSpanId, hasValidTraceId } from './trace-ids.js'
 
 export type HeaderBag = Record<string, unknown>
 
@@ -38,7 +38,7 @@ export const normalizedHeaders = (event: unknown): HeaderBag => {
  * Mirrors the conditions under which the layer's `xray` propagator yields a context: Root, Parent and
  * Sampled all valid. The Root-only header API Gateway adds is rejected there, so it is no carrier here.
  */
-const isAdoptableXrayHeader = (header: unknown): boolean => {
+const hasAdoptableXrayHeader = (header: unknown): boolean => {
   if (typeof header !== 'string') {
     return false
   }
@@ -58,8 +58,8 @@ const isAdoptableXrayHeader = (header: unknown): boolean => {
 
   return (
     root !== null &&
-    isValidTraceId(`${root[1]}${root[2]}`) &&
-    isValidSpanId(fields.get('Parent')) &&
+    hasValidTraceId(`${root[1]}${root[2]}`) &&
+    hasValidSpanId(fields.get('Parent')) &&
     sampled !== undefined &&
     XRAY_SAMPLED_VALUES.has(sampled)
   )
@@ -68,7 +68,7 @@ const isAdoptableXrayHeader = (header: unknown): boolean => {
 /** `undefined` ⇒ the invocation carries nothing a propagator would adopt. Reads presence only, never echoes a value. */
 export const classifyTraceCarrier = (headers: HeaderBag): TraceCarrier | undefined => {
   const hasTraceparent = parseTraceparent(headers[TRACEPARENT_HEADER]) !== undefined
-  const hasXray = isAdoptableXrayHeader(headers[XRAY_HEADER])
+  const hasXray = hasAdoptableXrayHeader(headers[XRAY_HEADER])
 
   if (hasTraceparent && hasXray) {
     return TRACE_CARRIER.Both

@@ -11,7 +11,7 @@ import { DEFAULT_INVITE_TOKEN_TTL_MIN, DEFAULT_MAGIC_TOKEN_TTL_MIN } from './con
 import type { MagicLinkEmailText, RenderMagicLinkEmail } from './email.js'
 import { createMagicLinkSender } from './sender.js'
 import type { RequestValidationInput } from './validation.js'
-import { createDefaultVerifyValidator, defaultValidateRequest, isTokenRecordLive } from './validation.js'
+import { createDefaultVerifyValidator, defaultValidateRequest, hasLiveTokenRecord } from './validation.js'
 
 export interface MagicLinkFlowsDeps<TUser extends AuthUser, TCtx extends AuthContext> {
   users: UserStore<TUser, TCtx>
@@ -24,7 +24,7 @@ export interface MagicLinkFlowsDeps<TUser extends AuthUser, TCtx extends AuthCon
   checkRate: RateGate<TCtx>
   limits: RateLimitConfig
   issueSession: (user: TUser, meta?: RequestMeta, ctx?: TCtx) => Promise<TokenPair>
-  isAllowed: (user: TUser) => boolean
+  hasAccess: (user: TUser) => boolean
   createError: CreateAuthError
   notInvitedMessage: string
   uninvitedRequest: 'silent' | 'reject'
@@ -50,7 +50,7 @@ const delay = async (ms: number): Promise<void> => {
 export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthContext>(
   deps: MagicLinkFlowsDeps<TUser, TCtx>,
 ) => {
-  const { users, magicTokens, checkRate, limits, isAllowed, createError, notInvitedMessage } = deps
+  const { users, magicTokens, checkRate, limits, hasAccess, createError, notInvitedMessage } = deps
   const signInTtlMin = deps.magicLink.ttlMin ?? DEFAULT_MAGIC_TOKEN_TTL_MIN
   const inviteTtlMin = deps.magicLink.inviteTtlMin ?? DEFAULT_INVITE_TOKEN_TTL_MIN
   const maxTokenAgeMs = Math.max(signInTtlMin, inviteTtlMin) * 60 * 1000
@@ -101,7 +101,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
     // no email. Creating on request is how an invite-only surface ends up open to the internet.
     const user = await users.findByEmail(email, ctx)
 
-    if (!user || !isAllowed(user)) {
+    if (!user || !hasAccess(user)) {
       ctx?.logger?.warn('Magic link requested by an address that may not sign in', {
         data: { exists: Boolean(user) },
       })
@@ -152,7 +152,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
     const tokenHash = hashToken(input.rawToken)
     const record = await magicTokens.consumeByHash(tokenHash, ctx)
 
-    if (!record || !isTokenRecordLive(record, maxTokenAgeMs)) {
+    if (!record || !hasLiveTokenRecord(record, maxTokenAgeMs)) {
       throw fail('Invalid or expired token', 'INVALID_OR_EXPIRED_TOKEN', 401)
     }
 
@@ -179,7 +179,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       return users.findByEmail(record.email, ctx)
     })
 
-    if (!user || !isAllowed(user)) {
+    if (!user || !hasAccess(user)) {
       ctx?.logger?.warn('Magic link verify rejected: address may not sign in', {
         data: { exists: Boolean(user) },
       })

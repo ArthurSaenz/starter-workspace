@@ -39,8 +39,8 @@ import { RESUME_ERROR_MESSAGE, attachKeptChatState } from './inProcessAgent.js'
 import { droppedThroughTurnOf } from './messageConversion.js'
 import type { HistorySummary } from './messageConversion.js'
 import {
-  isProgramSummaryMarker,
-  isProgramSummaryMarkerId,
+  matchesProgramSummaryMarker,
+  matchesProgramSummaryMarkerId,
   programSummaryMarkerId,
   programSummaryMarkerOf,
 } from './programSummaryMarker.js'
@@ -569,7 +569,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
       // A summary turn alongside a regenerate would cut the launch reply and leave the marker right after the question.
       if (
         regenerateFrom !== undefined &&
-        (isProgramSummaryMarkerId(regenerateFrom) ||
+        (matchesProgramSummaryMarkerId(regenerateFrom) ||
           forwardedIdOf(request.input.forwardedProps, 'programSummaryOf') !== undefined)
       ) {
         this.logger.warn('run refused: regenerate names a summary marker', { threadId: request.threadId })
@@ -863,7 +863,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
     try {
       return await this.readChat(owner, threadId)
     } catch (error) {
-      if (!isConnectionReset(error)) throw error
+      if (!hasConnectionReset(error)) throw error
 
       this.logger.warn('chat history read hit a dropped connection; retrying once', { threadId, ...failureOf(error) })
 
@@ -1197,7 +1197,7 @@ const summaryRefusalOf = (
   const markerId = programSummaryMarkerId(runId)
 
   const isMarkerKept = keptMessages.some((message) => {
-    return message.id === markerId && isProgramSummaryMarker(message)
+    return message.id === markerId && matchesProgramSummaryMarker(message)
   })
 
   if (isMarkerKept) return { code: SUMMARY_ALREADY_CLAIMED, reason: 'marker_kept' }
@@ -1392,7 +1392,7 @@ const keptState = (state: unknown, threadId: string, logger: ChatLogger): Record
 /** The first thing the traveller typed; a user message's content is a string or AG-UI input parts. */
 export const titleOf = (messages: readonly Message[]): string => {
   for (const message of messages) {
-    if (message.role !== 'user' || isProgramSummaryMarker(message)) continue
+    if (message.role !== 'user' || matchesProgramSummaryMarker(message)) continue
 
     const text = textOf(message.content).replace(/\s+/g, ' ').trim()
 
@@ -1426,7 +1426,7 @@ const toIso = (timestamp: string): string => {
   return Number.isNaN(parsed.getTime()) ? timestamp : parsed.toISOString()
 }
 
-const isConnectionReset = (error: unknown): boolean => {
+const hasConnectionReset = (error: unknown): boolean => {
   const codeOf = (value: unknown): unknown => {
     return (value as { code?: unknown } | null)?.code
   }

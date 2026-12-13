@@ -9,7 +9,7 @@ import type { HandoverOptions, HandoverResult } from './local-transport.js'
 import { BufferedLogger } from './logger.js'
 import { Metrics } from './metrics.js'
 import { registerOtelSink } from './otel-bootstrap.js'
-import { isOtelLayerExpected, resolveRecordResource } from './otel-env.js'
+import { expectsOtelLayer, resolveRecordResource } from './otel-env.js'
 import { takeSpanDrops } from './span-budget.js'
 import { W3CTracer } from './tracer.js'
 
@@ -71,8 +71,8 @@ export class Observability<TSeverity = number> implements ObservabilityInstrumen
     // Read per call, not latched: without the layer there is no extension to hand over to, so every
     // record built would be discarded at the flush — skip building them and keep only the CloudWatch line.
     const buffer = new ObservabilityBuffer({
-      isEnabled: () => {
-        return isOtelLayerExpected()
+      enabled: () => {
+        return expectsOtelLayer()
       },
       onHighWater: () => {
         this.#scheduleMidRunHandover()

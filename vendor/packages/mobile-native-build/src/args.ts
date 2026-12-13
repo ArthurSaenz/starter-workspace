@@ -27,7 +27,7 @@ Run it from the Capacitor app directory (pnpm run does that).
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/
 
-const isTargetEnv = (value: string): value is TargetEnv => {
+const matchesTargetEnv = (value: string): value is TargetEnv => {
   return value === 'dev' || value === 'prod'
 }
 
@@ -61,7 +61,7 @@ export const parseCliArgs = (argv: string[]): ParsedArgs => {
 
   if (extra.length > 0) throw new CliError(`unexpected argument: ${extra.join(' ')}\n\n${USAGE}`)
 
-  if (!env || !isTargetEnv(env))
+  if (!env || !matchesTargetEnv(env))
     throw new CliError(`the environment must be dev or prod, got: ${env ?? 'nothing'}\n\n${USAGE}`)
 
   if (!values.domain) throw new CliError(`--domain is required\n\n${USAGE}`)

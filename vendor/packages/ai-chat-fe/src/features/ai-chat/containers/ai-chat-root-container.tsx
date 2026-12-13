@@ -292,14 +292,14 @@ const RuntimeReconnector = (props: RuntimeReconnectorProps) => {
       timer = setTimeout(() => {
         timer = undefined
 
-        if (!isStranded()) return
+        if (!hasStrandedConnection()) return
 
         copilotkit.setRuntimeUrl(undefined)
         copilotkit.setRuntimeUrl(runtimeUrl)
       }, delay)
     }
 
-    const isStranded = () => {
+    const hasStrandedConnection = () => {
       return (
         copilotkit.runtimeConnectionStatus === CopilotKitCoreRuntimeConnectionStatus.Error &&
         !copilotkit.getAgent(agentId)
@@ -311,13 +311,13 @@ const RuntimeReconnector = (props: RuntimeReconnectorProps) => {
         if (status === CopilotKitCoreRuntimeConnectionStatus.Connected) {
           attempt = 0
           onConnected()
-        } else if (isStranded()) {
+        } else if (hasStrandedConnection()) {
           schedule()
         }
       },
     })
 
-    if (isStranded()) schedule()
+    if (hasStrandedConnection()) schedule()
 
     return () => {
       subscription.unsubscribe()

@@ -56,7 +56,7 @@ export const DataTableBody = <TData extends RowData>(props: DataTableBodyProps<T
               onClick={
                 onRowClick
                   ? (event: MouseEvent<HTMLTableRowElement>) => {
-                      if (isInteractiveTarget(event)) {
+                      if (hasInteractiveTarget(event)) {
                         return
                       }
 
@@ -100,7 +100,7 @@ export const DataTableBody = <TData extends RowData>(props: DataTableBodyProps<T
  * A click on a control inside the row belongs to that control. Without this a `checkbox-select`
  * cell would toggle the row and then the row handler would toggle it straight back.
  */
-const isInteractiveTarget = (event: MouseEvent<HTMLTableRowElement>): boolean => {
+const hasInteractiveTarget = (event: MouseEvent<HTMLTableRowElement>): boolean => {
   const target = event.target
 
   if (!(target instanceof Element)) {

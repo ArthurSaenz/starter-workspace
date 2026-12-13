@@ -438,7 +438,7 @@ describe('installRuntimeScenario', () => {
     })
   })
 
-  // The Lambda's own allow-list (vendor/packages/ai-chat-be/src/lambda/copilotkit.ts isAllowedRoute)
+  // The Lambda's own allow-list (vendor/packages/ai-chat-be/src/lambda/copilotkit.ts hasAllowedRoute)
   // reaches GET .../info and .../threads, POST .../agent/:id/run|suggest|connect|stop/:threadId and
   // .../transcribe; the per-thread routes and the thread mutations stay 404.
   describe('routes off the allow-list', () => {

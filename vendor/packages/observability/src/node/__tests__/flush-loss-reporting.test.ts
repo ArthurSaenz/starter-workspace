@@ -200,7 +200,7 @@ describe('flush loss reporting', () => {
 
   it('stores nothing for a reserved push on a disabled buffer', () => {
     const buffer = new ObservabilityBuffer({
-      isEnabled: () => {
+      enabled: () => {
         return false
       },
     })

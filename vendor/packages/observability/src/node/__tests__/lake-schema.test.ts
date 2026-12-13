@@ -125,7 +125,7 @@ const lowerKeys = (value: object): string[] => {
   })
 }
 
-const isPlainObject = (value: unknown): value is object => {
+const hasPlainObjectShape = (value: unknown): value is object => {
   return Boolean(value) && typeof value === 'object'
 }
 
@@ -140,7 +140,7 @@ const fitsType = (value: unknown, type: string): boolean => {
         return typeof item === 'number'
       })
     )
-  if (type === MAP_TYPE) return isPlainObject(value) && !Array.isArray(value)
+  if (type === MAP_TYPE) return hasPlainObjectShape(value) && !Array.isArray(value)
   if (type.startsWith('array<struct<')) {
     return (
       Array.isArray(value) &&
@@ -150,7 +150,7 @@ const fitsType = (value: unknown, type: string): boolean => {
     )
   }
   if (type.startsWith('struct<')) {
-    return isPlainObject(value) && lowerKeys(value).sort().join() === structFieldNames(type).sort().join()
+    return hasPlainObjectShape(value) && lowerKeys(value).sort().join() === structFieldNames(type).sort().join()
   }
 
   return false

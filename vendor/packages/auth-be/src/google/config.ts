@@ -41,7 +41,7 @@ export interface GoogleSignInConfig<TUser extends AuthUser, TCtx extends AuthCon
   errorPath?: string
   /**
    * Replaces the default email match, and its answer is final: null/undefined refuses, with no
-   * email fallback. Runs after `email_verified` and `hostedDomains`; `isAllowed` still applies.
+   * email fallback. Runs after `email_verified` and `hostedDomains`; `hasAccess` still applies.
    * Link by `identity.sub` here; accepting `emailAuthoritative: false` is the host's risk.
    */
   resolveUser?: (identity: GoogleIdentity, ctx?: TCtx) => Promise<TUser | null | undefined>
@@ -57,7 +57,7 @@ export const GOOGLE_ISSUERS: [string, string] = ['https://accounts.google.com', 
 export const GOOGLE_TIMEOUT_MS = 5000
 export const DEFAULT_GOOGLE_ERROR_PATH = '/auth/sign-in'
 
-const isLocalHost = (hostname: string): boolean => {
+const hasLocalHost = (hostname: string): boolean => {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')
 }
 
@@ -74,7 +74,7 @@ const assertRedirectUri = (redirectUri: string, baseUrl: string): void => {
     throw new Error('auth: google.redirectUri must not carry a fragment')
   }
 
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocalHost(url.hostname))) {
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && hasLocalHost(url.hostname))) {
     throw new Error('auth: google.redirectUri must be https (http only on localhost)')
   }
 

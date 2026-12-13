@@ -72,7 +72,7 @@ describe('an author payload reaches neither sink', () => {
       const powertools = powertoolsDouble()
 
       const buffer = new ObservabilityBuffer({
-        isEnabled: () => {
+        enabled: () => {
           return false
         },
       })

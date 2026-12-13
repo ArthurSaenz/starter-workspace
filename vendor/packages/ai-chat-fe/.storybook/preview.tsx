@@ -40,34 +40,6 @@ const decorators: Preview['decorators'] = [
 
 const preview: Preview = {
   decorators,
-  parameters: {
-    options: {
-      // The Catalogue page first, then the areas in registry order rather than alphabetically.
-      // Literals, not `AREAS.map(…)`: Storybook evaluates `storySort` statically when it builds the
-      // index and rejects a spread ("Unknown node type SpreadElement"); features.test.ts pins this
-      // list to the registry.
-      storySort: {
-        order: [
-          'ai-chat',
-          [
-            'Catalogue',
-            'Surfaces and copy',
-            'Suggestions',
-            'Tools and generative UI',
-            'Human in the loop',
-            'Context and state',
-            'Threads',
-            'Composer',
-            'Messages',
-            'Theming and styling',
-            'Runtime and auth',
-            'Errors and observability',
-            'Not exposed',
-          ],
-        ],
-      },
-    },
-  },
 }
 
 export default preview

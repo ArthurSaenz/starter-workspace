@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ObservabilityBuffer, SAMPLE_RATE_ENV, isSampledIn, resolveSampleRate } from '../buffer.js'
+import { ObservabilityBuffer, SAMPLE_RATE_ENV, hasSampledIn, resolveSampleRate } from '../buffer.js'
 import type { BufferInput } from '../buffer.js'
 
 // each test maps to one `_archive/PLAN-phase2-cost.md` AC; sampler bugs here LOOK like success (falling record count)
@@ -117,7 +117,7 @@ describe('aC1 — inert by default', () => {
 describe('aC2 — determinism', () => {
   it('gives the same verdict for the same traceId on every call', () => {
     const verdicts = Array.from({ length: 50 }, () => {
-      return isSampledIn(TRACE_DROP, 0.5)
+      return hasSampledIn(TRACE_DROP, 0.5)
     })
 
     expect(new Set(verdicts).size).toBe(1)
@@ -125,21 +125,21 @@ describe('aC2 — determinism', () => {
 
   it('gives the same verdict from a FRESHLY IMPORTED module instance', async () => {
     // catches a per-process/per-module random seed, which would halve a distributed trace
-    const before = isSampledIn(TRACE_DROP, 0.5)
+    const before = hasSampledIn(TRACE_DROP, 0.5)
 
     vi.resetModules()
 
     const reimported = await import('../buffer.js')
 
-    expect(reimported.isSampledIn(TRACE_DROP, 0.5)).toBe(before)
-    expect(reimported.isSampledIn(TRACE_KEEP, 0.5)).toBe(isSampledIn(TRACE_KEEP, 0.5))
+    expect(reimported.hasSampledIn(TRACE_DROP, 0.5)).toBe(before)
+    expect(reimported.hasSampledIn(TRACE_KEEP, 0.5)).toBe(hasSampledIn(TRACE_KEEP, 0.5))
   })
 
   it('keeps a record whose traceId is missing or unusable (fail-open)', () => {
-    expect(isSampledIn(undefined, 0)).toBe(false) // rate 0 short-circuits before the id is read
-    expect(isSampledIn(undefined, 0.5)).toBe(true)
-    expect(isSampledIn('short', 0.5)).toBe(true)
-    expect(isSampledIn('z'.repeat(32), 0.5)).toBe(true)
+    expect(hasSampledIn(undefined, 0)).toBe(false) // rate 0 short-circuits before the id is read
+    expect(hasSampledIn(undefined, 0.5)).toBe(true)
+    expect(hasSampledIn('short', 0.5)).toBe(true)
+    expect(hasSampledIn('z'.repeat(32), 0.5)).toBe(true)
   })
 })
 
@@ -159,13 +159,13 @@ describe('oTEP-235 threshold direction', () => {
   ])('at rate %s keeps R == T and drops R == T - 1', (rate, threshold) => {
     const belowThreshold = (BigInt(`0x${threshold}`) - 1n).toString(16).padStart(14, '0')
 
-    expect(isSampledIn(withRandomness(threshold), rate)).toBe(true)
-    expect(isSampledIn(withRandomness(belowThreshold), rate)).toBe(false)
+    expect(hasSampledIn(withRandomness(threshold), rate)).toBe(true)
+    expect(hasSampledIn(withRandomness(belowThreshold), rate)).toBe(false)
   })
 
   it('reads only the low 56 bits — the high bits never change the verdict', () => {
-    expect(isSampledIn(`${'f'.repeat(18)}${'0'.repeat(14)}`, 0.5)).toBe(false)
-    expect(isSampledIn(`${'0'.repeat(18)}${'f'.repeat(14)}`, 0.5)).toBe(true)
+    expect(hasSampledIn(`${'f'.repeat(18)}${'0'.repeat(14)}`, 0.5)).toBe(false)
+    expect(hasSampledIn(`${'0'.repeat(18)}${'f'.repeat(14)}`, 0.5)).toBe(true)
   })
 })
 
@@ -379,7 +379,7 @@ describe('sample-rate stamping', () => {
   })
 })
 
-// D1: `isSampledIn` keeps an unbucketable record whatever the rate, so stamping it with that rate
+// D1: `hasSampledIn` keeps an unbucketable record whatever the rate, so stamping it with that rate
 // would claim a draw it never entered and inflate SUM(1/sampleRate) by 1/rate.
 describe('sample-rate stamping — the unbucketable record', () => {
   it('keeps a record with no traceId and leaves it UNSTAMPED', () => {

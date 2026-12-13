@@ -72,7 +72,7 @@ const DROPPED_ATTRS = new Set(['db.statement', 'db.query.text', 'db.query.parame
 /** `db.query.parameter` is a namespace, not a key — OTel emits one attribute per parameter, so an exact-match `Set.has` alone never catches a real one. */
 const DROPPED_ATTR_PREFIXES = ['db.query.parameter.']
 
-const isDroppedAttr = (key: string): boolean => {
+const shouldDropAttr = (key: string): boolean => {
   return (
     DROPPED_ATTRS.has(key) ||
     DROPPED_ATTR_PREFIXES.some((prefix) => {
@@ -123,7 +123,7 @@ export const redactSpanAttributes = (raw?: Record<string, unknown>): SpanAttribu
   let count = 0
 
   for (const [key, rawValue] of Object.entries(raw)) {
-    if (isDroppedAttr(key)) {
+    if (shouldDropAttr(key)) {
       continue
     }
 

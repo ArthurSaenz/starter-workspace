@@ -26,7 +26,7 @@ export const AGENT_PROGRESS_ACTIVITY_TYPE = 'agent-progress'
 
 const PHASES: readonly string[] = ['thinking', 'researching', 'answering', 'done']
 
-const isProgressContent = (value: unknown): value is AgentProgressContent => {
+const hasProgressContentShape = (value: unknown): value is AgentProgressContent => {
   if (typeof value !== 'object' || value === null) return false
 
   const { phase, step, maxSteps, tools } = value as Record<string, unknown>
@@ -51,7 +51,7 @@ const progressContentSchema: ProgressRenderer['content'] = {
     version: 1,
     vendor: '@wl/ai-chat-fe',
     validate: (value) => {
-      return isProgressContent(value)
+      return hasProgressContentShape(value)
         ? { value }
         : { issues: [{ message: 'Not agent-progress content: { phase, step, maxSteps, tools }' }] }
     },

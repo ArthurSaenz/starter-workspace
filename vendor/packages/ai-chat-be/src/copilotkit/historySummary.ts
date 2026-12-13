@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 
 import { MAX_HISTORY_SUMMARY_CHARS, droppedThroughTurnOf, messagesThroughTurn } from './messageConversion.js'
 import type { HistorySummary } from './messageConversion.js'
-import { isProgramSummaryMarker } from './programSummaryMarker.js'
+import { matchesProgramSummaryMarker } from './programSummaryMarker.js'
 
 export interface HistorySummaryRequest {
   /** The summary of the turns before `transcript`, to fold in; absent when summarising from turn 1. */
@@ -45,7 +45,7 @@ const textOf = (message: Message): string => {
 const speakerOf = (message: Message, appName: string): string => {
   if (message.role === 'assistant') return 'Assistant'
 
-  return isProgramSummaryMarker(message) ? appName : 'Traveller'
+  return matchesProgramSummaryMarker(message) ? appName : 'Traveller'
 }
 
 /**

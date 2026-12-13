@@ -27,7 +27,7 @@ export type { FilterFieldProps } from './filters'
 export {
   areAllOptionsSelected,
   filterOptions,
-  isMultiSelectComboboxListEvent,
+  matchesMultiSelectComboboxListEvent,
   MULTI_SELECT_COMBOBOX_LIST_SLOT,
   MultiSelectCombobox,
   toggleValue,

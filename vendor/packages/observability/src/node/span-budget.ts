@@ -101,7 +101,7 @@ const getState = (): SpanBudgetState => {
   return budgetGlobal[SPAN_BUDGET_GLOBAL_KEY]
 }
 
-const isLeafSpan = (span: OtelReadableSpan): boolean => {
+const matchesLeafSpan = (span: OtelReadableSpan): boolean => {
   const scopeName = (span.instrumentationScope ?? span.instrumentationLibrary)?.name
 
   return scopeName !== undefined && LEAF_SCOPE_NAMES.has(scopeName)
@@ -127,7 +127,7 @@ export const admitSpan = (span: OtelReadableSpan): boolean => {
   const state = getState()
   const { limits } = state
 
-  if (!limits || !isLeafSpan(span)) {
+  if (!limits || !matchesLeafSpan(span)) {
     return true
   }
 

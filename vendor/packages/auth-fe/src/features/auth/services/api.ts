@@ -16,7 +16,7 @@ export class AuthHttpError extends Error {
 
 // Duck-typed rather than `instanceof` so a host's own `AuthClient` only has to throw something
 // carrying `status`.
-export const isUnauthorized = (error: unknown): boolean => {
+export const hasUnauthorizedStatus = (error: unknown): boolean => {
   return (error as { status?: unknown } | null)?.status === 401
 }
 
