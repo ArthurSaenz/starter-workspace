@@ -121,6 +121,9 @@ export const createCollectorListener = (options: CollectorListenerOptions): Requ
     const onData = (chunk: Buffer): void => {
       received += chunk.length
 
+      // Set before the discard check: one chunk can jump straight past both limits.
+      if (received > maxBodyBytes) bodyTooLarge = true
+
       if (received > maxDiscardBytes) {
         request.off('data', onData)
         request.pause()
@@ -129,8 +132,7 @@ export const createCollectorListener = (options: CollectorListenerOptions): Requ
         return
       }
 
-      if (received > maxBodyBytes) {
-        bodyTooLarge = true
+      if (bodyTooLarge) {
         chunks.length = 0
 
         return

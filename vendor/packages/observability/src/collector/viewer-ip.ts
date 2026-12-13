@@ -2,8 +2,7 @@ import { isIP } from 'node:net'
 
 import type { HeaderBag } from '../node/inbound-headers.js'
 
-// Added by CloudFront only when the origin request policy forwards it. Behind CloudFront the event's
-// `requestContext.http.sourceIp` is the edge, not the browser, so it is never a fallback.
+// Added by CloudFront only when the origin request policy forwards it; the socket peer is the edge, never the browser.
 const VIEWER_ADDRESS_HEADER = 'cloudfront-viewer-address'
 
 const BRACKETED_ADDRESS = /^\[([^\]]+)\]:\d+$/
