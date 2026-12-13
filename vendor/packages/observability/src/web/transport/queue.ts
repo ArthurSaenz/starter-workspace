@@ -32,6 +32,8 @@ export const createQueue = (
   let buffer: BufferedEvent[] = []
   let bufferBytes = 0
 
+  // Reads `context` at call time and `getEventBudget` runs per chunk, so a later `setContext` mutation
+  // reaches the next envelope and shrinks its event budget without any queue-side bookkeeping.
   const buildPayload = (events: FrontendEvent[], url: string | undefined): CollectorPayload => {
     const pageContext = url === undefined ? context : { ...context, url }
 

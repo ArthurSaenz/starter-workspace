@@ -198,6 +198,59 @@ describe('createQueue', () => {
     ])
   })
 
+  it('sends a context set before a flush, and keeps it on later flushes', async () => {
+    const { createQueue } = await import('../queue.js')
+    const liveContext: FrontendContext = { ...context }
+    const queue = createQueue(makeConfig(), liveContext, 'web')
+
+    // read at send time: the mock keeps a reference to the live context, the real beacon serialises it
+    const sentAppVersions: (string | undefined)[] = []
+
+    const recordAppVersion = (_endpoint: unknown, payload: unknown): Promise<void> => {
+      sentAppVersions.push((payload as { context: FrontendContext }).context.appVersion)
+
+      return Promise.resolve()
+    }
+
+    // `Once`, so the spy's default implementation is back for the next test
+    sendBeacon
+      .mockImplementationOnce(recordAppVersion)
+      .mockImplementationOnce(recordAppVersion)
+      .mockImplementationOnce(recordAppVersion)
+
+    queue.push(makeEvent(1))
+    queue.flush()
+    Object.assign(liveContext, { appVersion: '7.0.4' })
+    queue.push(makeEvent(2))
+    queue.flush()
+    queue.push(makeEvent(3))
+    queue.flush()
+
+    expect(sentAppVersions).toEqual([undefined, '7.0.4', '7.0.4'])
+  })
+
+  // the event budget is beacon limit minus the envelope, recomputed per chunk from the live context
+  it('drops an event larger than the budget a large context leaves, and still sends a small next event', async () => {
+    const { createQueue } = await import('../queue.js')
+    const liveContext: FrontendContext = { ...context }
+    const queue = createQueue(makeConfig(), liveContext, 'web')
+    const contextBytes = 40_000
+
+    Object.assign(liveContext, { appVersion: 'v'.repeat(contextBytes) })
+    queue.push(makeLargeEvent(1, BEACON_LIMIT_BYTES - contextBytes))
+    queue.push(makeEvent(2))
+    queue.flush()
+
+    const shipped = sentPayloads().flatMap((payload) => {
+      return payload.events.map((event) => {
+        return event.eventId
+      })
+    })
+
+    expect(shipped).toEqual(['event-2'])
+    for (const payload of sentPayloads()) expect(byteLengthOf(payload)).toBeLessThan(BEACON_LIMIT_BYTES)
+  })
+
   it('destroy removes every listener and clears the flush interval', async () => {
     const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
     const addEventListener = window.addEventListener as ReturnType<typeof vi.fn>

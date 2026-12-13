@@ -1,6 +1,7 @@
 // mints/reuses the per-session id in `sessionStorage`, not `@wl/web-toolkit`'s `ls` — that's wiped by
 // the error-boundary's `ls.clear()`, which would split one session's beacons in two mid-crash-recovery
 import type { FrontendContext, ObservabilityWebConfig } from '../shared/records.js'
+import { detectPlatform } from './platform.js'
 import { stripUrlQuery } from './redact.js'
 import { readSessionStorage, safeRandomId, writeSessionStorage } from './safe-globals.js'
 
@@ -39,5 +40,7 @@ export const buildFrontendContext = (input: ObservabilityWebConfig['context']): 
     ...(input.commitHash !== undefined ? { commitHash: input.commitHash } : {}),
     sessionId: getSessionId(),
     ...(rawUrl !== undefined ? { url: stripUrlQuery(rawUrl) } : {}),
+    platform: input.platform ?? detectPlatform(),
+    ...(input.appVersion !== undefined ? { appVersion: input.appVersion } : {}),
   }
 }

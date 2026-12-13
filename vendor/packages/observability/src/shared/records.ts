@@ -172,6 +172,10 @@ export interface FrontendContext {
   sessionId: string
   /** Query string STRIPPED of PII/tokens before emit. */
   url?: string
+  /** `origin` says web vs mobile shell; this splits the mobile shell by OS. Detected when omitted. */
+  platform?: 'web' | 'ios' | 'android'
+  /** Native binary version. One binary runs many web `release`s via Module Federation, so the two differ. */
+  appVersion?: string
 }
 
 /** correlation model: sessionId > viewId (page-view key, load-bearing join) > actionId≙spanId (best-effort backend-span parentage); traceId is cross-tier, seq orders under at-least-once delivery */
@@ -250,4 +254,6 @@ export interface IObservabilityWeb {
   getTraceId: () => string
   getTraceparent: () => string
   flush: () => void
+  /** For context known only after init (e.g. the async native `App.getInfo()`); applies from the next flush. */
+  setContext: (partial: Pick<FrontendContext, 'appVersion'>) => void
 }

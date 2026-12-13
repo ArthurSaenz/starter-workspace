@@ -46,6 +46,10 @@ const MIN_CLIENT_SAMPLE_RATE = 0.02
 // events are COUNTED into `rejected`, never dropped.
 const DEFAULT_MAX_EVENTS_PER_PAYLOAD = 5_000
 
+const VALID_PLATFORMS: ReadonlySet<unknown> = new Set(['web', 'ios', 'android'])
+// A store version (`1.93.0`, `7.0.4.12`): anything else on a public endpoint is a free-text GROUP BY axis.
+const APP_VERSION_SHAPE = /^\d{1,4}(?:\.\d{1,6}){0,3}$/
+
 export interface RedactionInput {
   sourceIp: string | undefined
   userAgent: string | undefined
@@ -105,6 +109,15 @@ export const mapAndRedact = (
   const sessionId = boundScalar(payload.context?.sessionId)
   const release = boundScalar(payload.context?.release)
   const commitHash = boundScalar(payload.context?.commitHash)
+  const rawPlatform = payload.context?.platform
+  const boundedAppVersion = boundScalar(payload.context?.appVersion)
+
+  // `undefined`, not omitted, when invalid: the spread then also overwrites a same-named client key.
+  const clientPlatformFold = {
+    platform: VALID_PLATFORMS.has(rawPlatform) ? rawPlatform : undefined,
+    appVersion:
+      boundedAppVersion !== undefined && APP_VERSION_SHAPE.test(boundedAppVersion) ? boundedAppVersion : undefined,
+  }
 
   const redactedContext: Record<string, unknown> = {
     release,
@@ -115,9 +128,10 @@ export const mapAndRedact = (
     uaFamily: coarsenUserAgent(redaction.userAgent),
     secFetchMode: redaction.secFetchMode,
     secFetchSite: redaction.secFetchSite,
+    ...clientPlatformFold,
   }
 
-  // `interactions.metadata` never got `redactedContext`, so the two request facts are folded in alone.
+  // `interactions.metadata` never got `redactedContext`, so the request facts and the platform fold are folded in alone.
   const secFetchFold = { secFetchMode: redaction.secFetchMode, secFetchSite: redaction.secFetchSite }
 
   // OTel resource `service.version` for web-origin logs/metrics/events: the backend facade reads it from
@@ -326,7 +340,7 @@ export const mapAndRedact = (
         ...(matchesSpanId(spanId) ? { spanId } : {}),
         ...(typeof route === 'string' ? { route: stripUrlQuery(route) } : {}),
         ...(attributes ? { attributes: toFlatStringMap(redactClientMap(attributes)) } : {}),
-        metadata: toFlatStringMap({ ...redactClientMap(metadata), ...secFetchFold }),
+        metadata: toFlatStringMap({ ...redactClientMap(metadata), ...secFetchFold, ...clientPlatformFold }),
         ...serviceVersionFold,
         // Spread `base` LAST so a caller cannot override the server-stamped envelope.
         ...base,

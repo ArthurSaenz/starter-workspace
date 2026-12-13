@@ -1800,3 +1800,80 @@ describe('mapAndRedact — Sec-Fetch-Mode and Sec-Fetch-Site are server keys in 
     expect(rejected).toBe(2)
   })
 })
+
+describe('mapAndRedact — envelope platform and appVersion', () => {
+  const withContext = (extra: Record<string, unknown>): CollectorPayload => {
+    const payload = buildPayload([logEvent, metricEvent, eventsEvent])
+
+    return { ...payload, context: { ...payload.context, ...extra } as CollectorPayload['context'] }
+  }
+
+  const mapsOf = (records: MapAndRedactResult['records']): Array<Record<string, string>> => {
+    return records.map((record) => {
+      if (record.signal === 'logs') return (record as LogRecord).context as Record<string, string>
+
+      return (record as MetricRecord | InteractionRecord).metadata as Record<string, string>
+    })
+  }
+
+  it('writes a valid platform and appVersion into logs.context, metrics.metadata and interactions.metadata', () => {
+    const { records, rejected } = collect(withContext({ platform: 'ios', appVersion: '7.0.4' }), {
+      sourceIp: RAW_IP,
+      userAgent: RAW_UA,
+    })
+
+    expect(rejected).toBe(0)
+    expect(records).toHaveLength(3)
+    for (const map of mapsOf(records)) expect(map).toMatchObject({ platform: 'ios', appVersion: '7.0.4' })
+  })
+
+  it("drops platform 'windows' but keeps the record", () => {
+    const { records, rejected } = collect(withContext({ platform: 'windows', appVersion: '7.0.4' }), {
+      sourceIp: RAW_IP,
+      userAgent: RAW_UA,
+    })
+
+    expect(rejected).toBe(0)
+    expect(records).toHaveLength(3)
+    for (const map of mapsOf(records)) {
+      expect(map).not.toHaveProperty('platform')
+      expect(map['appVersion']).toBe('7.0.4')
+    }
+  })
+
+  it.each(['beta', '1.2.3-rc1', '1.2.3.4.5', '', '12345.1'])(
+    'drops non-numeric appVersion %j but keeps the record',
+    (appVersion) => {
+      const { records, rejected } = collect(withContext({ platform: 'android', appVersion }), {
+        sourceIp: RAW_IP,
+        userAgent: RAW_UA,
+      })
+
+      expect(rejected).toBe(0)
+      expect(records).toHaveLength(3)
+      for (const map of mapsOf(records)) {
+        expect(map).not.toHaveProperty('appVersion')
+        expect(map['platform']).toBe('android')
+      }
+    },
+  )
+
+  it('does not let a client-map key stand in for a rejected envelope value', () => {
+    const forgedLog: FrontendEvent = {
+      ...logEvent,
+      payload: { ...logEvent.payload, context: { platform: 'windows', appVersion: 'forged' } },
+    }
+
+    const payload = buildPayload([forgedLog])
+
+    const { records } = collect(
+      { ...payload, context: { ...payload.context, platform: 'linux' } as unknown as CollectorPayload['context'] },
+      { sourceIp: RAW_IP, userAgent: RAW_UA },
+    )
+
+    const context = (records[0] as LogRecord).context ?? {}
+
+    expect(context).not.toHaveProperty('platform')
+    expect(context).not.toHaveProperty('appVersion')
+  })
+})

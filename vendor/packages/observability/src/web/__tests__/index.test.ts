@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IObservabilityWeb } from '../../shared/records.js'
+import type { FrontendContext, IObservabilityWeb } from '../../shared/records.js'
 
 const destroy = vi.fn()
 const push = vi.fn()
@@ -120,6 +120,31 @@ describe('initObservability — browser path', () => {
 
     expect(getActiveTraceparent()).toMatch(TRACEPARENT_RE)
     expect(sdk.getTraceparent()).toBe(getActiveTraceparent())
+  })
+
+  it('setContext mutates the context object the queue holds, capped to 32 chars', async () => {
+    const { initObservability } = await import('../index.js')
+
+    const sdk = initObservability(config)
+    const queueContext = (createQueue.mock.calls[0] as unknown as [unknown, FrontendContext])[1]
+
+    sdk.setContext({ appVersion: '1.2.3' })
+    expect(queueContext.appVersion).toBe('1.2.3')
+
+    sdk.setContext({ appVersion: '9'.repeat(40) })
+    expect(queueContext.appVersion).toBe('9'.repeat(32))
+  })
+
+  it('setContext is a no-op on the inert SDK and swallows a hostile argument', async () => {
+    const { initObservability } = await import('../index.js')
+
+    const inert = initObservability({ ...config, enabled: false })
+    const live = initObservability(config)
+
+    expect(() => {
+      inert.setContext({ appVersion: '1.0.0' })
+      live.setContext(null as unknown as { appVersion: string })
+    }).not.toThrow()
   })
 
   // TR-1: the log sampler's "no" used to ride out as `-00`, and a parent-based backend sampler then

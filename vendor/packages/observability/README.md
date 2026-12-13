@@ -136,8 +136,13 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 ```
 
 - `initObservability` config: `endpoint` (the collector URL), `service`, `context` (`release`,
-  `commitHash`), `sampleRate?` (0..1), `redactionAllowList?` (context keys admitted on top of the SDK's
-  own), `enabled?`.
+  `commitHash?`, `platform?`, `appVersion?`), `sampleRate?` (0..1), `redactionAllowList?` (context keys
+  admitted on top of the SDK's own), `enabled?`.
+- `platform` (`web` | `ios` | `android`) is detected from the Capacitor global (`window.Capacitor.getPlatform()`)
+  when the config omits it; anything else is `web`. It is independent of `origin`, which probes `window.mobileApi`,
+  so the two can disagree. `appVersion` is the native binary version, not the web `release`.
+- `observability.setContext({ appVersion })` sets `appVersion` after init (the native `App.getInfo()` is async).
+  It applies from the next flush, the value is cut to 32 characters, and the inert SDK ignores it.
 - `observability.captureError(err, ctx)` / `.trackInteraction(type, name)` / `.metric(...)` / `.log(...)` /
   `.startView()`. SSR / failed init = inert SDK, never throws.
 - Render errors: the app owns its `react-error-boundary`; its `onError` calls
@@ -218,6 +223,9 @@ createCollectorServer({ listener }).listen(port, host)
 - `ipHash` comes from `CloudFront-Viewer-Address` only. `Sec-Fetch-Mode` and `Sec-Fetch-Site` are
   normalized to closed sets (`absent` when missing) and written as server keys into `logs.context`,
   `metrics.metadata` and `interactions.metadata` (`context['secfetchmode']` at rest).
+- Envelope `platform` (only `web`, `ios`, `android`) and `appVersion` (only digits and dots, up to four parts,
+  e.g. `7.0.4`) go to the same three maps (`context['platform']`, `context['appversion']` at rest). An invalid
+  value drops the key, never the record.
 - CloudFront requirements:
   - The Web Function endpoint as an origin with an Origin Access Control of type `lambda` and an
     `IamAuth` endpoint whose resource policy admits only the distribution. No origin secret.

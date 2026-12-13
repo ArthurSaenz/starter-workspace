@@ -63,6 +63,26 @@ describe('buildFrontendContext', () => {
     expect(buildFrontendContext({ release: '1.0.0', commitHash: 'abc123' }).commitHash).toBe('abc123')
   })
 
+  it('detects platform when not given, and lets the config override it', () => {
+    expect(buildFrontendContext({ release: '1.0.0' }).platform).toBe('web')
+
+    vi.stubGlobal('window', {
+      location: { href: 'https://example.com/' },
+      Capacitor: {
+        getPlatform: () => {
+          return 'android'
+        },
+      },
+    })
+    expect(buildFrontendContext({ release: '1.0.0' }).platform).toBe('android')
+    expect(buildFrontendContext({ release: '1.0.0', platform: 'ios' }).platform).toBe('ios')
+  })
+
+  it('omits appVersion when not provided and includes it when set', () => {
+    expect(buildFrontendContext({ release: '1.0.0' })).not.toHaveProperty('appVersion')
+    expect(buildFrontendContext({ release: '1.0.0', appVersion: '7.0.4' }).appVersion).toBe('7.0.4')
+  })
+
   // module-scope throw here blanks the page; some webviews throw on the accessor, not just setItem
   it('survives a sessionStorage that throws on read', () => {
     vi.stubGlobal('sessionStorage', {

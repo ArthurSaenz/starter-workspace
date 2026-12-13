@@ -33,6 +33,9 @@ const nowIso = (): string => {
 
 const noop = (): void => {}
 
+// `appVersion` rides every envelope, so an unbounded value would eat the per-beacon event budget
+const MAX_CONTEXT_VALUE_LENGTH = 32
+
 // soft per-item cap, well under the beacon size limit and the collector's hard 1MB Firehose limit
 const MAX_PAYLOAD_BYTES = 32_000
 // Only these payload fields can grow without bound (user-supplied maps); they are what a byte cap drops.
@@ -114,6 +117,7 @@ export const createInertSdk = (traceId: string): IObservabilityWeb => {
       return ''
     },
     flush: noop,
+    setContext: noop,
   }
 }
 
@@ -279,6 +283,12 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
       queue.flush()
     })
 
+    // Mutates the object `createQueue` holds, so the next flush carries it; a copy would never be sent.
+    const setContext: IObservabilityWeb['setContext'] = swallowErrors((partial) => {
+      if (typeof partial.appVersion !== 'string') return
+      Object.assign(context, { appVersion: partial.appVersion.slice(0, MAX_CONTEXT_VALUE_LENGTH) })
+    })
+
     const sdk: IObservabilityWeb = {
       log,
       metric,
@@ -288,6 +298,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
       getTraceId,
       getTraceparent,
       flush,
+      setContext,
     }
 
     const teardownGlobalErrors = installGlobalErrorCapture(sdk)
