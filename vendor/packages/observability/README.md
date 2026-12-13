@@ -8,7 +8,7 @@
   (`custom.obs` in `packages/serverless-config/serverless.common.yml`). Gate: `enable_observability` per
   workspace in `devops/terraform/infrastructure/config.tf`. Off = nothing is created, SDK calls are inert.
 - Three entry points: `@wl/observability/node` (Lambda), `@wl/observability/web` (browser) and
-  `@wl/observability/collector` (the Lambda that receives the browser's beacons, §5).
+  `@wl/observability/collector` (the server that receives the browser's beacons, §5).
 
 ## 2. Data path
 
@@ -18,7 +18,7 @@ Lambda handler ──▶ Observability facade (BufferedLogger / Metrics / OTel s
                ──▶ Firehose (RecordDeAggregation → partition-key query → JSON→Parquet → S3)
                ──▶ s3://obs-lake-<project>-{env}/signal=/dt=yyyy-MM-dd-HH/
 
-Browser ──▶ initObservability() ──▶ sendBeacon ──▶ CloudFront ──▶ collector Function URL (src/collector/) ──▶ extension handover (same path)
+Browser ──▶ initObservability() ──▶ sendBeacon ──▶ CloudFront ──▶ collector (src/collector/) ──▶ Firehose (same stream)
 ```
 
 - `toAtRestRecord` (`src/node/at-rest.ts`, applied in `handOverRecords`) flattens records to the at-rest
@@ -152,51 +152,42 @@ const fetchWithTrace = withTraceparent(fetch, getActiveTraceparent)
 
 ## 5. Collector
 
-`@wl/observability/collector` — the public endpoint the web SDK beacons to: a Lambda Function URL
-(payload v2) behind the project's CloudFront. It validates and redacts the batch server-side
-(`mapAndRedact`) and hands the records to the extension.
+`@wl/observability/collector` — the public endpoint the web SDK beacons to. `createCollector` returns a
+transport-neutral `collect(request) → response`; it validates and redacts the batch server-side
+(`mapAndRedact`) and answers only after `deliver` has run.
 
 ```ts
-import { collectorStartData, createCollectorHandler } from '@wl/observability/collector'
+import { createCollector, createSsmSecretLoader } from '@wl/observability/collector'
 
-const ctx = kit.context(import.meta.url)
-
-export const awsLambdaHandler = kit.raw(
-  ctx,
-  createCollectorHandler({
-    allowedServices: ['web-app'],
-    allowedDimensionKeys: ['region'],
-    ipHashSalt: process.env['OBS_IP_HASH_SALT'] || undefined,
-    originSecrets: [current, previous].filter(Boolean),
-    originSecretHeader: 'x-origin-verify',
-    metrics: ctx.obs.metrics,
-    logError: (error) => kit.logLambdaError(ctx, error),
-  }),
-  collectorStartData,
-)
+const collect = createCollector({
+  allowedServices: ['web-app'],
+  allowedDimensionKeys: ['region'],
+  ipHashSalt: createSsmSecretLoader({ parameterName: '/acme/observability/ip_hash_salt', region }),
+  deliver,
+  maxEventsPerPayload: 500,
+  maxDeliveredBytesPerRequest: 512 * 1024,
+})
 ```
 
-- Options, all required (the package reads no env):
+- Options (the package reads no env; only `maxEventsPerPayload` has a default, 5000):
   - `allowedServices` — frontend `service` names accepted; any other refuses the envelope (400).
   - `allowedDimensionKeys` — low-cardinality metric keys kept in the indexed `dimensions` map; the rest
     goes to `metadata`.
-  - `ipHashSalt` — salt of `ipHash` (salted SHA-256 of the viewer IP, 16 hex). `undefined` = no `ipHash`.
-  - `originSecrets` — the current secret and, during a rotation, the previous one. Empty = every request is 403.
-  - `originSecretHeader` — the header CloudFront adds with the secret.
-  - `metrics`, `logError` — the controller's `ctx.obs.metrics` and `kit.logLambdaError`.
-- Order of checks: origin secret (403, counter `observability.collector.origin_rejected`) → `OPTIONS`
-  (204) → not `POST` (405) → body over 256 KB (413) → base64 → `JSON.parse` (400) → refused envelope
-  (400) → 202. A throw is a fixed 500 body. Every response has `Access-Control-Allow-Origin: *` and no
+  - `ipHashSalt` — async salt of `ipHash` (salted SHA-256 of the viewer IP, 16 hex). `undefined` = no
+    `ipHash`. `createSsmSecretLoader` reads a SecureString once per process, shares the in-flight read,
+    retries after a failure and gives up after `timeoutMs` (3000).
+  - `deliver` — `(records) → { delivered, failed }`, never throws.
+  - `maxEventsPerPayload`, `maxDeliveredBytesPerRequest` — protect the shared stream: the envelope
+    context is copied into every record, so the output is about 12× the input in the worst case. Records
+    past the byte budget are not delivered and count as rejected (`line.budgetCut`).
+- Order of checks: `OPTIONS` (204) → not `POST` (405) → `bodyTooLarge` (413) → `JSON.parse` (400) →
+  refused envelope (400) → deliver → 202 `{ accepted, rejected }`. A failed delivery is still 202. A throw
+  is a fixed 500 body. Every response has `Access-Control-Allow-Origin: *` and no
   `Access-Control-Allow-Credentials`.
-- Wrap it in `kit.raw(ctx, handler, collectorStartData)`: the kit hands over the span and the collector's
-  counters, and `collectorStartData` writes `data.secFetchMode` (closed set) on the `Request start` line.
-- CloudFront requirements:
-  - A custom origin header with the secret. The secret does not limit access — the CloudFront path is
-    public. It makes `CloudFront-Viewer-Address` and `User-Agent` trustworthy: without it a direct call
-    to the raw Function URL could forge the `ipHash` input.
-  - An origin request policy that forwards `CloudFront-Viewer-Address` (the viewer IP; `sourceIp` of
-    the event is the edge, never used), `User-Agent` (for `uaFamily`), `Origin`, `Content-Type` and
-    `Sec-Fetch-Mode`.
+- `ipHash` comes from `CloudFront-Viewer-Address` only. `Sec-Fetch-Mode` and `Sec-Fetch-Site` are
+  normalized to closed sets (`absent` when missing) and written as server keys into `logs.context`,
+  `metrics.metadata` and `interactions.metadata` (`context['secfetchmode']` at rest).
+- `response.line` holds the request facts for the request line; no IP, user agent or body.
 - CORS: the SDK sends `text/plain`, so `sendBeacon` goes out in `no-cors` mode and the fetch fallback is
   `credentials: 'omit'`; `*` is enough for both (`src/web/transport/beacon.ts`).
 

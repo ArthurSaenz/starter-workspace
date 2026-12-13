@@ -3,8 +3,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { CollectorPayload, FrontendEvent, InteractionRecord, LogRecord, MetricRecord } from '../../node/index.js'
+import { toAtRestRecord } from '../../node/index.js'
 import { mapAndRedact } from '../map-and-redact.js'
 import type { MapAndRedactResult, RedactionInput } from '../map-and-redact.js'
+import { SEC_FETCH_ABSENT } from '../sec-fetch.js'
 
 // The collector now shape-validates `eventId` as a UUID (F-24), so a human-readable literal like
 // 'evt-log-1' would be rejected outright. `uid` deterministically maps a readable label onto a
@@ -30,12 +32,20 @@ const ALLOWED_DIMENSION_KEYS = ['region']
 // The salt is an option now, not an env var; the cases keep their set-up by assigning this instead.
 let ipHashSalt: string | undefined
 
-const collect = (payload: CollectorPayload, redaction: RedactionInput): MapAndRedactResult => {
-  return mapAndRedact(payload, redaction, {
-    allowedServices: ALLOWED_SERVICES,
-    allowedDimensionKeys: ALLOWED_DIMENSION_KEYS,
-    ipHashSalt,
-  })
+// The request's Sec-Fetch facts default to "no header", which is what every pre-existing case sent.
+type RedactionArgument = Omit<RedactionInput, 'secFetchMode' | 'secFetchSite'> &
+  Partial<Pick<RedactionInput, 'secFetchMode' | 'secFetchSite'>>
+
+const collect = (payload: CollectorPayload, redaction: RedactionArgument): MapAndRedactResult => {
+  return mapAndRedact(
+    payload,
+    { secFetchMode: SEC_FETCH_ABSENT, secFetchSite: SEC_FETCH_ABSENT, ...redaction },
+    {
+      allowedServices: ALLOWED_SERVICES,
+      allowedDimensionKeys: ALLOWED_DIMENSION_KEYS,
+      ipHashSalt,
+    },
+  )
 }
 
 const RAW_UA =
@@ -827,6 +837,8 @@ describe('mapAndRedact', () => {
         url: 'https://example.com/flights',
         ipHash: expect.any(String),
         uaFamily: 'Chrome/macOS',
+        secFetchMode: 'absent',
+        secFetchSite: 'absent',
       },
     })
   })
@@ -858,6 +870,8 @@ describe('mapAndRedact', () => {
         url: 'https://example.com/flights',
         ipHash: expect.any(String),
         uaFamily: 'Chrome/macOS',
+        secFetchMode: 'absent',
+        secFetchSite: 'absent',
       },
     })
   })
@@ -1663,4 +1677,126 @@ describe('mapAndRedact — metric unit is a closed set', () => {
       expect((records[0] as MetricRecord).unit).toBe('1')
     },
   )
+})
+
+describe('mapAndRedact — Sec-Fetch-Mode and Sec-Fetch-Site are server keys in every record map', () => {
+  const SEC_FETCH = { secFetchMode: 'no-cors', secFetchSite: 'cross-site' } as const
+
+  const mapsOf = (records: MapAndRedactResult['records']): Array<Record<string, string>> => {
+    return records.map((record) => {
+      if (record.signal === 'logs') {
+        return (record as LogRecord).context as Record<string, string>
+      }
+
+      return (record as MetricRecord | InteractionRecord).metadata as Record<string, string>
+    })
+  }
+
+  it('writes both keys into logs.context, metrics.metadata and interactions.metadata', () => {
+    const { records } = collect(buildPayload([logEvent, metricEvent, eventsEvent]), {
+      sourceIp: RAW_IP,
+      userAgent: RAW_UA,
+      ...SEC_FETCH,
+    })
+
+    expect(
+      records.map((record) => {
+        return record.signal
+      }),
+    ).toEqual(['logs', 'metrics', 'interactions'])
+
+    for (const map of mapsOf(records)) {
+      expect(map).toMatchObject(SEC_FETCH)
+    }
+  })
+
+  it('adds interactions.metadata even when the client sent none', () => {
+    const bare: FrontendEvent = { ...eventsEvent, payload: { ...eventsEvent.payload, metadata: undefined } }
+
+    const { records } = collect(buildPayload([bare]), { sourceIp: RAW_IP, userAgent: RAW_UA, ...SEC_FETCH })
+
+    expect((records[0] as InteractionRecord).metadata).toEqual(SEC_FETCH)
+  })
+
+  it('keeps the server value over a forged client key of the same name', () => {
+    const forgedLog: FrontendEvent = {
+      ...logEvent,
+      payload: { ...logEvent.payload, context: { secFetchMode: 'forged', secFetchSite: 'forged' } },
+    }
+
+    const forgedMetric: FrontendEvent = {
+      ...metricEvent,
+      payload: { ...metricEvent.payload, metadata: { secFetchMode: 'forged' } },
+    }
+
+    const forgedInteraction: FrontendEvent = {
+      ...eventsEvent,
+      payload: { ...eventsEvent.payload, metadata: { secFetchMode: 'forged', secFetchSite: 'forged' } },
+    }
+
+    const { records } = collect(buildPayload([forgedLog, forgedMetric, forgedInteraction]), {
+      sourceIp: RAW_IP,
+      userAgent: RAW_UA,
+      ...SEC_FETCH,
+    })
+
+    expect(records).toHaveLength(3)
+
+    for (const map of mapsOf(records)) {
+      expect(map).toMatchObject(SEC_FETCH)
+    }
+
+    expect(JSON.stringify(records)).not.toContain('forged')
+  })
+
+  // `toFlatStringMap` skips an `undefined` leaf before its shadowing check, and the at-rest map keys are
+  // lower-cased: without a real `absent` value a re-cased client key would survive as `secfetchmode`.
+  it('stores absent at rest when the headers are missing, whatever case the client key uses', () => {
+    const forgedLog: FrontendEvent = {
+      ...logEvent,
+      payload: { ...logEvent.payload, context: { SecFetchMode: 'no-cors', SECFETCHSITE: 'same-origin' } },
+    }
+
+    const forgedMetric: FrontendEvent = {
+      ...metricEvent,
+      payload: { ...metricEvent.payload, metadata: { SecFetchMode: 'no-cors', SECFETCHSITE: 'same-origin' } },
+    }
+
+    const forgedInteraction: FrontendEvent = {
+      ...eventsEvent,
+      payload: { ...eventsEvent.payload, metadata: { SecFetchMode: 'no-cors', SECFETCHSITE: 'same-origin' } },
+    }
+
+    const { records } = collect(buildPayload([forgedLog, forgedMetric, forgedInteraction]), {
+      sourceIp: RAW_IP,
+      userAgent: RAW_UA,
+    })
+
+    const atRest = records.map((record) => {
+      return toAtRestRecord(record)
+    })
+
+    expect(atRest).toHaveLength(3)
+
+    for (const map of mapsOf(atRest)) {
+      expect(map['secfetchmode']).toBe('absent')
+      expect(map['secfetchsite']).toBe('absent')
+    }
+  })
+
+  it('caps the events of one payload at the maxEventsPerPayload option and counts the rest rejected', () => {
+    const { records, rejected } = mapAndRedact(
+      buildPayload(uniqueLogEvents(12)),
+      { sourceIp: RAW_IP, userAgent: RAW_UA, ...SEC_FETCH },
+      {
+        allowedServices: ALLOWED_SERVICES,
+        allowedDimensionKeys: ALLOWED_DIMENSION_KEYS,
+        ipHashSalt,
+        maxEventsPerPayload: 10,
+      },
+    )
+
+    expect(records).toHaveLength(10)
+    expect(rejected).toBe(2)
+  })
 })

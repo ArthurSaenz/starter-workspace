@@ -1,12 +1,27 @@
-/** Collector subpath barrel, separate from `./node` — keeps `bowser` out of every other Lambda's cold start. */
+/** Collector subpath barrel, separate from `./node` — keeps `bowser` and the AWS SDK out of every other Lambda's cold start. */
 
-export { type CollectorHandler, type CollectorHandlerOptions, createCollectorHandler } from './handler.js'
+export {
+  type Collect,
+  type CollectorOptions,
+  type CollectorRequest,
+  type CollectorRequestLine,
+  type CollectorResponse,
+  createCollector,
+  type DeliverRecords,
+  type DeliveryResult,
+} from './collect.js'
 export {
   mapAndRedact,
   type MapAndRedactOptions,
   type MapAndRedactResult,
   type RedactionInput,
 } from './map-and-redact.js'
-export { isOriginSecretValid } from './origin-secret.js'
-export { collectorStartData } from './request-start-data.js'
+export {
+  normalizeSecFetchMode,
+  normalizeSecFetchSite,
+  SEC_FETCH_ABSENT,
+  type SecFetchMode,
+  type SecFetchSite,
+} from './sec-fetch.js'
+export { createSsmSecretLoader, type SsmClientLike, type SsmSecretLoaderOptions } from './ssm-secret.js'
 export { getViewerIp } from './viewer-ip.js'

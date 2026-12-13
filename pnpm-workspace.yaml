@@ -38,6 +38,8 @@ packageExtensions:
 catalog:
   '@ag-ui/client': 1.0.5
   '@aws-lambda-powertools/logger': ^2.36.0
+  '@aws-sdk/client-firehose': ^3.1152.0
+  '@aws-sdk/client-ssm': ^3.1152.0
   '@langchain/core': ^1.5.2
   '@langchain/langgraph': ^1.7.7
   '@playwright/test': ^1.59.1

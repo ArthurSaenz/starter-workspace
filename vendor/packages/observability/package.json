@@ -35,6 +35,8 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/logger": "catalog:",
+    "@aws-sdk/client-firehose": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
     "bowser": "catalog:",
     "web-vitals": "catalog:"
   },

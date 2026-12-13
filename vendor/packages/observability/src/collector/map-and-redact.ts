@@ -25,6 +25,7 @@ import {
   redactClientMap,
   redactErrorDetails,
 } from './redaction.js'
+import type { SecFetchMode, SecFetchSite } from './sec-fetch.js'
 import {
   VALID_ORIGINS,
   isLakeInt,
@@ -43,11 +44,14 @@ const MIN_CLIENT_SAMPLE_RATE = 0.02
 
 // Server-side abuse ceiling — the SDK's client-side cap binds nothing on a public endpoint; shed
 // events are COUNTED into `rejected`, never dropped.
-const MAX_EVENTS_PER_PAYLOAD = 5_000
+const DEFAULT_MAX_EVENTS_PER_PAYLOAD = 5_000
 
 export interface RedactionInput {
   sourceIp: string | undefined
   userAgent: string | undefined
+  /** Normalized (`sec-fetch.ts`): always a value, so the server key shadows a client key of any case. */
+  secFetchMode: SecFetchMode
+  secFetchSite: SecFetchSite
 }
 
 /** Project-owned values: the package holds no defaults, so a missing one is a type error, not a silent fallback. */
@@ -58,6 +62,8 @@ export interface MapAndRedactOptions {
   allowedDimensionKeys: readonly string[]
   /** `undefined` or empty omits `ipHash` (fail closed). */
   ipHashSalt: string | undefined
+  /** Default 5000. The envelope context is copied into every record, so this bounds the output too. */
+  maxEventsPerPayload?: number
 }
 
 export interface MapAndRedactResult {
@@ -80,7 +86,7 @@ export const mapAndRedact = (
 ): MapAndRedactResult => {
   const allEvents = Array.isArray(payload?.events) ? payload.events : []
   // Shed BEFORE any mapping work so an oversized payload costs O(ceiling) rather than O(payload).
-  const events = allEvents.slice(0, MAX_EVENTS_PER_PAYLOAD)
+  const events = allEvents.slice(0, options.maxEventsPerPayload ?? DEFAULT_MAX_EVENTS_PER_PAYLOAD)
   const shed = allEvents.length - events.length
 
   // Both, not either: `isServiceSegment` is the at-rest charset guard, the allow-list is the identity check.
@@ -107,7 +113,12 @@ export const mapAndRedact = (
     url: stripUrlQuery(payload.context?.url),
     ipHash: hashIp(redaction.sourceIp, options.ipHashSalt),
     uaFamily: coarsenUserAgent(redaction.userAgent),
+    secFetchMode: redaction.secFetchMode,
+    secFetchSite: redaction.secFetchSite,
   }
+
+  // `interactions.metadata` never got `redactedContext`, so the two request facts are folded in alone.
+  const secFetchFold = { secFetchMode: redaction.secFetchMode, secFetchSite: redaction.secFetchSite }
 
   // OTel resource `service.version` for web-origin logs/metrics/events: the backend facade reads it from
   // `OTEL_RESOURCE_ATTRIBUTES`, the browser has no such env, so the deploy axis is the envelope's
@@ -312,7 +323,7 @@ export const mapAndRedact = (
         ...(isSpanId(spanId) ? { spanId } : {}),
         ...(typeof route === 'string' ? { route: stripUrlQuery(route) } : {}),
         ...(attributes ? { attributes: toFlatStringMap(redactClientMap(attributes)) } : {}),
-        ...(metadata ? { metadata: toFlatStringMap(redactClientMap(metadata)) } : {}),
+        metadata: toFlatStringMap({ ...redactClientMap(metadata), ...secFetchFold }),
         ...serviceVersionFold,
         // Spread `base` LAST so a caller cannot override the server-stamped envelope.
         ...base,

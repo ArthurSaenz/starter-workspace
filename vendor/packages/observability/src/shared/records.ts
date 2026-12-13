@@ -96,10 +96,6 @@ export const INTERNAL_METRIC = {
   /** Not loss: the body reached the receiver's socket, only its ack missed the deadline. */
   HandoverUnacked: 'observability.handover.unacked',
   HandoverRejected: 'observability.handover.rejected',
-  CollectorRejected: 'observability.collector.rejected',
-  CollectorDeliveryFailed: 'observability.collector.delivery_failed',
-  /** A request without a valid origin secret: it did not come through the project's CloudFront. */
-  CollectorOriginRejected: 'observability.collector.origin_rejected',
   /** Spans the OTel layer closed before the facade registered its sink (e.g. top-level I/O at module load). */
   OtelPreSinkDropped: 'observability.otel.presink_dropped',
   /** Leaf spans the per-invocation span budget dropped; dims `{ reason, span }`. */
