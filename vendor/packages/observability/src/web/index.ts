@@ -1,4 +1,5 @@
 /** Public browser entry (`./web`); `initObservability()` wires capture internally and returns the SDK. One page-view = one `viewId` + one `traceId`, re-minted together by `startView()`. */
+import { DEFAULT_CONTEXT_DENY_LIST, DENIED, hasDeniedKey, toDenyKeySet } from '../shared/deny-keys.js'
 import { TRACEPARENT_HEADER } from '../shared/records.js'
 import type {
   FrontendEvent,
@@ -54,30 +55,32 @@ const capPayloadSize = (item: FrontendEvent): FrontendEvent => {
   return { ...item, payload }
 }
 
-/** Scrubs metric dimension values before they leave the tab; the collector re-scrubs and owns key allow-listing. */
-const scrubDimensions = (dimensions: MetricDimensions): MetricDimensions => {
+/** The context deny rules for a flat string map: a denied key leaves the tab as `[denied]`, every other value is scrubbed. */
+const redactStringValue = (key: string, value: string, personDeny: ReadonlySet<string>): string => {
+  return hasDeniedKey(key, personDeny) ? DENIED : scrubText(value)
+}
+
+/** Redacts metric dimensions before they leave the tab; the collector re-redacts and owns key allow-listing. */
+const scrubDimensions = (dimensions: MetricDimensions, personDeny: ReadonlySet<string>): MetricDimensions => {
   const scrubbed: MetricDimensions = {}
 
   for (const [key, value] of Object.entries(dimensions)) {
-    if (value !== undefined) scrubbed[key] = scrubText(value)
+    if (value !== undefined) scrubbed[key] = redactStringValue(key, value, personDeny)
   }
 
   return scrubbed
 }
 
-/** Scrubs caller-supplied `trackInteraction` attribute/metadata values, which reach the collector as free-form strings. */
-const scrubStringMap = (map: Record<string, string>): Record<string, string> => {
+/** Redacts caller-supplied `trackInteraction` attributes/metadata, which reach the collector as free-form strings. */
+const scrubStringMap = (map: Record<string, string>, personDeny: ReadonlySet<string>): Record<string, string> => {
   const scrubbed: Record<string, string> = {}
 
   for (const [key, value] of Object.entries(map)) {
-    scrubbed[key] = scrubText(value)
+    scrubbed[key] = redactStringValue(key, value, personDeny)
   }
 
   return scrubbed
 }
-
-// Keys the SDK itself attaches to errors (error boundary, global handlers): not the app's job to allow-list.
-const SDK_CONTEXT_KEYS = ['componentStack', 'source', 'filename', 'lineno', 'colno']
 
 // Teardown of the previously-built instance; re-run on re-init to keep HMR / remount idempotent.
 let disposeActive: (() => void) | undefined
@@ -140,7 +143,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
     // Derived ONCE: the gate below and the stamp on every emitted record must be the same number,
     // or the stamp is a wrong denominator that reads as authoritative.
     const logRate = config.sampleRate ?? 1
-    const allowList = [...SDK_CONTEXT_KEYS, ...(config.redactionAllowList ?? [])]
+    const personDeny = toDenyKeySet(config.redactionDenyList ?? DEFAULT_CONTEXT_DENY_LIST)
 
     // Local to this tab: gates log/metric beacons only, never the outbound traceparent flag (see trace.ts).
     const sampled = hasSampledFlag(logRate)
@@ -190,7 +193,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
 
     const log: IObservabilityWeb['log'] = swallowErrors((level, message, context) => {
       if (!sampled) return
-      const redacted = redactContext(context, allowList)
+      const redacted = redactContext(context, personDeny)
 
       enqueue(
         'logs',
@@ -209,7 +212,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
           value,
           unit,
           kind,
-          ...(dimensions ? { dimensions: scrubDimensions(dimensions) } : {}),
+          ...(dimensions ? { dimensions: scrubDimensions(dimensions, personDeny) } : {}),
         },
         undefined,
         logRate,
@@ -224,7 +227,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
 
       if (!isEmitted) return
 
-      const redacted = redactContext(context, allowList)
+      const redacted = redactContext(context, personDeny)
       const message = scrubText(error.message)
       const trail = breadcrumbs.tail()
 
@@ -255,8 +258,8 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
           interactionType,
           name,
           ...(route ? { route } : {}),
-          ...(options?.attributes ? { attributes: scrubStringMap(options.attributes) } : {}),
-          ...(options?.metadata ? { metadata: scrubStringMap(options.metadata) } : {}),
+          ...(options?.attributes ? { attributes: scrubStringMap(options.attributes, personDeny) } : {}),
+          ...(options?.metadata ? { metadata: scrubStringMap(options.metadata, personDeny) } : {}),
         },
         undefined,
         logRate,
@@ -325,7 +328,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
   }
 }
 
-export { TRACEPARENT_HEADER }
+export { DEFAULT_CONTEXT_DENY_LIST, TRACEPARENT_HEADER }
 
 export type {
   CollectorPayload,

@@ -1,70 +1,13 @@
 // Backend adapter over the ONE copy of the PII rules in `../shared/redact.js`. Every regex, the Luhn
 // gate and the URL-path scrubber live there; what remains here is the backend-only object walk —
-// hostile-payload hardening (sparse arrays, throwing getters, `__proto__`) and the deny-list, none of
-// which the browser tier has or wants.
+// hostile-payload hardening (sparse arrays, throwing getters, `__proto__`), which the browser tier
+// does not have or want. The key deny rules live in `../shared/deny-keys.js`, shared with the browser.
+import { DENIED, hasDeniedKey, toDenyKeySet } from '../shared/deny-keys.js'
 import { scrubNumericLeaf, scrubText, stripUrlQuery as stripUrlQueryStrict } from '../shared/redact.js'
 import { toSafeError, toText } from './safe-error.js'
 
+export { hasDeniedKey, toDenyKeySet } from '../shared/deny-keys.js'
 export { scrubText } from '../shared/redact.js'
-
-/** "This KEY is denied" — distinct from `[redacted]`, which means the VALUE matched a pattern. */
-const DENIED = '[denied]'
-
-// Substring match on the normalised key: credential keys come in endless spellings (`x-api-token`,
-// `creditCardToken`, `strPassword`), and a miss puts a live secret in the lake.
-const CREDENTIAL_KEY_FRAGMENTS = [
-  'secret',
-  'token',
-  'password',
-  'passwd',
-  'apikey',
-  'signature',
-  'credential',
-  'cvv',
-  'cvc',
-  'authorization',
-  'cookie',
-  'sessionid',
-  'privatekey',
-  'accesskey',
-  'bearer',
-] as const
-
-// Too short to be fragments: `pin` would blank `shipping` and `mapping`.
-const CREDENTIAL_EXACT_KEYS = new Set(['pin', 'otp'])
-// Pagination and accounting keys that the substring rule would otherwise blank.
-const CREDENTIAL_KEY_EXCEPTIONS = new Set(['tokencount', 'pagetoken', 'nexttoken', 'tokentype'])
-const KEY_SEPARATORS = /[_-]/g
-
-const normaliseKey = (key: string): string => {
-  return key.toLowerCase().replace(KEY_SEPARATORS, '')
-}
-
-export const toDenyKeySet = (keys: readonly string[]): ReadonlySet<string> => {
-  return new Set(keys.map(normaliseKey))
-}
-
-/**
- * The one key classifier for lake context and payload. Both classes compare the key lower-cased and
- * without `_`/`-`, so `card_number` meets `cardNumber`. Person/payment class: an exact name from
- * `personDeny` (built by `toDenyKeySet`). Credential class: an exact short name, or a fragment minus the
- * exact exceptions; it has no opt-out, because no caller has a reason to log a secret.
- */
-export const hasDeniedKey = (key: string, personDeny: ReadonlySet<string>): boolean => {
-  const normalised = normaliseKey(key)
-
-  if (personDeny.has(normalised) || CREDENTIAL_EXACT_KEYS.has(normalised)) {
-    return true
-  }
-
-  if (CREDENTIAL_KEY_EXCEPTIONS.has(normalised)) {
-    return false
-  }
-
-  return CREDENTIAL_KEY_FRAGMENTS.some((fragment) => {
-    return normalised.includes(fragment)
-  })
-}
 
 /** Backend call sites pass an optional URL (`payload.context?.url`), so absent stays absent. */
 export const stripUrlQuery = (url?: string): string | undefined => {

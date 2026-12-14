@@ -237,8 +237,12 @@ export interface ObservabilityWebConfig {
   /** The SDK mints `sessionId` itself, so call sites never supply it. */
   context: Omit<FrontendContext, 'sessionId'>
   sampleRate?: number
-  /** Context keys callers may attach on top of the SDK's own; anything else is dropped before it leaves the tab. */
-  redactionAllowList?: string[]
+  /**
+   * Person/payment key names, matched exactly (ignoring case, `_`, `-`) at ANY depth; a denied key leaves the
+   * tab as `[denied]`. Defaults to `DEFAULT_CONTEXT_DENY_LIST`, the backend logger's list; `[]` turns the
+   * names off, never the credential class. Use SPECIFIC compound names — `name`/`id` blank everything.
+   */
+  redactionDenyList?: readonly string[]
   /** `false` returns the inert SDK: no listeners, no beacons. Off wherever the collector has no lake behind it. */
   enabled?: boolean
 }

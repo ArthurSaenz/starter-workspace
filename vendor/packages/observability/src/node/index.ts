@@ -47,7 +47,7 @@ export type {
   SdkPersistentKey,
   SdkPersistentKeys,
 } from './logger-contract.js'
-export { BufferedLogger, SDK_CONTEXT_KEYS } from './logger.js'
+export { BufferedLogger, DEFAULT_CONTEXT_DENY_LIST, SDK_CONTEXT_KEYS } from './logger.js'
 export { installOtelTracerHook } from './otel-bootstrap.js'
 export {
   type CachedModeResolver,

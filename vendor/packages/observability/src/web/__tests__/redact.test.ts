@@ -1,58 +1,63 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_CONTEXT_DENY_LIST, toDenyKeySet } from '../../shared/deny-keys.js'
 import { redactContext, scrubText, stripUrlQuery } from '../redact.js'
 
 describe('redactContext', () => {
+  const personDeny = toDenyKeySet(DEFAULT_CONTEXT_DENY_LIST)
+
   it('returns undefined when no context is given', () => {
-    expect(redactContext(undefined, ['a'])).toBeUndefined()
+    expect(redactContext(undefined, personDeny)).toBeUndefined()
   })
 
-  it('fails closed: no allow-list drops everything', () => {
-    expect(redactContext({ a: 1, b: 2 })).toEqual({})
-    expect(redactContext({ a: 1 }, [])).toEqual({})
-  })
-
-  it('keeps only allow-listed keys', () => {
-    expect(redactContext({ dealType: 'RoundTrip', email: 'x@y.z', ssn: '123' }, ['dealType'])).toEqual({
+  it('keeps keys that are not denied', () => {
+    expect(redactContext({ dealType: 'RoundTrip', count: 3, ok: true }, personDeny)).toEqual({
       dealType: 'RoundTrip',
+      count: 3,
+      ok: true,
     })
   })
 
-  it('drops non-listed keys even when the allow-list references absent keys', () => {
-    expect(redactContext({ a: 1 }, ['b', 'c'])).toEqual({})
-  })
-
-  it('deep-scrubs PII nested inside a surviving allow-listed value', () => {
-    expect(redactContext({ user: { email: 'a@b.com' } }, ['user'])).toEqual({
-      user: { email: '[email]' },
+  it('denies a person key by exact name, ignoring case and separators', () => {
+    expect(redactContext({ first_name: 'Dana', LastName: 'Levi', dealType: 'x' }, personDeny)).toEqual({
+      first_name: '[denied]',
+      LastName: '[denied]',
+      dealType: 'x',
     })
   })
 
-  it('deep-scrubs PII inside nested arrays of a surviving value', () => {
-    expect(redactContext({ people: [{ email: 'a@b.com' }, 'c@d.io'] }, ['people'])).toEqual({
-      people: [{ email: '[email]' }, '[email]'],
+  it('denies a credential key by fragment even with an empty person list', () => {
+    expect(redactContext({ xApiToken: 'abc', userPassword: 'p', tokenCount: 3 }, toDenyKeySet([]))).toEqual({
+      xApiToken: '[denied]',
+      userPassword: '[denied]',
+      tokenCount: 3,
     })
   })
 
-  it('scrubs a surviving top-level string value', () => {
-    expect(redactContext({ note: 'contact a@b.com' }, ['note'])).toEqual({ note: 'contact [email]' })
+  it('denies a key at any depth, inside objects and arrays', () => {
+    expect(redactContext({ data: { order: [{ passport: 'A1', productId: 7 }] } }, personDeny)).toEqual({
+      data: { order: [{ passport: '[denied]', productId: 7 }] },
+    })
   })
 
-  it('leaves non-string primitives on surviving values untouched', () => {
-    expect(redactContext({ count: 3, ok: true }, ['count', 'ok'])).toEqual({ count: 3, ok: true })
+  it('deep-scrubs PII in the values that survive', () => {
+    expect(redactContext({ note: 'contact a@b.com', people: [{ mail: 'c@d.io' }] }, personDeny)).toEqual({
+      note: 'contact [email]',
+      people: [{ mail: '[email]' }],
+    })
   })
 
-  it('does not loop forever on a cyclic surviving value', () => {
+  it('does not loop forever on a cyclic value', () => {
     interface Cyclic {
-      email: string
+      note: string
       self?: unknown
     }
-    const cyclic: Cyclic = { email: 'a@b.com' }
+    const cyclic: Cyclic = { note: 'a@b.com' }
 
     cyclic.self = cyclic
 
-    expect(redactContext({ node: cyclic }, ['node'])).toEqual({
-      node: { email: '[email]', self: '[redacted]' },
+    expect(redactContext({ node: cyclic }, personDeny)).toEqual({
+      node: { note: '[email]', self: '[redacted]' },
     })
   })
 })

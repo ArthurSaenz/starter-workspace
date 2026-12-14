@@ -370,6 +370,18 @@ describe('startView — page-view re-mint + emit-time attribution', () => {
     expect(payload?.dimensions?.region).toBe('eu-west-1')
     expect(payload?.dimensions?.contact).toBe('[email]')
   })
+
+  it('denies person and credential keys in metric dimensions before they leave the tab', async () => {
+    const { initObservability } = await import('../index.js')
+
+    const sdk = initObservability(config)
+
+    sdk.metric('thing', '1', 'counter', 1, { region: 'eu-west-1', email: 'carol@example.com', apiKey: 'k' })
+
+    const payload = eventsOf('metrics')[0]?.payload as { dimensions?: Record<string, string> } | undefined
+
+    expect(payload?.dimensions).toEqual({ region: 'eu-west-1', email: '[denied]', apiKey: '[denied]' })
+  })
 })
 
 describe('trackInteraction / startView — SSR inert path', () => {
@@ -525,16 +537,32 @@ describe('captureError — context allow-list reaches the enqueued payload', () 
     })
   })
 
-  it('keeps app allow-listed keys and drops the rest', async () => {
+  it('denies the backend default keys and scrubs the rest', async () => {
     const { initObservability } = await import('../index.js')
-    const sdk = initObservability({ ...config, redactionAllowList: ['section'] })
+    const sdk = initObservability(config)
 
-    sdk.captureError(new Error('boom'), { section: 'checkout', card: '4111111111111111' })
+    sdk.captureError(new Error('boom'), {
+      section: 'checkout',
+      card: '4111111111111111',
+      passengers: [{ name: 'Dana' }],
+      authToken: 'abc',
+    })
 
-    const context = contextOfLastError()
+    expect(contextOfLastError()).toMatchObject({
+      section: 'checkout',
+      card: '[redacted]',
+      passengers: '[denied]',
+      authToken: '[denied]',
+    })
+  })
 
-    expect(context).toMatchObject({ section: 'checkout' })
-    expect(context).not.toHaveProperty('card')
+  it('denies the app redactionDenyList keys on top of the credential class', async () => {
+    const { initObservability } = await import('../index.js')
+    const sdk = initObservability({ ...config, redactionDenyList: ['payload'] })
+
+    sdk.captureError(new Error('boom'), { payload: { a: 1 }, passengers: 'x', apiKey: 'k' })
+
+    expect(contextOfLastError()).toMatchObject({ payload: '[denied]', passengers: 'x', apiKey: '[denied]' })
   })
 
   it('normalizes a non-Error throwable once, inside captureError', async () => {
@@ -628,7 +656,7 @@ describe('public methods — never throw after init', () => {
   it('swallows a BigInt or a throwing toJSON in a context, and keeps emitting afterwards', async () => {
     const { initObservability } = await import('../index.js')
 
-    const sdk = initObservability({ ...config, redactionAllowList: ['feature'] })
+    const sdk = initObservability(config)
 
     const hostile = {
       toJSON: () => {
@@ -693,12 +721,32 @@ describe('trackInteraction — attribute/metadata scrubbing', () => {
     const sdk = initObservability(config)
 
     push.mockClear()
-    sdk.trackInteraction('custom', 'x', { attributes: { email: 'a@b.com' } })
+    sdk.trackInteraction('custom', 'x', { attributes: { contact: 'a@b.com' } })
 
     const [event] = eventsOf('interactions')
-    const payload = event?.payload as { attributes?: { email?: string } } | undefined
+    const payload = event?.payload as { attributes?: { contact?: string } } | undefined
 
-    expect(payload?.attributes?.email).toBe('[email]')
+    expect(payload?.attributes?.contact).toBe('[email]')
+  })
+
+  it('denies person and credential keys in trackInteraction attributes and metadata', async () => {
+    const { initObservability } = await import('../index.js')
+
+    const sdk = initObservability(config)
+
+    push.mockClear()
+    sdk.trackInteraction('custom', 'x', {
+      attributes: { firstName: 'Dana', plan: 'gold' },
+      metadata: { sessionToken: 'abc', note: 'ok' },
+    })
+
+    const [event] = eventsOf('interactions')
+
+    const payload = event?.payload as
+      { attributes?: Record<string, string>; metadata?: Record<string, string> } | undefined
+
+    expect(payload?.attributes).toEqual({ firstName: '[denied]', plan: 'gold' })
+    expect(payload?.metadata).toEqual({ sessionToken: '[denied]', note: 'ok' })
   })
 
   it('scrubs PII from trackInteraction metadata values too', async () => {

@@ -1,8 +1,9 @@
 import Bowser from 'bowser'
 import { createHash } from 'node:crypto'
 
-import { redactContext, scrubText } from '../node/index.js'
+import { DEFAULT_CONTEXT_DENY_LIST, redactContext, scrubText } from '../node/index.js'
 import type { LogErrorDetails } from '../node/index.js'
+import { DENIED, hasDeniedKey, toDenyKeySet } from '../shared/deny-keys.js'
 
 /**
  * Cap on a client-supplied scalar identity field (`release`, `sessionId`, `method`, …). Each was a
@@ -130,14 +131,25 @@ export const coerceEventName = (name: unknown): string | undefined => {
   return scrubText(name).slice(0, MAX_EVENT_NAME_LENGTH).replace(EVENT_NAME_INVALID_CHAR, EVENT_NAME_REPLACEMENT)
 }
 
-// Deep-scrub a client-supplied map for PII in its string leaves; never trust client-side redaction.
-// Keys are kept (the server cannot know which the caller legitimately allow-listed) and scrubbed.
+// Never trust client-side redaction: a raw POST skips the browser SDK. The map meets the backend deny
+// rules (a denied key becomes `[denied]` at any depth), its string leaves are scrubbed, its keys bounded.
 export const redactClientMap = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object') {
     return {}
   }
 
-  return withSafeMapKeys(redactContext(value as Record<string, unknown>))
+  return withSafeMapKeys(redactContext(value as Record<string, unknown>, undefined, DEFAULT_CONTEXT_DENY_LIST))
+}
+
+const DEFAULT_PERSON_DENY_SET = toDenyKeySet(DEFAULT_CONTEXT_DENY_LIST)
+
+/** Same deny rules as `redactClientMap`: a raw POST can put a person or credential key in a dimension too. */
+const redactDimensionValue = (key: string, value: unknown): string => {
+  if (hasDeniedKey(key, DEFAULT_PERSON_DENY_SET)) {
+    return DENIED
+  }
+
+  return scrubText(typeof value === 'string' ? value : String(value))
 }
 
 // `allowedKeys`: the server-owned allow-list of LOW-cardinality keys allowed to stay in the INDEXED
@@ -156,7 +168,7 @@ export const partitionDimensions = (
         continue
       }
 
-      const scrubbed = scrubText(typeof value === 'string' ? value : String(value))
+      const scrubbed = redactDimensionValue(key, value)
 
       if (allowedKeys.includes(key)) {
         dimensions[key] = scrubbed

@@ -466,7 +466,7 @@ describe('mapAndRedact', () => {
       payload: {
         level: 'ERROR',
         message: 'boom',
-        context: { customer: { profile: { email: 'bob@example.com' }, tier: 'gold' } },
+        context: { customer: { profile: { contact: 'bob@example.com' }, tier: 'gold' } },
       },
     }
 
@@ -477,9 +477,9 @@ describe('mapAndRedact', () => {
 
     expect(typeof rawCustomer).toBe('string')
     expect(rawCustomer).not.toContain('bob@example.com')
-    const customer = JSON.parse(rawCustomer as string) as { profile: { email: string }; tier: string }
+    const customer = JSON.parse(rawCustomer as string) as { profile: { contact: string }; tier: string }
 
-    expect(customer.profile.email).toBe('[email]')
+    expect(customer.profile.contact).toBe('[email]')
     expect(customer.tier).toBe('gold')
   })
 
@@ -488,7 +488,7 @@ describe('mapAndRedact', () => {
       signal: 'metrics',
       ts: '2026-01-01T00:00:01.000Z',
       eventId: uid('evt-metric-meta-1'),
-      payload: { name: 'LCP', value: 1234, unit: 'ms', metadata: { user: { email: 'carol@example.com' } } },
+      payload: { name: 'LCP', value: 1234, unit: 'ms', metadata: { user: { contact: 'carol@example.com' } } },
     }
 
     const { records } = collect(buildPayload([metricWithMeta]), { sourceIp: RAW_IP, userAgent: RAW_UA })
@@ -498,9 +498,31 @@ describe('mapAndRedact', () => {
 
     expect(typeof rawUser).toBe('string')
     expect(rawUser).not.toContain('carol@example.com')
-    const user = JSON.parse(rawUser as string) as { email: string }
+    const user = JSON.parse(rawUser as string) as { contact: string }
 
-    expect(user.email).toBe('[email]')
+    expect(user.contact).toBe('[email]')
+  })
+
+  // A raw POST skips the browser SDK, so the collector applies the backend deny rules itself.
+  it('denies the backend default keys and credential keys in a client context, at any depth', () => {
+    const deniedEvent: FrontendEvent = {
+      signal: 'logs',
+      ts: '2026-01-01T00:00:02.000Z',
+      eventId: uid('evt-denied-1'),
+      payload: {
+        level: 'ERROR',
+        message: 'boom',
+        context: { passengers: [{ name: 'Dana' }], authToken: 'abc', order: { firstName: 'Dana', productId: 7 } },
+      },
+    }
+
+    const { records } = collect(buildPayload([deniedEvent]), { sourceIp: RAW_IP, userAgent: RAW_UA })
+
+    const context = (records[0] as LogRecord).context ?? {}
+
+    expect(context['passengers']).toBe('[denied]')
+    expect(context['authToken']).toBe('[denied]')
+    expect(JSON.parse(context['order'] as string)).toEqual({ firstName: '[denied]', productId: 7 })
   })
 
   // the collector narrows kind to the closed METRIC_KIND set; an uncovered arm reads as "no anomaly" forever
@@ -580,6 +602,21 @@ describe('mapAndRedact', () => {
 
     expect((record.metadata ?? {})['contact']).toBe('[email]')
     expect(record.dimensions).toBeUndefined()
+  })
+
+  it('denies person and credential keys in dimensions, allow-listed or overflow', () => {
+    const withDim: FrontendEvent = {
+      signal: 'metrics',
+      ts: '2026-01-01T00:00:01.000Z',
+      eventId: uid('evt-dim-denied-1'),
+      payload: { name: 'LCP', value: 1234, unit: 'ms', dimensions: { email: 'carol@example.com', authToken: 'abc' } },
+    }
+
+    const { records } = collect(buildPayload([withDim]), { sourceIp: RAW_IP, userAgent: RAW_UA })
+    const metadata = (records[0] as MetricRecord).metadata ?? {}
+
+    expect(metadata['email']).toBe('[denied]')
+    expect(metadata['authToken']).toBe('[denied]')
   })
 
   it('scrubs PII from an ALLOW-listed dimension value while keeping it in dimensions', () => {

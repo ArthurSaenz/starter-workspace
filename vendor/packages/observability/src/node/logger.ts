@@ -1,6 +1,7 @@
 import { Logger as PowertoolsLogger } from '@aws-lambda-powertools/logger'
 import type { Context } from 'aws-lambda'
 
+import { DEFAULT_CONTEXT_DENY_LIST } from '../shared/deny-keys.js'
 import { getActiveSpanContext } from './active-span.js'
 import { ObservabilityBuffer } from './buffer.js'
 import { SEVERITY_NUMBER, SIGNAL } from './interfaces.js'
@@ -14,6 +15,8 @@ import {
 } from './powertools-adapter.js'
 import { redactContext, scrubText } from './redact.js'
 import { UNSERIALIZABLE, normalizeError, scrubErrorDetails, toSafeError, toText } from './safe-error.js'
+
+export { DEFAULT_CONTEXT_DENY_LIST } from '../shared/deny-keys.js'
 
 const LEVEL_WEIGHT: Record<LogLevel, number> = {
   DEBUG: 0,
@@ -64,57 +67,6 @@ const SDK_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SDK_CONTEXT_KEYS)
 
 /** Public-call keys that stay at the top of the lake context; `error` and `payload` have their own fields. */
 const PUBLIC_TOP_LEVEL_KEYS: ReadonlySet<string> = new Set(['severity'])
-
-/**
- * The person/payment class: keys blanked to `[denied]` at any depth, by exact name, ignoring case, `_` and `-`.
- * Request carriers hold raw input; the rest is customer data. `email` and `phone` are listed although
- * `scrubText` masks them by shape: a shape check misses a contact in an unusual format. `clientDetails`
- * and `passengers` are denied whole because their items carry a bare `name`, and denying `name` itself
- * would blank every hotel and product name. Credentials need no entry: `hasDeniedKey` matches them by fragment.
- */
-export const DEFAULT_CONTEXT_DENY_LIST: readonly string[] = [
-  'event',
-  'body',
-  'headers',
-  'cookie',
-  'cookies',
-  'authorization',
-  'password',
-  'token',
-  'apiKey',
-  'firstName',
-  'lastName',
-  'fullName',
-  'first_name',
-  'last_name',
-  'userName',
-  'passengerName',
-  'customerName',
-  'clientDetails',
-  'passengers',
-  'dateOfBirth',
-  'birthDate',
-  'dob',
-  'passport',
-  'passports',
-  'passportNumber',
-  'passportIssued',
-  'passportExpired',
-  'personalIdNumber',
-  'idNumber',
-  'address',
-  'fullAddress',
-  'cityAddress',
-  'sourceIp',
-  'ip',
-  'clientIp',
-  'cardNumber',
-  'expiry',
-  'email',
-  'emails',
-  'phone',
-  'phoneNumber',
-]
 
 /**
  * Lake-only renames to the OTel attribute name; CloudWatch keeps the original key. `functionName` holds
