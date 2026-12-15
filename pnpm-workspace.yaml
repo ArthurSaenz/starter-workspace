@@ -5,10 +5,10 @@ packages:
   - vendor/configs/*
   - '!**/test/**'
 
-enableGlobalVirtualStore: true
+virtualStoreType: global
 
 # Storybook dynamically `import()`s the framework + addons by name from its own dist code.
-# Under enableGlobalVirtualStore, storybook's realpath sits outside the project tree, so the
+# Under `virtualStoreType: global`, storybook's realpath sits outside the project tree, so the
 # walk-up never reaches the project root and these can't be resolved. Listing them as optional
 # peers makes pnpm symlink them as siblings of storybook in its virtual-store node_modules.
 packageExtensions:
@@ -23,7 +23,7 @@ packageExtensions:
       '@storybook/addon-links': { optional: true }
   # langium (transitively from @wl/ai-chat-fe → streamdown → mermaid → @mermaid-js/parser) imports
   # vscode-languageserver-protocol and vscode-languageserver-types directly but only declares the
-  # vscode-languageserver meta-package. Under enableGlobalVirtualStore those sub-packages sit in the CAS
+  # vscode-languageserver meta-package. Under `virtualStoreType: global` those sub-packages sit in the CAS
   # without node_modules adjacency to langium; optional peers make pnpm symlink them next to it.
   langium:
     peerDependencies:
@@ -75,7 +75,7 @@ catalog:
   # Observable that AbstractAgent.run does not accept.
   rxjs: 7.8.1
   sass-embedded: ^1.99.0
-  streamdown: 2.8.2
+  streamdown: 2.8.3
   tailwind-merge: ^3.7.3
 
   tailwindcss: ^4.3.5
@@ -88,7 +88,7 @@ catalog:
   tsgo-native: npm:typescript@^7.0.2
   typescript-plugin-css-modules: ^5.3.1
 
-  vite: 8.4.2
+  vite: 8.4.3
   vite-plugin-dts: ^5.1.2
   vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
@@ -103,9 +103,9 @@ catalogs:
   # @copilotkit/* must be exact AND identical on both sides of the wire (react-core in
   # @wl/ai-chat-fe, runtime in @wl/ai-chat-be) — version skew drops AG-UI events silently.
   copilotkit:
-    '@copilotkit/a2ui-renderer': 1.92.0
-    '@copilotkit/react-core': 1.92.0
-    '@copilotkit/runtime': 1.92.0
+    '@copilotkit/a2ui-renderer': 1.92.1
+    '@copilotkit/react-core': 1.92.1
+    '@copilotkit/runtime': 1.92.1
   # The zod that @ag-ui/client and @ag-ui/core take as a peer, on both sides of the wire. @copilotkit/core
   # and @copilotkit/runtime depend on zod 3 themselves; a package offering zod 4 got a second AG-UI
   # instance, and two AbstractAgent classes do not type-check against each other (private `_threadId`).
@@ -118,6 +118,11 @@ overrides:
   # pin. Move these with the catalog.
   '@copilotkit/core': 1.91.0
   '@copilotkit/shared': 1.91.0
+  # Ranged rxjs dependents (@copilotkit/channels-*, stryker) drift to a newer patch on any re-resolve.
+  rxjs: 'catalog:'
+  # @copilotkit/react-core's streamdown 1.6 takes rehype-harden as a range; 1.1.12 leaves fenced code blocks
+  # empty and holds streamed words back. Drop when react-core moves off streamdown 1.6.
+  'streamdown@1.6.11>rehype-harden': 1.1.9
   # One copy of the LangGraph family: @ag-ui/langgraph (via @copilotkit/runtime) asks for `langchain >=1.2.0`
   # with no ceiling, and langchain 1.4.x resolves an older @langchain/langgraph than @wl/ai-chat-be's.
   # Bump them with the family, to the newest 1.x whose ranges accept the pins.

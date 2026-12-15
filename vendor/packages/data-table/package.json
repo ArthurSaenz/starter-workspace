@@ -54,7 +54,7 @@
     "lucide-react": "catalog:",
     "match-sorter": "^8.3.2",
     "rc-slider": "^11.1.9",
-    "react-day-picker": "^10.0.1",
+    "react-day-picker": "^10.0.3",
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {
