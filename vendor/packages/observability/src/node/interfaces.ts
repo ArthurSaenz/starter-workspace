@@ -306,8 +306,6 @@ export interface InteractionRecord extends RecordEnvelope {
 export interface IObservabilityTracer {
   /** The inbound `traceparent` trace-id, adopted verbatim, else the OTel root span's, else one minted per invocation. */
   getRootTraceId: () => string
-  /** A W3C `traceparent` for an outbound message (e.g. an SQS message attribute): the invocation's trace id and the active span's id. */
-  getTraceparent: () => string
 }
 
 export interface ObservabilityConfig {

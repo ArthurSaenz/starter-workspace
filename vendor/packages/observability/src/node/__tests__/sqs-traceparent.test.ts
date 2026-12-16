@@ -1,12 +1,11 @@
 import type { Context } from 'aws-lambda'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { SPAN_KEY } from '../active-span.js'
+import { API_GLOBAL_KEY, SPAN_KEY, getActiveTraceparent } from '../active-span.js'
 import { Observability } from '../facade.js'
 import { withObservability } from '../handler.js'
 import { extractInboundW3cContext } from '../inbound-context.js'
 import { TRACE_CARRIER, classifyTraceCarrier, inboundTraceparent, normalizedHeaders } from '../inbound-headers.js'
-import { W3CTracer } from '../tracer.js'
 import { installContextManager } from './otel-context.js'
 
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -96,18 +95,31 @@ describe('extractInboundW3cContext for SQS', () => {
   })
 })
 
-describe('w3CTracer.getTraceparent', () => {
-  it('carries the adopted trace id and a valid span id', () => {
-    const tracer = new W3CTracer()
+describe('getActiveTraceparent', () => {
+  let uninstall: (() => void) | undefined
 
-    tracer.adoptInboundTrace({ version: '00', traceId: TRACE_ID, spanId: '00f067aa0ba902b7', flags: '01' })
-
-    expect(tracer.getTraceparent()).toMatch(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`))
+  afterEach(() => {
+    uninstall?.()
+    uninstall = undefined
   })
 
-  it('agrees with getRootTraceId when the id is minted', () => {
-    const tracer = new W3CTracer()
+  it('is undefined without the layer', () => {
+    expect(getActiveTraceparent()).toBeUndefined()
+  })
 
-    expect(tracer.getTraceparent().split('-')[1]).toBe(tracer.getRootTraceId())
+  it('carries the ids of the span the consumer was parented on', () => {
+    uninstall = installContextManager()
+
+    const context = extractInboundW3cContext(sqsEvent(TRACEPARENT))
+
+    const api = (globalThis as Record<symbol, { context: { with: <T>(ctx: unknown, run: () => T) => T } }>)[
+      API_GLOBAL_KEY
+    ]
+
+    expect(
+      api?.context.with(context, () => {
+        return getActiveTraceparent()
+      }),
+    ).toBe(TRACEPARENT)
   })
 })

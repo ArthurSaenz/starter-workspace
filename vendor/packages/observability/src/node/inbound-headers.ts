@@ -6,7 +6,7 @@ export type HeaderBag = Record<string, unknown>
 
 export const XRAY_HEADER = 'x-amzn-trace-id'
 
-/** The SQS message attribute a sender writes `tracer.getTraceparent()` to. */
+/** The SQS message attribute a sender writes `getActiveTraceparent()` to. */
 export const SQS_TRACEPARENT_ATTRIBUTE = 'traceparent'
 
 export const TRACE_CARRIER = {

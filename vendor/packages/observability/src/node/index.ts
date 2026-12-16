@@ -1,5 +1,6 @@
 /** Node subpath barrel, separate from `./web` — keeps backend-only deps out of the frontend module graph. */
 
+export { getActiveTraceparent } from './active-span.js'
 export { matchesServiceSegment, SERVICE_SEGMENT, toAtRestRecord, toFlatStringMap } from './at-rest.js'
 export { createLogger } from './create-logger.js'
 export { Observability } from './facade.js'

@@ -112,7 +112,7 @@ is a type error, not a silent default.
   - `observability.otel.span_dropped_max_duration`: gauge, unit `ms`, longest dropped span.
 - The Lambda span takes its parent only from an inbound `traceparent`, never from `X-Amzn-Trace-Id`: an X-Ray
   parent is not in the lake, and the logs' trace id reads `traceparent` only.
-- SQS: the sender writes `obs.tracer.getTraceparent()` to the `traceparent` message attribute. The consumer's
+- SQS: the sender writes `getActiveTraceparent()` to the `traceparent` message attribute. The consumer's
   handler then continues that trace for logs, metrics and spans.
   A batch is adopted only when all its messages have one trace id.
 - `observability.inbound.trace_carrier`: counter, dimension `carrier` (`traceparent` | `xray` | `both`). It shows which header a caller sent.

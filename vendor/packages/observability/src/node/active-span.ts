@@ -48,3 +48,13 @@ export const getActiveSpanContext = (): ActiveSpanContext | undefined => {
     return undefined
   }
 }
+
+/**
+ * The W3C `traceparent` of the layer's active span, for an outbound message: `SQSWrapper` writes it to the
+ * `traceparent` message attribute and the consumer's handler continues the trace. `undefined` with no layer.
+ */
+export const getActiveTraceparent = (): string | undefined => {
+  const active = getActiveSpanContext()
+
+  return active ? `00-${active.traceId}-${active.spanId}-01` : undefined
+}
