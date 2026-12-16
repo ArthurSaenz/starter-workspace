@@ -5,6 +5,7 @@ import type { IObservabilityTracer, TraceParent } from './interfaces.js'
 
 /** 32 lowercase hex chars = 16 random bytes — a W3C trace-id minted as the last-resort fallback. */
 const TRACE_ID_BYTES = 16
+const SPAN_ID_BYTES = 8
 
 /**
  * Resolves the ONE trace-id an invocation's logs, metrics and spans share: inbound `traceparent`,
@@ -43,5 +44,14 @@ export class W3CTracer implements IObservabilityTracer {
     this.#mintedTraceId ??= randomBytes(TRACE_ID_BYTES).toString('hex')
 
     return this.#mintedTraceId
+  }
+
+  getTraceparent(): string {
+    const traceId = this.getRootTraceId()
+    const active = getActiveSpanContext()
+    // a span of another trace (a full X-Ray parent the logs did not adopt) would name a parent the receiver cannot find
+    const spanId = active?.traceId === traceId ? active.spanId : randomBytes(SPAN_ID_BYTES).toString('hex')
+
+    return `00-${traceId}-${spanId}-01`
   }
 }

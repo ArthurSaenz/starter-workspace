@@ -1,9 +1,9 @@
 import type { Context } from 'aws-lambda'
 
 import type { Observability } from './facade.js'
-import { classifyTraceCarrier, normalizedHeaders } from './inbound-headers.js'
+import { classifyTraceCarrier, inboundTraceparent, normalizedHeaders } from './inbound-headers.js'
 import type { HeaderBag } from './inbound-headers.js'
-import { INTERNAL_METRIC, TRACEPARENT_HEADER } from './interfaces.js'
+import { INTERNAL_METRIC } from './interfaces.js'
 import { resetSpanBudget } from './span-budget.js'
 import { parseTraceparent } from './trace-bridge.js'
 
@@ -32,20 +32,23 @@ export const withObservability = <TSeverity>(obs: Observability<TSeverity>) => {
 
       let headers: HeaderBag = {}
 
+      let traceparent: unknown
+
       try {
         headers = normalizedHeaders(event)
+        traceparent = inboundTraceparent(event, headers)
       } catch {
         // an unparseable event costs this invocation its trace link, never the request
       }
 
       try {
-        obs.tracer.adoptInboundTrace(parseTraceparent(headers[TRACEPARENT_HEADER]))
+        obs.tracer.adoptInboundTrace(parseTraceparent(traceparent))
       } catch {
         // as above
       }
 
       try {
-        const carrier = classifyTraceCarrier(headers)
+        const carrier = classifyTraceCarrier(headers, traceparent)
 
         // Not a loss counter, yet minted through the reserved internal path: it is the evidence gate
         // for inbound-trace adoption, so it must not be shed by the buffer caps. Only propagated

@@ -6,6 +6,9 @@ export type HeaderBag = Record<string, unknown>
 
 export const XRAY_HEADER = 'x-amzn-trace-id'
 
+/** The SQS message attribute a sender writes `tracer.getTraceparent()` to. */
+export const SQS_TRACEPARENT_ATTRIBUTE = 'traceparent'
+
 export const TRACE_CARRIER = {
   Traceparent: 'traceparent',
   Xray: 'xray',
@@ -32,6 +35,44 @@ export const normalizedHeaders = (event: unknown): HeaderBag => {
   }
 
   return normalized
+}
+
+interface SqsRecordShape {
+  messageAttributes?: Record<string, { stringValue?: unknown } | undefined>
+}
+
+/**
+ * The `traceparent` of an SQS batch whose messages all belong to one trace; each message has its own
+ * span id, so they are matched on the trace id and the first one is the parent. A mixed batch has no
+ * single trace to continue.
+ */
+const sqsTraceparent = (event: unknown): unknown => {
+  const records = (event as { Records?: unknown } | undefined)?.Records
+
+  if (!Array.isArray(records) || records.length === 0) {
+    return undefined
+  }
+
+  const traceparents = (records as SqsRecordShape[]).map((record) => {
+    return record?.messageAttributes?.[SQS_TRACEPARENT_ATTRIBUTE]?.stringValue
+  })
+
+  const traceIds = new Set(
+    traceparents.map((traceparent) => {
+      return parseTraceparent(traceparent)?.traceId
+    }),
+  )
+
+  return traceIds.size === 1 ? traceparents[0] : undefined
+}
+
+/**
+ * The one inbound `traceparent` of an invocation: the HTTP header, else the SQS message attribute.
+ * The handler (logs, metrics) and the layer's context extractor (spans) both read it here, so they
+ * cannot disagree. Returned unparsed; a present header wins even when malformed.
+ */
+export const inboundTraceparent = (event: unknown, headers: HeaderBag = normalizedHeaders(event)): unknown => {
+  return headers[TRACEPARENT_HEADER] ?? sqsTraceparent(event)
 }
 
 /**
@@ -66,8 +107,11 @@ const hasAdoptableXrayHeader = (header: unknown): boolean => {
 }
 
 /** `undefined` ⇒ the invocation carries nothing a propagator would adopt. Reads presence only, never echoes a value. */
-export const classifyTraceCarrier = (headers: HeaderBag): TraceCarrier | undefined => {
-  const hasTraceparent = parseTraceparent(headers[TRACEPARENT_HEADER]) !== undefined
+export const classifyTraceCarrier = (
+  headers: HeaderBag,
+  traceparent: unknown = headers[TRACEPARENT_HEADER],
+): TraceCarrier | undefined => {
+  const hasTraceparent = parseTraceparent(traceparent) !== undefined
   const hasXray = hasAdoptableXrayHeader(headers[XRAY_HEADER])
 
   if (hasTraceparent && hasXray) {

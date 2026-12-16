@@ -111,6 +111,9 @@ is a type error, not a silent default.
   - `observability.otel.span_dropped`: counter, unit `1`.
   - `observability.otel.span_dropped_duration`: counter, unit `ms`, summed duration of dropped spans.
   - `observability.otel.span_dropped_max_duration`: gauge, unit `ms`, longest dropped span.
+- SQS: the sender writes `obs.tracer.getTraceparent()` to the `traceparent` message attribute. The consumer's
+  handler then continues that trace for logs and metrics, and for spans under `OBS_INBOUND_W3C_ONLY='true'`.
+  A batch is adopted only when all its messages have one trace id.
 - `observability.inbound.trace_carrier`: counter, dimension `carrier` (`traceparent` | `xray` | `both`). It shows which header a caller sent.
 - Attaching a service: inherit the stage-keyed `custom.obs` map (layers, exec wrapper, NODE_OPTIONS and
   the OTel env all live under one stage key), set `OBS_FIREHOSE_NAME`.

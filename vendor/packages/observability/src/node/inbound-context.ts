@@ -1,13 +1,12 @@
 /**
  * The `eventContextExtractor` for `instrumentation-aws-lambda`: picks the invocation span's parent from
- * `traceparent` alone, with the same parser and header lookup the logs' trace id uses (`tracer.ts`), so
+ * `traceparent` alone (HTTP header or SQS message attribute), with the same parser and lookup the logs' trace id uses, so
  * span and log identity cannot disagree for a caller that also sends `X-Amzn-Trace-Id`. Built through
  * the API global like `active-span.ts`, never `@opentelemetry/api` itself. Must never throw and never
  * return `undefined`: the layer passes the result to `trace.getSpan` outside its own safe wrapper.
  */
 import { API_GLOBAL_KEY, SPAN_KEY } from './active-span.js'
-import { normalizedHeaders } from './inbound-headers.js'
-import { TRACEPARENT_HEADER } from './interfaces.js'
+import { inboundTraceparent } from './inbound-headers.js'
 import type { TraceParent } from './interfaces.js'
 import { parseTraceparent } from './trace-bridge.js'
 
@@ -101,7 +100,7 @@ export const extractInboundW3cContext = (event: unknown): OtelContext => {
   }
 
   try {
-    const parent = parseTraceparent(normalizedHeaders(event)[TRACEPARENT_HEADER])
+    const parent = parseTraceparent(inboundTraceparent(event))
 
     if (!parent) {
       return active
