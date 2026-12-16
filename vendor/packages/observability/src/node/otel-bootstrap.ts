@@ -10,9 +10,6 @@ import { createOtelSpanProcessor } from './otel-exporter.js'
 import type { OtelSpanProcessor } from './otel-exporter.js'
 import { admitSpan } from './span-budget.js'
 
-/** `'true'` ⇒ the invocation span's parent comes from `traceparent` only (see `inbound-context.ts`). */
-export const INBOUND_W3C_ONLY_ENV = 'OBS_INBOUND_W3C_ONLY'
-
 export interface OtelSink extends Pick<SpanSink, 'service'> {
   buffer: Pick<ObservabilityBuffer, 'push' | 'drain'>
 }
@@ -157,11 +154,7 @@ export const installOtelTracerHook = (env: NodeJS.ProcessEnv = process.env): boo
   target.configureLambdaInstrumentation = (
     config: OtelLambdaInstrumentationConfig,
   ): OtelLambdaInstrumentationConfig => {
-    // strict `'true'`: a typo leaves the layer's default propagators in charge (today's behaviour)
-    if (env[INBOUND_W3C_ONLY_ENV] !== 'true') {
-      return { ...config, responseHook: applyHttpResponseStatus }
-    }
-
+    // the span's parent comes from `traceparent` only, like the logs' trace id (see `inbound-context.ts`)
     return { ...config, responseHook: applyHttpResponseStatus, eventContextExtractor: extractInboundW3cContext }
   }
 

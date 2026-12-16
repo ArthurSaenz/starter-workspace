@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { EMPTY_OTEL_CONTEXT, extractInboundW3cContext } from '../inbound-context.js'
 import type { OtelContext } from '../inbound-context.js'
-import { INBOUND_W3C_ONLY_ENV, installOtelTracerHook } from '../otel-bootstrap.js'
+import { installOtelTracerHook } from '../otel-bootstrap.js'
 import type { OtelLambdaInstrumentationConfig } from '../otel-bootstrap.js'
 import { EXEC_WRAPPER_ENV } from '../otel-env.js'
 import { installContextManager } from './otel-context.js'
@@ -21,14 +21,8 @@ const spanContextOf = (context: OtelContext): unknown => {
   return (context.getValue(SPAN_KEY) as { spanContext?: () => unknown } | undefined)?.spanContext?.()
 }
 
-const lambdaConfigFor = (flag: string | undefined): OtelLambdaInstrumentationConfig => {
-  const env: NodeJS.ProcessEnv = { [EXEC_WRAPPER_ENV]: '/opt/otel-handler' }
-
-  if (flag !== undefined) {
-    env[INBOUND_W3C_ONLY_ENV] = flag
-  }
-
-  installOtelTracerHook(env)
+const lambdaConfig = (): OtelLambdaInstrumentationConfig => {
+  installOtelTracerHook({ [EXEC_WRAPPER_ENV]: '/opt/otel-handler' })
 
   const holder = globalThis as ConfigureHolder
 
@@ -42,17 +36,13 @@ afterEach(() => {
   delete holder.configureTracer
 })
 
-describe('inbound W3C-only flag', () => {
-  it("sets eventContextExtractor only for exactly 'true'", () => {
-    expect(lambdaConfigFor('true').eventContextExtractor).toBe(extractInboundW3cContext)
-    expect(lambdaConfigFor('false').eventContextExtractor).toBeUndefined()
-    expect(lambdaConfigFor(undefined).eventContextExtractor).toBeUndefined()
-    expect(lambdaConfigFor('TRUE ').eventContextExtractor).toBeUndefined()
+describe('lambda instrumentation hook', () => {
+  it('always parents the invocation span through the W3C-only extractor', () => {
+    expect(lambdaConfig().eventContextExtractor).toBe(extractInboundW3cContext)
   })
 
-  it('keeps the response hook either way', () => {
-    expect(lambdaConfigFor('true').responseHook).toBeTypeOf('function')
-    expect(lambdaConfigFor(undefined).responseHook).toBeTypeOf('function')
+  it('sets the response hook', () => {
+    expect(lambdaConfig().responseHook).toBeTypeOf('function')
   })
 })
 

@@ -387,7 +387,7 @@ describe('installOtelTracerHook — the layer hook', () => {
       }
     ).configureLambdaInstrumentation
 
-    expect(hook?.({ keep: 'me' })).toStrictEqual({ keep: 'me', responseHook: applyHttpResponseStatus })
+    expect(hook?.({ keep: 'me' })).toMatchObject({ keep: 'me', responseHook: applyHttpResponseStatus })
   })
 
   it('installs a NON-EMPTY spanProcessors, which is what suppresses the layer OTLP exporter', () => {

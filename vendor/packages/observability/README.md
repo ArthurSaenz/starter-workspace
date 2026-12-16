@@ -101,18 +101,19 @@ is a type error, not a silent default.
   A non-Error `cause` is stringified without `config`, `request`, `response`, `headers`, `data`, `body`.
 - Env (set from `packages/serverless-config/serverless.common.yml` per stage): `OBS_FIREHOSE_NAME`,
   `OBS_LOG_LEVEL`, `OBS_SAMPLE_RATE` (0..1, head sampling).
-- Span budget env (same file, `custom.obs` keys `spanBudget`, `slowSpanMs`, `slowSpanCap`, `inboundW3cOnly`):
+- Span budget env (same file, `custom.obs` keys `spanBudget`, `slowSpanMs`, `slowSpanCap`):
   - `OBS_SPAN_BUDGET`: max fast leaf (mongodb, aws-sdk) spans kept per invocation. `'0'` disables.
   - `OBS_SLOW_SPAN_MS`: a leaf span at or over this duration is slow and may exceed the budget. `'0'` or an invalid value means no slow class: every non-ERROR leaf span counts against the budget.
   - `OBS_SLOW_SPAN_CAP`: hard per-invocation cap on kept slow spans. `'0'` falls back to the budget, never unbounded.
-  - `OBS_INBOUND_W3C_ONLY`: strict `'true'` makes the Lambda span adopt only an inbound `traceparent` as parent.
   - Roll back by setting a value. Never delete a `custom.obs` key: Serverless has no third fallback.
 - Internal metrics for dropped spans, with dimensions `reason` (`budget` | `slow_cap` | `error_cap`) and `span`:
   - `observability.otel.span_dropped`: counter, unit `1`.
   - `observability.otel.span_dropped_duration`: counter, unit `ms`, summed duration of dropped spans.
   - `observability.otel.span_dropped_max_duration`: gauge, unit `ms`, longest dropped span.
+- The Lambda span takes its parent only from an inbound `traceparent`, never from `X-Amzn-Trace-Id`: an X-Ray
+  parent is not in the lake, and the logs' trace id reads `traceparent` only.
 - SQS: the sender writes `obs.tracer.getTraceparent()` to the `traceparent` message attribute. The consumer's
-  handler then continues that trace for logs and metrics, and for spans under `OBS_INBOUND_W3C_ONLY='true'`.
+  handler then continues that trace for logs, metrics and spans.
   A batch is adopted only when all its messages have one trace id.
 - `observability.inbound.trace_carrier`: counter, dimension `carrier` (`traceparent` | `xray` | `both`). It shows which header a caller sent.
 - Attaching a service: inherit the stage-keyed `custom.obs` map (layers, exec wrapper, NODE_OPTIONS and
