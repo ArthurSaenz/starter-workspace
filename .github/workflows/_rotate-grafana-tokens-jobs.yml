@@ -12,13 +12,19 @@ on:
 jobs:
   rotate:
     runs-on: ubuntu-24.04-arm
-    # Grafana is prod-only, and DOPPLER_GRAFANA_ROTATION_TOKEN belongs here as an environment
-    # secret so it inherits the prod environment's protection. That token can overwrite prod
-    # secrets — it is more dangerous than the Grafana tokens it manages.
+    # Grafana is prod-only. The Doppler identity trusts only jobs in the prod environment, so this job
+    # must run in it.
     environment: prod
+    permissions:
+      contents: read
+      id-token: write # exchanged for a 15-minute Doppler token; no Doppler token is stored in GitHub
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GRAFANA_URL, WORKSPACE_ID and GRAFANA_ROTATION_ROLE_ARN live in the Doppler config `grafana`.
+      - name: Read Grafana settings
+        run: bash devops/grafana/doppler-oidc.sh settings
 
       - name: Set up AWS CLI
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -29,21 +35,20 @@ jobs:
           # Required, not hardening: these are root-account keys and the workspace is in prod.
           # Without the assume, every aws call runs in the wrong account and reports the
           # workspace as not found.
-          role-to-assume: ${{ secrets.GRAFANA_ROTATION_ROLE_ARN }}
+          role-to-assume: ${{ env.GRAFANA_ROTATION_ROLE_ARN }}
           role-skip-session-tagging: true
 
       - name: Rotate tokens
         env:
-          WORKSPACE_ID: ${{ secrets.GRAFANA_WORKSPACE_ID }}
-          DOPPLER_TOKEN: ${{ secrets.DOPPLER_GRAFANA_ROTATION_TOKEN }}
-          # Which Doppler config each token is written to. `ik env-load -c <config>` is what
-          # decides which identity a session gets, so these must stay different.
-          AGENT_CONFIG: prod
-          OBSERVABILITY_CONFIG: prod_observability
-        # The Doppler project is the one `ik env-load` reads, so the tokens land where sessions look.
+          # A root config of its own environment, never a branch of prod (README "CI").
+          TOKENS_CONFIG: grafana
+        # The Doppler project is the one `ik env-load` reads, so the references resolve where sessions look.
         run: |
+          set -euo pipefail
+          # A fresh token here, not one from $GITHUB_ENV: no other step, the Slack action included, sees it.
+          DOPPLER_TOKEN=$(bash devops/grafana/doppler-oidc.sh token)
           DOPPLER_PROJECT=$(jq -er '.envManagement.config.name' infra-kit.json)
-          export DOPPLER_PROJECT
+          export DOPPLER_TOKEN DOPPLER_PROJECT
           sh ./devops/scripts/rotate-grafana-tokens.sh
 
       - name: Notify Slack on failure
@@ -65,12 +70,16 @@ jobs:
     needs: rotate
     runs-on: ubuntu-24.04-arm
     environment: prod
-    env:
-      GRAFANA_URL: ${{ vars.GRAFANA_URL }}
-      WORKSPACE_ID: ${{ secrets.GRAFANA_WORKSPACE_ID }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GRAFANA_URL, WORKSPACE_ID and GRAFANA_ROTATION_ROLE_ARN live in the Doppler config `grafana`.
+      - name: Read Grafana settings
+        run: bash devops/grafana/doppler-oidc.sh settings
 
       - name: Set up AWS CLI
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -78,13 +87,13 @@ jobs:
           aws-access-key-id: ${{ secrets.TERRAFORM_AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.TERRAFORM_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ inputs.aws-region }}
-          role-to-assume: ${{ secrets.GRAFANA_ROTATION_ROLE_ARN }}
+          role-to-assume: ${{ env.GRAFANA_ROTATION_ROLE_ARN }}
           role-skip-session-tagging: true
 
       - name: Mint provisioner token
         run: |
           set -euo pipefail
-          : "${GRAFANA_URL:?vars.GRAFANA_URL (infrastructure output grafana_workspace_url) is not set}"
+          : "${GRAFANA_URL:?GRAFANA_URL is not in the Doppler config grafana (README "CI")}"
           echo "KEY_FILE=$RUNNER_TEMP/grafana-provisioner-key" >> "$GITHUB_ENV"
           bash devops/grafana/provisioner-token.sh mint 300 "$RUNNER_TEMP/grafana-provisioner-key"
 
