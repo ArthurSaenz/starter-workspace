@@ -1,0 +1,839 @@
+{
+  "uid": "08-cloudfront-logs",
+  "title": "08 CloudFront logs",
+  "description": "Website distribution access logs from S3 (cdn_logs.website, CloudFront standard logging v2). Rows arrive up to an hour late, and a query over about 10 days fails at the 1 GiB workgroup cutoff. Rates for every distribution and CloudFront Functions are in 06 Platform.",
+  "tags": ["__BRAND__", "prod", "cloudfront"],
+  "timezone": "utc",
+  "refresh": "",
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "__BRAND_TITLE__ dashboards",
+      "tags": ["__BRAND__"],
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["15m", "30m", "1h"]
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Traffic (cdn_logs.website)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Website requests by status class per 5 min",
+      "description": "Requests to the website distribution per 5 min, one series per HTTP status class (2xx, 3xx, 4xx, 5xx). 0xx is a request the viewer closed before a response.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT $__unixEpochGroup(CAST(log_timestamp AS bigint), '5m') AS time,\n  substr(sc_status, 1, 1) || 'xx' AS series,\n  COUNT(*) AS requests\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1, 2\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.series}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Website bytes sent and received per 5 min",
+      "description": "sent = sc_bytes (CloudFront to viewers), received = cs_bytes (viewers to CloudFront, request headers and bodies), summed per 5 min.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT $__unixEpochGroup(CAST(log_timestamp AS bigint), '5m') AS time,\n  SUM(TRY_CAST(sc_bytes AS bigint)) AS sent,\n  SUM(TRY_CAST(cs_bytes AS bigint)) AS received\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "id": 3
+    },
+    {
+      "type": "row",
+      "title": "Cache and latency",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 4,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Website requests by edge result type per 5 min",
+      "description": "x_edge_result_type per 5 min: Hit and RefreshHit came from the edge cache, Miss went to the origin, Error is an edge or origin failure.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT $__unixEpochGroup(CAST(log_timestamp AS bigint), '5m') AS time,\n  x_edge_result_type AS series,\n  COUNT(*) AS requests\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1, 2\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.series}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Website cache hit ratio per 5 min",
+      "description": "Share of all requests with x_edge_result_type Hit or RefreshHit. CloudWatch publishes this number only as a paid additional metric.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT $__unixEpochGroup(CAST(log_timestamp AS bigint), '5m') AS time,\n  100.0 * COUNT_IF(x_edge_result_type IN ('Hit', 'RefreshHit')) / COUNT(*) AS hit_ratio\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["mean", "min"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Website time taken p50, p95, p99 per 5 min",
+      "description": "time_taken: seconds from the edge receiving the request to the last byte sent. Approximate percentiles over every request in the bucket.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT $__unixEpochGroup(CAST(log_timestamp AS bigint), '5m') AS time,\n  approx_percentile(TRY_CAST(time_taken AS double), 0.5) AS p50,\n  approx_percentile(TRY_CAST(time_taken AS double), 0.95) AS p95,\n  approx_percentile(TRY_CAST(time_taken AS double), 0.99) AS p99\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["mean", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Slowest 20 website URIs by p95 time taken",
+      "description": "URIs with at least 20 requests in the range, ordered by p95 time_taken. hit_ratio is the share served from the edge cache.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT cs_uri_stem AS uri,\n  COUNT(*) AS requests,\n  approx_percentile(TRY_CAST(time_taken AS double), 0.5) AS p50,\n  approx_percentile(TRY_CAST(time_taken AS double), 0.95) AS p95,\n  100.0 * COUNT_IF(x_edge_result_type IN ('Hit', 'RefreshHit')) / COUNT(*) AS hit_ratio\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY cs_uri_stem\nHAVING COUNT(*) >= 20\nORDER BY p95 DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "hit_ratio"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "id": 8
+    },
+    {
+      "type": "row",
+      "title": "Errors",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 9,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Top 20 website URIs by 5xx responses",
+      "description": "URI and status code pairs with the most 5xx responses in the range. edge_result is the most frequent x_edge_detailed_result_type of the pair.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT cs_uri_stem AS uri,\n  sc_status AS status,\n  COUNT(*) AS responses,\n  COUNT(DISTINCT c_ip) AS client_ips,\n  max_by(x_edge_detailed_result_type, 1) AS edge_result,\n  from_unixtime(MAX(CAST(log_timestamp AS bigint))) AS last_seen\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\n  AND sc_status LIKE '5%'\nGROUP BY cs_uri_stem, sc_status\nORDER BY responses DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No 5xx responses"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "id": 10
+    },
+    {
+      "type": "table",
+      "title": "Top 20 website URIs by 4xx responses",
+      "description": "URI and status code pairs with the most 4xx responses in the range. edge_result is the most frequent x_edge_detailed_result_type of the pair.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT cs_uri_stem AS uri,\n  sc_status AS status,\n  COUNT(*) AS responses,\n  COUNT(DISTINCT c_ip) AS client_ips,\n  max_by(x_edge_detailed_result_type, 1) AS edge_result,\n  from_unixtime(MAX(CAST(log_timestamp AS bigint))) AS last_seen\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\n  AND sc_status LIKE '4%'\nGROUP BY cs_uri_stem, sc_status\nORDER BY responses DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No 4xx responses"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "id": 11
+    },
+    {
+      "type": "row",
+      "title": "Clients (raw IP and User-Agent)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 12,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Top 20 countries by website requests",
+      "description": "c_country (viewer country by CloudFront geolocation), with bytes sent and the share of 4xx and 5xx responses.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT c_country AS country,\n  COUNT(*) AS requests,\n  SUM(TRY_CAST(sc_bytes AS bigint)) AS bytes_sent,\n  100.0 * COUNT_IF(sc_status LIKE '4%' OR sc_status LIKE '5%') / COUNT(*) AS error_share\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY c_country\nORDER BY requests DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bytes_sent"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error_share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      },
+      "id": 13
+    },
+    {
+      "type": "table",
+      "title": "Top 20 client IPs by website requests",
+      "description": "c_ip with the most requests in the range: a crawler or an attack shows as one IP with many requests, many distinct URIs or a high error share.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT c_ip AS client_ip,\n  arbitrary(c_country) AS country,\n  COUNT(*) AS requests,\n  COUNT(DISTINCT cs_uri_stem) AS uris,\n  100.0 * COUNT_IF(sc_status LIKE '4%' OR sc_status LIKE '5%') / COUNT(*) AS error_share,\n  arbitrary(try(url_decode(cs_user_agent))) AS sample_user_agent\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY c_ip\nORDER BY requests DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error_share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      },
+      "id": 14
+    },
+    {
+      "type": "table",
+      "title": "Top 20 User-Agents by website requests",
+      "description": "cs_user_agent (URL-decoded) with the most requests in the range, and how many client IPs sent it.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT COALESCE(try(url_decode(cs_user_agent)), cs_user_agent) AS user_agent,\n  COUNT(*) AS requests,\n  COUNT(DISTINCT c_ip) AS client_ips,\n  SUM(TRY_CAST(sc_bytes AS bigint)) AS bytes_sent\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY 1\nORDER BY requests DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bytes_sent"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "id": 15
+    },
+    {
+      "type": "table",
+      "title": "Top 20 website URIs by bytes sent",
+      "description": "URIs that cost the most data transfer in the range. hit_ratio is the share served from the edge cache.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-cdn"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-cdn"
+          },
+          "rawSQL": "SELECT cs_uri_stem AS uri,\n  SUM(TRY_CAST(sc_bytes AS bigint)) AS bytes_sent,\n  COUNT(*) AS requests,\n  100.0 * COUNT_IF(x_edge_result_type IN ('Hit', 'RefreshHit')) / COUNT(*) AS hit_ratio\nFROM cdn_logs.website\nWHERE year || '-' || month || '-' || day || '-' || hour BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__unixEpochFilter(CAST(log_timestamp AS bigint))\nGROUP BY cs_uri_stem\nORDER BY bytes_sent DESC\nLIMIT 20",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "cdn_logs"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bytes_sent"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "hit_ratio"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 44
+      },
+      "id": 16
+    }
+  ]
+}

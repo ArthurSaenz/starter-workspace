@@ -31,6 +31,7 @@
       { "path": "vendor/packages/site-index", "module": "site-index" },
       { "path": "vendor/packages/observability", "module": "observability" },
       { "path": "vendor/packages/observability-extension", "module": "observability" },
+      { "path": "vendor/packages/grafana-dashboards", "module": "observability" },
       { "path": "vendor/packages/mobile-native-build", "module": "mobile-native-build" },
       { "path": ".github/workflows/_cache-nodemodules-jobs.yml" },
       { "path": ".github/workflows/_notify-success-jobs.yml" },

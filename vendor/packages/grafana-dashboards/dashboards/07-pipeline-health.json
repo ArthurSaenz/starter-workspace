@@ -1,0 +1,1135 @@
+{
+  "uid": "07-pipeline-health",
+  "title": "07 Pipeline health",
+  "description": "Observability and events pipeline: Lambda extension, Firehose, events channel, Athena cost (CloudWatch), lake-native drop counters, log volume and lake freshness (obs_lake).",
+  "tags": ["__BRAND__", "prod", "pipeline", "observability"],
+  "timezone": "utc",
+  "refresh": "",
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "__BRAND_TITLE__ dashboards",
+      "tags": ["__BRAND__"],
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["15m", "30m", "1h"]
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "serviceNamespace",
+        "label": "Service namespace",
+        "description": "Apps seen in obs_lake.logs in the last 24 h, read on load.",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "__BRAND__-athena-obs"
+        },
+        "query": {
+          "rawSQL": "SELECT DISTINCT serviceNamespace AS serviceNamespace\nFROM obs_lake.logs\nWHERE dt >= date_format(current_timestamp - INTERVAL '24' HOUR, '%Y-%m-%d-%H')\n  AND serviceNamespace IS NOT NULL\nORDER BY 1",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "obs_lake"
+          }
+        },
+        "definition": "SELECT DISTINCT serviceNamespace AS serviceNamespace\nFROM obs_lake.logs\nWHERE dt >= date_format(current_timestamp - INTERVAL '24' HOUR, '%Y-%m-%d-%H')\n  AND serviceNamespace IS NOT NULL\nORDER BY 1",
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "$__all",
+        "multi": false,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": "",
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "type": "query",
+        "name": "service",
+        "label": "Service",
+        "description": "Handler-level services seen in obs_lake.logs in the last 24 h, narrowed by the namespace, read on load.",
+        "datasource": {
+          "type": "grafana-athena-datasource",
+          "uid": "__BRAND__-athena-obs"
+        },
+        "query": {
+          "rawSQL": "SELECT DISTINCT service AS service\nFROM obs_lake.logs\nWHERE dt >= date_format(current_timestamp - INTERVAL '24' HOUR, '%Y-%m-%d-%H')\n  AND ('${serviceNamespace}' = '$__all' OR serviceNamespace = '${serviceNamespace}')\nORDER BY 1",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "obs_lake"
+          }
+        },
+        "definition": "SELECT DISTINCT service AS service\nFROM obs_lake.logs\nWHERE dt >= date_format(current_timestamp - INTERVAL '24' HOUR, '%Y-%m-%d-%H')\n  AND ('${serviceNamespace}' = '$__all' OR serviceNamespace = '${serviceNamespace}')\nORDER BY 1",
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "$__all",
+        "multi": false,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": "",
+        "sort": 1,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Lambda extension (CloudWatch)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "Extension records accepted and dropped",
+      "description": "__BRAND_TITLE__Observability/Extension AcceptedRecords, DroppedRecords, DroppedIngress, Sum per 5 min, all functions. Dropped counts are on the right axis. The extension publishes these only when it drops records, so most ranges are empty.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "expression": "",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "__BRAND_TITLE__Observability/Extension",
+          "metricName": "AcceptedRecords",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "Sum",
+          "period": "300",
+          "sqlExpression": ""
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "expression": "",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "__BRAND_TITLE__Observability/Extension",
+          "metricName": "DroppedRecords",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "Sum",
+          "period": "300",
+          "sqlExpression": ""
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "expression": "",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "__BRAND_TITLE__Observability/Extension",
+          "metricName": "DroppedIngress",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "Sum",
+          "period": "300",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "noValue": "No drop events in range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Extension flush and init duration p95",
+      "description": "__BRAND_TITLE__Observability/Extension FlushDuration (all functions) and InitDuration (InitType=on-demand), p95 per 5 min.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "expression": "",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "__BRAND_TITLE__Observability/Extension",
+          "metricName": "FlushDuration",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "p95",
+          "period": "300",
+          "sqlExpression": ""
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "expression": "",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "__BRAND_TITLE__Observability/Extension",
+          "metricName": "InitDuration",
+          "dimensions": {
+            "InitType": "on-demand"
+          },
+          "matchExact": true,
+          "statistic": "p95",
+          "period": "300",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "id": 3
+    },
+    {
+      "type": "row",
+      "title": "Firehose (CloudWatch)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Firehose incoming records by stream",
+      "description": "AWS/Firehose IncomingRecords, Sum per 5 min, obs-lake-__BRAND__-prod and events-__BRAND__-prod.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{AWS/Firehose,DeliveryStreamName} MetricName=\"IncomingRecords\"', 'Sum', 300)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Firehose delivery to S3 success by stream",
+      "description": "AWS/Firehose DeliveryToS3.Success, Average per 5 min (1 = every delivery succeeded).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{AWS/Firehose,DeliveryStreamName} MetricName=\"DeliveryToS3.Success\"', 'Average', 300)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["min"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Firehose data freshness by stream",
+      "description": "AWS/Firehose DeliveryToS3.DataFreshness, Maximum per 5 min: age of the oldest record not yet in S3.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{AWS/Firehose,DeliveryStreamName} MetricName=\"DeliveryToS3.DataFreshness\"', 'Maximum', 300)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "id": 7
+    },
+    {
+      "type": "row",
+      "title": "Events channel (CloudWatch)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 8
+    },
+    {
+      "type": "timeseries",
+      "title": "Events write failures by event type",
+      "description": "Namespace events, eventsWriteFailed, Sum per 5 min, per eventType and service.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{events,eventType,service} MetricName=\"eventsWriteFailed\"', 'Sum', 300)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "noValue": "No write failures in range"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "id": 9
+    },
+    {
+      "type": "timeseries",
+      "title": "Events write latency p95 by service",
+      "description": "Namespace events, eventsWriteLatencyMs, p95 per 5 min, per service.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{events,service} MetricName=\"eventsWriteLatencyMs\"', 'p95', 300)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "Daily aggregate written (heartbeat)",
+      "description": "Namespace events: rollupDayWritten per rollup (old name) and aggregateDayWritten per aggregate (new name), Sum per hour. Both are kept until the rollup → aggregate rename is released to prod; until then aggregateDayWritten returns no series.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{events,rollup} MetricName=\"rollupDayWritten\"', 'Sum', 3600)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{events,aggregate} MetricName=\"aggregateDayWritten\"', 'Sum', 3600)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "noValue": "No heartbeat in range"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "id": 11
+    },
+    {
+      "type": "row",
+      "title": "Athena cost (CloudWatch)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "id": 12
+    },
+    {
+      "type": "timeseries",
+      "title": "Athena processed bytes by workgroup per hour",
+      "description": "AWS/Athena ProcessedBytes, Sum per hour, per WorkGroup, QueryState and QueryType. The Grafana workgroups appear once they are created with CloudWatch metrics enabled.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "__BRAND__-cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "__BRAND__-cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "SEARCH('{AWS/Athena,QueryState,QueryType,WorkGroup} MetricName=\"ProcessedBytes\"', 'Sum', 3600)",
+          "region": "default",
+          "id": "",
+          "label": "",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "matchExact": true,
+          "statistic": "",
+          "period": "",
+          "sqlExpression": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "id": 13
+    },
+    {
+      "type": "row",
+      "title": "Lake drop counters (obs_lake)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 52
+      },
+      "id": 14
+    },
+    {
+      "type": "timeseries",
+      "title": "observability.* counters per hour",
+      "description": "obs_lake.v_metrics_1m, delta counters named observability.* (duration counters excluded), hourly SUM, one series per name and dimension set. span_dropped counts spans dropped by the trace budget.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-obs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-obs"
+          },
+          "rawSQL": "SELECT date_trunc('hour', bucket_ts) AS time,\n  name || CASE WHEN dimensions_key <> '' THEN ' {' || dimensions_key || '}' ELSE '' END AS series,\n  SUM(agg_value) AS value\nFROM obs_lake.v_metrics_1m\nWHERE dt BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__timeFilter(bucket_ts)\n  AND name LIKE 'observability.%'\n  AND name NOT LIKE '%duration'\n  AND kind = 'counter'\n  AND temporality = 'delta'\n  AND ('${service}' = '$__all' OR service = '${service}')\n  AND ('${serviceNamespace}' = '$__all' OR serviceNamespace = '${serviceNamespace}')\nGROUP BY 1, 2\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "obs_lake"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.series}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 53
+      },
+      "id": 15
+    },
+    {
+      "type": "row",
+      "title": "Log volume and freshness (obs_lake)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "id": 16
+    },
+    {
+      "type": "timeseries",
+      "title": "Log records by level per hour",
+      "description": "Raw obs_lake.logs, records per level and hour, duplicates included on purpose: this measures ingest volume, which duplicates also cost (deliberate exception to the dedup views).",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-obs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-obs"
+          },
+          "rawSQL": "SELECT date_trunc('hour', from_iso8601_timestamp(ingestTs)) AS time,\n  COALESCE(level, 'none') AS series,\n  COUNT(*) AS records\nFROM obs_lake.logs\nWHERE dt BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH')\n  AND $__timeFilter(from_iso8601_timestamp(ingestTs))\n  AND ('${service}' = '$__all' OR service = '${service}')\n  AND ('${serviceNamespace}' = '$__all' OR serviceNamespace = '${serviceNamespace}')\nGROUP BY 1, 2\nORDER BY 1",
+          "format": 0,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "obs_lake"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.series}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 62
+      },
+      "id": 17
+    },
+    {
+      "type": "table",
+      "title": "Lake freshness by signal (last 2 h)",
+      "description": "Latest ingestTs per raw signal table over the last 2 h (the current and previous dt hour) and its age now. An empty last_ingest means nothing arrived in 2 h. interactions is left out: RUM writes no rows yet.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "__BRAND__-athena-obs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "__BRAND__-athena-obs"
+          },
+          "rawSQL": "SELECT s.signal, l.last_ingest, date_diff('minute', l.last_ingest, current_timestamp) AS lag_minutes\nFROM (VALUES 'logs', 'metrics', 'traces') AS s (signal)\nLEFT JOIN (\n  SELECT 'logs' AS signal, max(from_iso8601_timestamp(ingestTs)) AS last_ingest\n  FROM obs_lake.logs\n  WHERE dt BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH') AND $__timeFilter(from_iso8601_timestamp(ingestTs))\n  UNION ALL\n  SELECT 'metrics' AS signal, max(from_iso8601_timestamp(ingestTs)) AS last_ingest\n  FROM obs_lake.metrics\n  WHERE dt BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH') AND $__timeFilter(from_iso8601_timestamp(ingestTs))\n  UNION ALL\n  SELECT 'traces' AS signal, max(from_iso8601_timestamp(ingestTs)) AS last_ingest\n  FROM obs_lake.traces\n  WHERE dt BETWEEN $__rawTimeFrom('yyyy-MM-dd-HH') AND $__rawTimeTo('yyyy-MM-dd-HH') AND $__timeFilter(from_iso8601_timestamp(ingestTs))\n) l ON l.signal = s.signal\nORDER BY 1",
+          "format": 1,
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "obs_lake"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lag_minutes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "m"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 15
+                    },
+                    {
+                      "color": "red",
+                      "value": 60
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false
+        }
+      },
+      "timeFrom": "2h",
+      "hideTimeOverride": false,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 62
+      },
+      "id": 18
+    }
+  ]
+}
