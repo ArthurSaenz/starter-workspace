@@ -62,14 +62,21 @@ describe('templates', () => {
     return file.endsWith('.json')
   })
 
-  it.each(templates)('%s renders to brand-free JSON with a brand-prefixed data source', (file) => {
+  it.each(templates)('%s holds no brand name and marks itself as shared', (file) => {
     const template = readFileSync(join(dir, file), 'utf8')
 
     expect(template).not.toMatch(/hulyo|travelist/iu)
 
-    const dashboard = JSON.parse(renderDashboard(template, hulyo)) as { tags: string[]; uid: string }
+    const dashboard = JSON.parse(renderDashboard(template, hulyo)) as {
+      description: string
+      tags: string[]
+      uid: string
+    }
 
     expect(dashboard.tags).toContain('hulyo')
     expect(`${dashboard.uid}.json`).toBe(file)
+    expect(dashboard.uid).toMatch(/^9\d-/u)
+    expect(dashboard.tags).toContain('shared')
+    expect(dashboard.description).toMatch(/^Shared dashboard, generated from vendor\/packages\/grafana-dashboards/u)
   })
 })
