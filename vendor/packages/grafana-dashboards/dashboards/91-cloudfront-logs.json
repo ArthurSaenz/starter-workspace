@@ -1,6 +1,6 @@
 {
-  "uid": "08-cloudfront-logs",
-  "title": "08 CloudFront logs",
+  "uid": "91-cloudfront-logs",
+  "title": "91 CloudFront logs",
   "description": "Website distribution access logs from S3 (cdn_logs.website, CloudFront standard logging v2). Rows arrive up to an hour late, and a query over about 10 days fails at the 1 GiB workgroup cutoff. Rates for every distribution and CloudFront Functions are in 06 Platform.",
   "tags": ["__BRAND__", "prod", "cloudfront"],
   "timezone": "utc",

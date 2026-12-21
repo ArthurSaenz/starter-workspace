@@ -1,6 +1,6 @@
 {
-  "uid": "07-pipeline-health",
-  "title": "07 Pipeline health",
+  "uid": "90-pipeline-health",
+  "title": "90 Pipeline health",
   "description": "Observability and events pipeline: Lambda extension, Firehose, events channel, Athena cost (CloudWatch), lake-native drop counters, log volume and lake freshness (obs_lake).",
   "tags": ["__BRAND__", "prod", "pipeline", "observability"],
   "timezone": "utc",

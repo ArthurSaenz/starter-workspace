@@ -34,4 +34,4 @@ node vendor/packages/grafana-dashboards/src/bin.ts --check  # exit 1 when a copy
 ## Add a dashboard
 
 A dashboard qualifies when its JSON is equal in every brand after the brand names are replaced by the tokens.
-The file name is `<uid>.json`.
+The file name is `<uid>.json`. Shared dashboards take the numbers 90 to 99; a brand numbers its own from 00.
