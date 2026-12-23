@@ -217,8 +217,9 @@ describe('createCollectorListener — body limits', () => {
     const declared = 4 * MIB
 
     raw.socket.write(`POST ${PATH} HTTP/1.1\r\nHost: x\r\nContent-Length: ${declared}\r\n\r\n`)
-    // more than the discard cap, far less than declared: only a server that stops reading answers now
-    raw.socket.write(Buffer.alloc(MIB + 64 * KIB, ' '))
+    // Past the discard cap, far less than declared: only a server that stops reading answers now.
+    // By one byte only: bytes left unread at destroy() turn the close into a reset, which can drop the 413.
+    raw.socket.write(Buffer.alloc(MIB + 1, ' '))
 
     await raw.closed
 
