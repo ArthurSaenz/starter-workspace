@@ -2,7 +2,7 @@ import type { DeployScript } from '@slip-stream-kit/config'
 
 // docs-fe: run by `infra-kit deploy-run docs-fe`, so it reads its SSM parameters under the
 // manifest's `project` instead of naming the repo. The manifest gates the environments.
-export default (async ({ project, ssm, deployFrontendUi }) => {
+export default (async ({ project, ssm, deployStaticSite }) => {
   if (project === undefined) throw new Error('set `project` in infra-kit.deploy.ts: docs-fe reads /<project>/… SSM')
 
   const stageParameter = `/${project}/environment`
@@ -18,7 +18,7 @@ export default (async ({ project, ssm, deployFrontendUi }) => {
   if (!bucket) throw new Error(`SSM parameter ${bucketParameter} has no value`)
   if (!cloudfrontId) throw new Error(`SSM parameter ${distributionParameter} has no value`)
 
-  await deployFrontendUi({
+  await deployStaticSite({
     stage,
     bucket,
     cloudfrontId,

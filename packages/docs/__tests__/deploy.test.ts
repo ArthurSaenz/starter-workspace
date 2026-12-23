@@ -14,7 +14,7 @@ const createToolkit = (parameters: Record<string, string>) => {
     ssm: vi.fn(async () => {
       return parameters
     }),
-    deployFrontendUi: vi.fn(async () => {}),
+    deployStaticSite: vi.fn(async () => {}),
   }
 }
 
@@ -32,7 +32,7 @@ describe('docs-fe deploy', () => {
     const toolkit = createToolkit(parameters)
 
     await expect(runDeploy(toolkit)).rejects.toThrow(`SSM parameter ${parameter} has no value`)
-    expect(toolkit.deployFrontendUi).not.toHaveBeenCalled()
+    expect(toolkit.deployStaticSite).not.toHaveBeenCalled()
   })
 
   it('refuses without a project before reading SSM', async () => {
@@ -51,7 +51,7 @@ describe('docs-fe deploy', () => {
 
     expect(toolkit.ssm).toHaveBeenCalledWith([STAGE_PARAMETER, BUCKET_PARAMETER, DISTRIBUTION_PARAMETER])
 
-    expect(toolkit.deployFrontendUi).toHaveBeenCalledExactlyOnceWith({
+    expect(toolkit.deployStaticSite).toHaveBeenCalledExactlyOnceWith({
       stage: 'dev',
       bucket: 'docs-bucket',
       cloudfrontId: 'E1',
