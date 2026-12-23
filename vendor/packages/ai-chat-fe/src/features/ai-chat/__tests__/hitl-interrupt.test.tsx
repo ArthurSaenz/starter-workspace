@@ -38,7 +38,7 @@ import type { FakeRuntime, RuntimeScenario } from './helpers/index.js'
 const PARK_HYATT = TRIP_PLAN_HOTELS[0]!
 const PLAN_STATE = { tripPlan: TRIP_PLAN_TO_CONFIRM }
 const REMOVE_MESSAGE = 'Drop Park Hyatt from my plan.'
-// vendor/packages/ai-chat-be/src/copilotkit/inProcessAgent.ts `RESUME_ERROR_MESSAGE`.
+// vendor/packages/ai-chat-be/src/copilotkit/in-process-agent.ts `RESUME_ERROR_MESSAGE`.
 const RESUME_ERROR_MESSAGE = 'That confirmation is no longer open. Please ask again.'
 const CURSOR = 'copilot-loading-cursor'
 const PILL = 'copilot-suggestion'

@@ -17,14 +17,14 @@ export const GENERIC_ERROR_BODY = JSON.stringify({
   type: 'INTERNAL_ERROR',
 })
 
-// vendor/packages/ai-chat-be/src/copilotkit/inProcessAgent.ts:12 — the message carried by the
+// vendor/packages/ai-chat-be/src/copilotkit/in-process-agent.ts:12 — the message carried by the
 // RUN_ERROR frame the browser renders when the graph throws.
 export const RUN_ERROR_MESSAGE = 'The assistant could not answer that. Please try again.'
 // The watchdog's synthetic RUN_ERROR after a partial answer — vendor/packages/ai-chat-be/src/lambda/copilotkit.ts:310.
 export const RUN_TIMEOUT_MESSAGE = 'The assistant took too long to respond.'
 
 // `POST /transcribe` when Gemini rate-limits: the runtime's own `TranscriptionErrors.rateLimited()`
-// (@copilotkit/shared 1.90.0 `transcription-errors.mjs`), reached by geminiTranscription.ts's
+// (@copilotkit/shared 1.90.0 `transcription-errors.mjs`), reached by gemini-transcription.ts's
 // "Too many requests" message. A 4xx, so the Lambda passes it through — a 5xx it would rewrite to
 // GENERIC_ERROR_BODY.
 export const TRANSCRIPTION_RATE_LIMITED_BODY = JSON.stringify({

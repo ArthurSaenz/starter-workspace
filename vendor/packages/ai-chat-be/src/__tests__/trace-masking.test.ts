@@ -3,7 +3,7 @@ import { LangChainTracer } from '@langchain/core/tracers/tracer_langchain'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { maskTraceContent, scrubTraceText, scrubTraceValues, traceMaskingModeFor } from '../langgraph/traceMasking.js'
+import { maskTraceContent, scrubTraceText, scrubTraceValues, traceMaskingModeFor } from '../langgraph/trace-masking.js'
 
 const MEMORY = 'Traveller is allergic to peanuts; reach me at arthur@example.com or +44 20 7946 0958'
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJjdXN0LTEifQ.c2lnbmF0dXJlLXZhbHVl'

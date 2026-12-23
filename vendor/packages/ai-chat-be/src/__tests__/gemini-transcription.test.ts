@@ -6,8 +6,8 @@ import {
   MAX_AUDIO_BYTES,
   TRANSCRIPTION_ERRORS,
   hasTranscriptionConfig,
-} from '../transcription/geminiTranscription.js'
-import type { FetchLike } from '../transcription/geminiTranscription.js'
+} from '../transcription/gemini-transcription.js'
+import type { FetchLike } from '../transcription/gemini-transcription.js'
 
 const audio = (bytes = 64, type = 'audio/webm;codecs=opus'): File => {
   return new File([new Uint8Array(bytes)], 'recording.webm', { type })

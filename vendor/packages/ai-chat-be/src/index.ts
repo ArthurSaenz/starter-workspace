@@ -21,8 +21,8 @@ export type {
   StreamMetadata,
 } from './lambda/copilotkit.js'
 export { buildCorsHeaders, extractRequestOrigin, resolveCorsOrigin } from './lambda/cors.js'
-export { extractAccessToken, verifyCustomerSession } from './lambda/customerSession.js'
-export type { CustomerSession, CustomerSessionIdentity } from './lambda/customerSession.js'
+export { extractAccessToken, verifyCustomerSession } from './lambda/customer-session.js'
+export type { CustomerSession, CustomerSessionIdentity } from './lambda/customer-session.js'
 export { consoleJsonLogger, THREAD_RUN_STALE_SEC } from './ports.js'
 export type {
   ChatHistoryStore,

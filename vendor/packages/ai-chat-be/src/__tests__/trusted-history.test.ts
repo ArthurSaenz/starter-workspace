@@ -2,8 +2,8 @@ import type { Message } from '@ag-ui/client'
 import { describe, expect, it } from 'vitest'
 
 import { A2UI_CANCELLED_RESULT, A2UI_RENDERED_RESULT, RENDER_A2UI_TOOL_NAME } from '../copilotkit/a2ui.js'
-import { programSummaryMarkerOf } from '../copilotkit/programSummaryMarker.js'
-import { renderResultId, trustedHistory } from '../copilotkit/trustedHistory.js'
+import { programSummaryMarkerOf } from '../copilotkit/program-summary-marker.js'
+import { renderResultId, trustedHistory } from '../copilotkit/trusted-history.js'
 
 const user = (id: string): Message => {
   return { id, role: 'user', content: id }

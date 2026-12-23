@@ -37,7 +37,7 @@ const runFinished = (threadId: string): AgUiEvent => {
   return { type: 'RUN_FINISHED', threadId, runId: RUN_ID }
 }
 
-// Field names mirror vendor/packages/ai-chat-be/src/copilotkit/inProcessAgent.ts:131-166.
+// Field names mirror vendor/packages/ai-chat-be/src/copilotkit/in-process-agent.ts:131-166.
 const textFrames = (messageId: string, text: string): AgUiEvent[] => {
   return [
     { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
@@ -83,7 +83,7 @@ export const toolCallFrames = (input: ToolCallFramesInput): AgUiEvent[] => {
     { type: 'TOOL_CALL_START', toolCallId: TOOL_CALL_ID, toolCallName: name, parentMessageId: TOOL_PARENT_MESSAGE_ID },
     { type: 'TOOL_CALL_ARGS', toolCallId: TOOL_CALL_ID, delta: JSON.stringify(args) },
     { type: 'TOOL_CALL_END', toolCallId: TOOL_CALL_ID },
-    // AG-UI expects messageId === toolCallId on a result (inProcessAgent.ts:164).
+    // AG-UI expects messageId === toolCallId on a result (in-process-agent.ts:164).
     ...(result === undefined
       ? []
       : [
@@ -135,7 +135,7 @@ export interface ProgressFramesInput {
 type ProgressPhase = 'thinking' | 'researching' | 'answering' | 'done'
 
 /**
- * A run with one lookup hop as InProcessAgent streams it (`publishProgress`, inProcessAgent.ts):
+ * A run with one lookup hop as InProcessAgent streams it (`publishProgress`, in-process-agent.ts):
  * one ACTIVITY_SNAPSHOT when the first `agent` node starts, then an ACTIVITY_DELTA of `replace` ops
  * for only the keys that changed — a step per graph node, a tool per lookup started, `answering` with
  * the first reply token, `done` just before RUN_FINISHED. Batched in arrival order so a `paced` run

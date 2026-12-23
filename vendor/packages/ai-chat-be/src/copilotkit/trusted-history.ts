@@ -7,7 +7,7 @@ import {
   A2UI_SURFACE_ACTIVITY,
   a2uiSurfaceActivityId,
 } from './a2ui.js'
-import { matchesProgramSummaryMarker } from './programSummaryMarker.js'
+import { matchesProgramSummaryMarker } from './program-summary-marker.js'
 
 /** What the server itself wrote for a thread: the `customer_chats` row, or `null` for a new thread. */
 export interface KeptHistory {

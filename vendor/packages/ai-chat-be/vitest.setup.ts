@@ -1,7 +1,7 @@
 import process from 'node:process'
 
 // A developer shell often carries a REAL `DATABASE_URL` (`ik env-load`). A test that reaches the
-// database without installing PGlite (`src/__tests__/helpers/testDb.ts`) must then fail on the
+// database without installing PGlite (`src/__tests__/helpers/test-db.ts`) must then fail on the
 // missing URL, never write quota rows or chats to that database.
 // eslint-disable-next-line dot-notation -- noPropertyAccessFromIndexSignature
 process.env['DATABASE_URL'] = ''

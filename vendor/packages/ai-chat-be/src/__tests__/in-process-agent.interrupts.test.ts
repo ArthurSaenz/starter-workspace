@@ -13,9 +13,9 @@ import {
   InProcessAgent,
   RESUME_ERROR_MESSAGE,
   STALE_SWEEP_INTERVAL_MS,
-} from '../copilotkit/inProcessAgent.js'
-import type { CheckpointConfig, GraphStateSnapshot, StreamableGraph } from '../copilotkit/inProcessAgent.js'
-import { runWithRequestContext } from '../copilotkit/requestContext.js'
+} from '../copilotkit/in-process-agent.js'
+import type { CheckpointConfig, GraphStateSnapshot, StreamableGraph } from '../copilotkit/in-process-agent.js'
+import { runWithRequestContext } from '../copilotkit/request-context.js'
 
 const LANGGRAPH_ID = '0123456789abcdef0123456789abcdef'
 

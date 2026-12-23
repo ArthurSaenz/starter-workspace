@@ -12,7 +12,7 @@ import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { Observable, ReplaySubject } from 'rxjs'
 
-import { modelIdentityLabel } from '../langgraph/modelIdentity.js'
+import { modelIdentityLabel } from '../langgraph/model-identity.js'
 import { THREAD_RUN_STALE_SEC, consoleJsonLogger } from '../ports.js'
 import type {
   ChatHistoryStore,
@@ -24,7 +24,7 @@ import type {
   RunLeaseStore,
   ThreadRunKey,
 } from '../ports.js'
-import { trackBackgroundWrite } from '../tools/backgroundWrites.js'
+import { trackBackgroundWrite } from '../tools/background-writes.js'
 import {
   A2UI_ACTION_MESSAGE_NAME,
   A2UI_OPERATIONS_KEY,
@@ -33,20 +33,20 @@ import {
   a2uiSurfaceActivityId,
 } from './a2ui.js'
 import type { A2uiRenderToolConfig } from './a2ui.js'
-import { attachHistorySummary, resolveHistorySummary } from './historySummary.js'
-import type { HistorySummarizer } from './historySummary.js'
-import { RESUME_ERROR_MESSAGE, attachKeptChatState } from './inProcessAgent.js'
-import { droppedThroughTurnOf } from './messageConversion.js'
-import type { HistorySummary } from './messageConversion.js'
+import { attachHistorySummary, resolveHistorySummary } from './history-summary.js'
+import type { HistorySummarizer } from './history-summary.js'
+import { RESUME_ERROR_MESSAGE, attachKeptChatState } from './in-process-agent.js'
+import { droppedThroughTurnOf } from './message-conversion.js'
+import type { HistorySummary } from './message-conversion.js'
 import {
   matchesProgramSummaryMarker,
   matchesProgramSummaryMarkerId,
   programSummaryMarkerId,
   programSummaryMarkerOf,
-} from './programSummaryMarker.js'
-import { currentRequestContext } from './requestContext.js'
-import { traceRunIdOf } from './traceRunId.js'
-import { awaitingBrowserResults, trustedHistory } from './trustedHistory.js'
+} from './program-summary-marker.js'
+import { currentRequestContext } from './request-context.js'
+import { traceRunIdOf } from './trace-run-id.js'
+import { awaitingBrowserResults, trustedHistory } from './trusted-history.js'
 
 // apps/client/api `ServiceChats`: the id rule its GET and DELETE accept, so every chat written here
 // can be reopened and deleted there; the caps, so neither writer keeps what the other would refuse.

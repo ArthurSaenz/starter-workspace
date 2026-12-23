@@ -1,7 +1,7 @@
 import type { APIGatewayProxyResult, Context } from 'aws-lambda'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
 import { hostOptions } from './helpers/handler-options.js'
 import { TEST_JWT_SECRET, sessionCookie, signAccessToken } from './helpers/session.js'
 
@@ -51,11 +51,11 @@ vi.mock('@copilotkit/runtime/v2', () => {
   }
 })
 
-vi.mock('../copilotkit/inProcessAgent.js', () => {
+vi.mock('../copilotkit/in-process-agent.js', () => {
   return { InProcessAgent: class {} }
 })
 
-vi.mock('../copilotkit/customerChatsRunner.js', () => {
+vi.mock('../copilotkit/customer-chats-runner.js', () => {
   return { CustomerChatsRunner: class {} }
 })
 

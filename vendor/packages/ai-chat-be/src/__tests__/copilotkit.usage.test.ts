@@ -2,9 +2,9 @@ import type { Context } from 'aws-lambda'
 import process from 'node:process'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
-import { currentRequestContext } from '../copilotkit/requestContext.js'
-import type { ChatRequestContext } from '../copilotkit/requestContext.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
+import { currentRequestContext } from '../copilotkit/request-context.js'
+import type { ChatRequestContext } from '../copilotkit/request-context.js'
 import { hostOptions } from './helpers/handler-options.js'
 import { MemoryStorage } from './helpers/memory-storage.js'
 import { TEST_JWT_SECRET, sessionCookie, signAccessToken } from './helpers/session.js'
@@ -34,17 +34,17 @@ vi.mock('@copilotkit/runtime/v2', () => {
   }
 })
 
-vi.mock('../copilotkit/inProcessAgent.js', () => {
+vi.mock('../copilotkit/in-process-agent.js', () => {
   return { InProcessAgent: class {} }
 })
 
-vi.mock('../copilotkit/customerChatsRunner.js', () => {
+vi.mock('../copilotkit/customer-chats-runner.js', () => {
   return { CustomerChatsRunner: class {} }
 })
 
 const { __trackedThrottleWindows, createCopilotkitHandlers } = await import('../lambda/copilotkit.js')
 const { DAILY_TOKEN_BUDGET, GATE_DEADLINE_MS, __resetGlobalBudgetCache } = await import('../lambda/usage.js')
-const { trackBackgroundWrite } = await import('../tools/backgroundWrites.js')
+const { trackBackgroundWrite } = await import('../tools/background-writes.js')
 
 const OPUS = 'claude-opus-5-5'
 

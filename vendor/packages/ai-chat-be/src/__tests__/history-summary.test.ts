@@ -8,10 +8,10 @@ import {
   historyFingerprintOf,
   resolveHistorySummary,
   summaryTranscriptOf,
-} from '../copilotkit/historySummary.js'
-import type { HistorySummarizer } from '../copilotkit/historySummary.js'
-import { HISTORY_TRIM_BLOCK_TURNS, messagesThroughTurn } from '../copilotkit/messageConversion.js'
-import { programSummaryMarkerOf } from '../copilotkit/programSummaryMarker.js'
+} from '../copilotkit/history-summary.js'
+import type { HistorySummarizer } from '../copilotkit/history-summary.js'
+import { HISTORY_TRIM_BLOCK_TURNS, messagesThroughTurn } from '../copilotkit/message-conversion.js'
+import { programSummaryMarkerOf } from '../copilotkit/program-summary-marker.js'
 
 const chatOf = (turns: number): Message[] => {
   return Array.from({ length: turns }, (_, index) => {

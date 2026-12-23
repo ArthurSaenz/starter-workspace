@@ -6,11 +6,11 @@ import { firstValueFrom, toArray } from 'rxjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { MemoryStorage } from '../../__tests__/helpers/memory-storage.js'
-import { settleBackgroundWrites } from '../../tools/backgroundWrites.js'
-import { InProcessAgent, RUN_ERROR_MESSAGE } from '../inProcessAgent.js'
-import type { StreamableGraph } from '../inProcessAgent.js'
-import { runWithRequestContext } from '../requestContext.js'
-import { traceRunIdOf } from '../traceRunId.js'
+import { settleBackgroundWrites } from '../../tools/background-writes.js'
+import { InProcessAgent, RUN_ERROR_MESSAGE } from '../in-process-agent.js'
+import type { StreamableGraph } from '../in-process-agent.js'
+import { runWithRequestContext } from '../request-context.js'
+import { traceRunIdOf } from '../trace-run-id.js'
 
 const storage = new MemoryStorage()
 

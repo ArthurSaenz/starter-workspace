@@ -6,7 +6,7 @@ import {
   modelIdentityLabel,
   readLlmProvider,
   readModelId,
-} from '../langgraph/modelIdentity.js'
+} from '../langgraph/model-identity.js'
 
 // The provider/model resolution the graph and the Lambda's response label share. Read per
 // call, so unlike `graph/index.ts` these need no module reset between env stubs.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { traceRunIdOf } from '../copilotkit/traceRunId.js'
+import { traceRunIdOf } from '../copilotkit/trace-run-id.js'
 
 const UUID_V4 = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
 

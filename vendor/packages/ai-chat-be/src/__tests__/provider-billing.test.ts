@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchesProviderBillingError } from '../langgraph/providerBilling.js'
+import { matchesProviderBillingError } from '../langgraph/provider-billing.js'
 
 const CREDIT_EXHAUSTED =
   '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}'

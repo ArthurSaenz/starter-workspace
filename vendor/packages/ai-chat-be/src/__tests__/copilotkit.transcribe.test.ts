@@ -6,7 +6,7 @@ import type { Context } from 'aws-lambda'
 import { Buffer } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
 import { hostOptions } from './helpers/handler-options.js'
 import { TEST_JWT_SECRET, sessionCookie } from './helpers/session.js'
 

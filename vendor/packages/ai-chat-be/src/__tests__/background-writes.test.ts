@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { settleBackgroundWrites, trackBackgroundWrite } from '../tools/backgroundWrites.js'
+import { settleBackgroundWrites, trackBackgroundWrite } from '../tools/background-writes.js'
 
 const after = async <T>(ms: number, value: T): Promise<T> => {
   return new Promise((resolve) => {

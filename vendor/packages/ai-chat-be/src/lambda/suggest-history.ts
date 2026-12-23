@@ -1,8 +1,8 @@
 import type { Message } from '@ag-ui/client'
 import path from 'node:path'
 
-import type { KeptHistory } from '../copilotkit/trustedHistory.js'
-import { trustedHistory } from '../copilotkit/trustedHistory.js'
+import type { KeptHistory } from '../copilotkit/trusted-history.js'
+import { trustedHistory } from '../copilotkit/trusted-history.js'
 import { consoleJsonLogger } from '../ports.js'
 import type { ChatLoggerFactory } from '../ports.js'
 import { withinGateDeadline } from './usage.js'
@@ -12,7 +12,7 @@ const filename = path.basename(import.meta.url)
 const CHAT_ID_PATTERN = /^[\w-]{1,64}$/
 
 // The browser asks for suggestions on RUN_FINISHED, which the runner emits before its write of the
-// turn lands (customerChatsRunner.ts `persist`), so the first read can miss the answer just given.
+// turn lands (customer-chats-runner.ts `persist`), so the first read can miss the answer just given.
 export const SUGGEST_READ_ATTEMPTS = 4
 export const SUGGEST_READ_GAP_MS = 400
 

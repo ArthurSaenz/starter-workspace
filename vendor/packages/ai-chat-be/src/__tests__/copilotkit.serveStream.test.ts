@@ -5,7 +5,7 @@ import type { Buffer } from 'node:buffer'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
 import type { StreamMetadata } from '../lambda/copilotkit.js'
 import { hostOptions } from './helpers/handler-options.js'
 import { TEST_JWT_SECRET, sessionCookie } from './helpers/session.js'
@@ -93,11 +93,11 @@ vi.mock('@langchain/core/callbacks/promises', () => {
   }
 })
 
-vi.mock('../copilotkit/inProcessAgent.js', () => {
+vi.mock('../copilotkit/in-process-agent.js', () => {
   return { InProcessAgent: class {} }
 })
 
-vi.mock('../copilotkit/customerChatsRunner.js', () => {
+vi.mock('../copilotkit/customer-chats-runner.js', () => {
   return { CustomerChatsRunner: class {} }
 })
 
@@ -451,7 +451,7 @@ describe('langSmith trace flush after the stream', () => {
     vi.stubEnv('LANGSMITH_TRACING', 'true')
     vi.stubEnv('LANGSMITH_HIDE_INPUTS', undefined)
     vi.stubEnv('LANGSMITH_HIDE_OUTPUTS', undefined)
-    const { maskTraceContent } = await import('../langgraph/traceMasking.js')
+    const { maskTraceContent } = await import('../langgraph/trace-masking.js')
 
     await maskTraceContent([
       {

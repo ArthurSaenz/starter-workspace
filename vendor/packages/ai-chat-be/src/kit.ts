@@ -12,7 +12,7 @@ export {
   A2UI_TOOL_GUIDE_CONTEXT_VALUE_V1_0,
 } from './copilotkit/a2ui.js'
 export type { A2uiCatalogSchema, A2uiRuntimeOptions } from './copilotkit/a2ui.js'
-export type { HistorySummarizer, HistorySummaryRequest } from './copilotkit/historySummary.js'
+export type { HistorySummarizer, HistorySummaryRequest } from './copilotkit/history-summary.js'
 export type {
   CheckpointConfig,
   CheckpointStore,
@@ -21,15 +21,15 @@ export type {
   RunProgressConfig,
   SharedStateConfig,
   StreamableGraph,
-} from './copilotkit/inProcessAgent.js'
+} from './copilotkit/in-process-agent.js'
 export {
   CLEARED_TOOL_RESULT,
   formatAgentContext,
   splitAgentContext,
   toBindableTools,
   UNANSWERED_TOOL_CALL_RESULT,
-} from './copilotkit/messageConversion.js'
-export { programSummaryMarker } from './copilotkit/programSummaryMarker.js'
+} from './copilotkit/message-conversion.js'
+export { programSummaryMarker } from './copilotkit/program-summary-marker.js'
 export type { ChatAgentDefinition } from './lambda/copilotkit.js'
 export { LANGSMITH_FEEDBACK_KEY } from './lambda/feedback.js'
 // The weight tables too, so a host can hold a SQL copy of the price table (a cost view) to them.
@@ -46,14 +46,14 @@ export {
 } from './lambda/pricing.js'
 export { admitDailyBudget } from './lambda/usage.js'
 export type { DailyAdmission } from './lambda/usage.js'
-export { assistantReasoningOf, fetchWithReasoningReplay } from './langgraph/deepseekReasoning.js'
-export { readLlmProvider, readModelId } from './langgraph/modelIdentity.js'
-export type { LlmProvider } from './langgraph/modelIdentity.js'
-export { matchesProviderBillingError, PROVIDER_CREDIT_EXHAUSTED_METRIC } from './langgraph/providerBilling.js'
-export { maskTraceContent, scrubTraceValues } from './langgraph/traceMasking.js'
-export type { LangChainCoreCopy, TraceMaskingMode } from './langgraph/traceMasking.js'
+export { assistantReasoningOf, fetchWithReasoningReplay } from './langgraph/deepseek-reasoning.js'
+export { readLlmProvider, readModelId } from './langgraph/model-identity.js'
+export type { LlmProvider } from './langgraph/model-identity.js'
+export { matchesProviderBillingError, PROVIDER_CREDIT_EXHAUSTED_METRIC } from './langgraph/provider-billing.js'
+export { maskTraceContent, scrubTraceValues } from './langgraph/trace-masking.js'
+export type { LangChainCoreCopy, TraceMaskingMode } from './langgraph/trace-masking.js'
 export type { UsageDay, UsageModelTotal, UsageStore } from './ports.js'
-export { trackBackgroundWrite } from './tools/backgroundWrites.js'
+export { trackBackgroundWrite } from './tools/background-writes.js'
 export { capPayload, MAX_TOOL_RESULT_CHARS } from './tools/payload.js'
 export { redactSecrets, toSafeErrorMessage } from './tools/redact.js'
 export { defineServerTool } from './tools/types.js'

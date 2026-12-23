@@ -9,7 +9,7 @@ import {
   programSummaryMarker,
   programSummaryMarkerId,
   programSummaryMarkerOf,
-} from '../programSummaryMarker.js'
+} from '../program-summary-marker.js'
 
 describe('the program summary marker', () => {
   it('builds the pinned bytes from the app name and the run id alone', () => {

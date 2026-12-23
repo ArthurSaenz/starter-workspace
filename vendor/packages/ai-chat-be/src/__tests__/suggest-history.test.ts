@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { KeptHistory } from '../copilotkit/trustedHistory.js'
-import type { ReadKeptChat } from '../lambda/suggestHistory.js'
-import { SUGGEST_READ_ATTEMPTS, SUGGEST_TOOL, SUGGEST_TOOL_NAME, trustedSuggestBody } from '../lambda/suggestHistory.js'
+import type { KeptHistory } from '../copilotkit/trusted-history.js'
+import type { ReadKeptChat } from '../lambda/suggest-history.js'
+import {
+  SUGGEST_READ_ATTEMPTS,
+  SUGGEST_TOOL,
+  SUGGEST_TOOL_NAME,
+  trustedSuggestBody,
+} from '../lambda/suggest-history.js'
 import { GATE_DEADLINE_MS } from '../lambda/usage.js'
 
 const question = { id: 'u1', role: 'user', content: 'Which Hyatt tier gets breakfast?' }

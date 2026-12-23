@@ -1,9 +1,9 @@
 import type { Message } from '@ag-ui/client'
 import { createHash } from 'node:crypto'
 
-import { MAX_HISTORY_SUMMARY_CHARS, droppedThroughTurnOf, messagesThroughTurn } from './messageConversion.js'
-import type { HistorySummary } from './messageConversion.js'
-import { matchesProgramSummaryMarker } from './programSummaryMarker.js'
+import { MAX_HISTORY_SUMMARY_CHARS, droppedThroughTurnOf, messagesThroughTurn } from './message-conversion.js'
+import type { HistorySummary } from './message-conversion.js'
+import { matchesProgramSummaryMarker } from './program-summary-marker.js'
 
 export interface HistorySummaryRequest {
   /** The summary of the turns before `transcript`, to fold in; absent when summarising from turn 1. */

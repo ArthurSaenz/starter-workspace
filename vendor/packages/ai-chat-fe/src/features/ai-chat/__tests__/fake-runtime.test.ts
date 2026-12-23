@@ -383,7 +383,7 @@ describe('installRuntimeScenario', () => {
     })
   })
 
-  // vendor/packages/ai-chat-be/src/transcription/geminiTranscription.ts behind the runtime's handle-transcribe.
+  // vendor/packages/ai-chat-be/src/transcription/gemini-transcription.ts behind the runtime's handle-transcribe.
   describe('pOST /transcribe', () => {
     const TRANSCRIBE_URL = `${AI_CHAT_RUNTIME_URL}/transcribe`
 
@@ -639,7 +639,7 @@ describe('installRuntimeScenario', () => {
     })
 
     // The shape `InProcessAgent.readInterrupts` and `findTripPlanConfirmation` produce
-    // (vendor/packages/ai-chat-be/src/__tests__/inProcessAgent.interrupts.test.ts).
+    // (vendor/packages/ai-chat-be/src/__tests__/in-process-agent.interrupts.test.ts).
     it('tripPlanInterruptFrames ends on one RUN_FINISHED carrying the confirmation, after the streamed call', () => {
       const frames = tripPlanInterruptFrames({ runId: 'run-7', plan: TRIP_PLAN_TO_CONFIRM, change: TRIP_PLAN_REMOVAL })
 

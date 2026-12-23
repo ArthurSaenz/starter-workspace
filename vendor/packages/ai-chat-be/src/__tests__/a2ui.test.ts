@@ -15,8 +15,8 @@ import {
   guardA2uiMiddleware,
   withoutA2uiOperations,
 } from '../copilotkit/a2ui.js'
-import { InProcessAgent } from '../copilotkit/inProcessAgent.js'
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
+import { InProcessAgent } from '../copilotkit/in-process-agent.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
 
 const OPERATIONS = [{ version: 'v0.9', createSurface: { surfaceId: 'phish', catalogId: 'basic' } }]
 const INPUT = { threadId: 't', runId: 'r', messages: [], tools: [], context: [], state: {} } as unknown as RunAgentInput

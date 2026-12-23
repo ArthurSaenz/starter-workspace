@@ -9,19 +9,19 @@ import type { Writable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 
 import type { A2uiRuntimeOptions } from '../copilotkit/a2ui.js'
-import type { HistorySummarizer } from '../copilotkit/historySummary.js'
-import type { InProcessAgentConfig } from '../copilotkit/inProcessAgent.js'
-import { runWithRequestContext } from '../copilotkit/requestContext.js'
-import type { ChatRequestContext, TurnRefusal } from '../copilotkit/requestContext.js'
-import { modelIdentityLabel } from '../langgraph/modelIdentity.js'
-import { tracedCoreCopies } from '../langgraph/traceMasking.js'
-import type { LangChainCoreCopy } from '../langgraph/traceMasking.js'
+import type { HistorySummarizer } from '../copilotkit/history-summary.js'
+import type { InProcessAgentConfig } from '../copilotkit/in-process-agent.js'
+import { runWithRequestContext } from '../copilotkit/request-context.js'
+import type { ChatRequestContext, TurnRefusal } from '../copilotkit/request-context.js'
+import { modelIdentityLabel } from '../langgraph/model-identity.js'
+import { tracedCoreCopies } from '../langgraph/trace-masking.js'
+import type { LangChainCoreCopy } from '../langgraph/trace-masking.js'
 import { consoleJsonLogger } from '../ports.js'
 import type { ChatLogger, ChatLoggerFactory, ChatStorage } from '../ports.js'
-import { settleBackgroundWrites } from '../tools/backgroundWrites.js'
+import { settleBackgroundWrites } from '../tools/background-writes.js'
 import { buildCorsHeaders } from './cors.js'
-import { verifyCustomerSession } from './customerSession.js'
-import type { CustomerSessionIdentity } from './customerSession.js'
+import { verifyCustomerSession } from './customer-session.js'
+import type { CustomerSessionIdentity } from './customer-session.js'
 import { admitDailyRun, admitDailySpend } from './usage.js'
 import type { SpendAdmission } from './usage.js'
 
@@ -86,7 +86,7 @@ const SERVICE_BUDGET_EXHAUSTED_BODY = JSON.stringify({
 // A 204 would carry no body, and the Lambda stream sends its status prelude only with the first body
 // write: an empty streamed response reaches API Gateway with no status line, which answers it with a
 // 502 "Internal server error".
-// A suggestion body that would run as a full chat turn (`suggestHistory.ts`).
+// A suggestion body that would run as a full chat turn (`suggest-history.ts`).
 const INVALID_SUGGESTION_BODY = JSON.stringify({ error: 'Invalid suggestion request.', type: 'BAD_REQUEST' })
 
 const FEEDBACK_STORED_BODY = JSON.stringify({ stored: true })
@@ -190,7 +190,7 @@ export interface ChatAgentDefinition extends InProcessAgentConfig {
   /**
    * The @langchain/core copy the graph runs on, imported by the agent's own package. Its LangSmith
    * client is masked and its trace queue flushed like this package's; without it a second core install
-   * traces with neither (`langgraph/traceMasking.ts`).
+   * traces with neither (`langgraph/trace-masking.ts`).
    */
   langChainCore?: LangChainCoreCopy
   /** Summarises the turns a long chat drops from the model input; absent, they are dropped unsummarised. */
@@ -257,8 +257,8 @@ interface RuntimeDeps {
 // module load. The agent is also registered as `default` — CopilotPopup resolves that id.
 const createFetchHandler = async ({ loadAgent, storage, app, createLogger }: RuntimeDeps): Promise<FetchHandler> => {
   const { CopilotSseRuntime, createCopilotRuntimeHandler } = await import('@copilotkit/runtime/v2')
-  const { InProcessAgent } = await import('../copilotkit/inProcessAgent.js')
-  const { maskTraceContent } = await import('../langgraph/traceMasking.js')
+  const { InProcessAgent } = await import('../copilotkit/in-process-agent.js')
+  const { maskTraceContent } = await import('../langgraph/trace-masking.js')
   const { a2ui, langChainCore, summarizeHistory, ...agentConfig } = await loadAgent()
 
   // Before the first run, so no trace ever leaves with the traveller's text in it. Loading the agent
@@ -274,9 +274,10 @@ const createFetchHandler = async ({ loadAgent, storage, app, createLogger }: Run
     },
   })
 
-  const { GeminiTranscriptionService, hasTranscriptionConfig } = await import('../transcription/geminiTranscription.js')
+  const { GeminiTranscriptionService, hasTranscriptionConfig } =
+    await import('../transcription/gemini-transcription.js')
 
-  const { CustomerChatsRunner } = await import('../copilotkit/customerChatsRunner.js')
+  const { CustomerChatsRunner } = await import('../copilotkit/customer-chats-runner.js')
 
   const runner = new CustomerChatsRunner({
     storage,
@@ -563,7 +564,7 @@ const jsonResponse = (statusCode: number, body: string, baseHeaders: Record<stri
 // Non-secret identity carried by every response: which model answered, which research-corpus
 // version its loyalty tools read (the host's `identityHeaders`), and the CloudWatch correlation key
 // already used as the handler's log key. An e2e run reports all three without reading the logs. The
-// model label is resolved from the environment (`modelIdentity.ts`), never from the graph module,
+// model label is resolved from the environment (`model-identity.ts`), never from the graph module,
 // whose import is lazy on purpose.
 const buildIdentityHeaders = (
   context: Context | undefined,
@@ -817,14 +818,14 @@ const refuseOverDailyQuota = async (
 }
 
 // The suggestion route never reaches the runner: the gate itself swaps in the kept transcript and pins the
-// run to the suggestion tool (`suggestHistory.ts`).
+// run to the suggestion tool (`suggest-history.ts`).
 const gateSuggestion = async (
   event: ProxyEventLike,
   customerId: string,
   baseHeaders: Record<string, string>,
   { storage, createLogger }: GateDeps,
 ): Promise<RuntimeGate> => {
-  const { trustedSuggestBody } = await import('./suggestHistory.js')
+  const { trustedSuggestBody } = await import('./suggest-history.js')
   const raw = buildBody(event, 'POST')
 
   const body = await trustedSuggestBody(raw === null ? null : String(raw), customerId, {
@@ -857,7 +858,7 @@ const gateBeforeRuntime = async (
   if (method === 'OPTIONS') return {}
 
   // Every runtime route bills a model key or reads the traveller's chats, so all of them sit behind
-  // the session (customerSession.ts).
+  // the session (customer-session.ts).
   const session = verifyCustomerSession(event.headers, logs.session)
 
   if (!session) {

@@ -5,7 +5,7 @@ import {
   assistantReasoningOf,
   fetchWithReasoningReplay,
   replayReasoningContent,
-} from '../langgraph/deepseekReasoning.js'
+} from '../langgraph/deepseek-reasoning.js'
 
 describe('deepSeek reasoning replay', () => {
   it('lists one reasoning entry per assistant message, empty where none was recorded', () => {

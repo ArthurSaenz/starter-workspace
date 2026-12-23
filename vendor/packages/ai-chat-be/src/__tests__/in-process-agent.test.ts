@@ -8,10 +8,10 @@ import {
   RUN_ERROR_MESSAGE,
   SERVICE_UNAVAILABLE,
   serviceUnavailableMessage,
-} from '../copilotkit/inProcessAgent.js'
-import type { StreamableGraph } from '../copilotkit/inProcessAgent.js'
-import { runWithRequestContext } from '../copilotkit/requestContext.js'
-import { traceRunIdOf } from '../copilotkit/traceRunId.js'
+} from '../copilotkit/in-process-agent.js'
+import type { StreamableGraph } from '../copilotkit/in-process-agent.js'
+import { runWithRequestContext } from '../copilotkit/request-context.js'
+import { traceRunIdOf } from '../copilotkit/trace-run-id.js'
 
 const makeGraph = (events: unknown[]): StreamableGraph => {
   return {

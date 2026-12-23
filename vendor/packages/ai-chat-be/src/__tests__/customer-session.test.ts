@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { extractAccessToken, verifyCustomerSession } from '../lambda/customerSession.js'
+import { extractAccessToken, verifyCustomerSession } from '../lambda/customer-session.js'
 import { TEST_SESSION } from './helpers/handler-options.js'
 import { TEST_CUSTOMER_ID, TEST_JWT_SECRET, sessionCookie, signAccessToken } from './helpers/session.js'
 

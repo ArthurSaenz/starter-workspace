@@ -2,7 +2,7 @@
 // never at the cost of the vote itself.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { settleBackgroundWrites } from '../tools/backgroundWrites.js'
+import { settleBackgroundWrites } from '../tools/background-writes.js'
 import { MemoryStorage } from './helpers/memory-storage.js'
 
 const langsmith = vi.hoisted(() => {

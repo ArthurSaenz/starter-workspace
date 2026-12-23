@@ -29,15 +29,15 @@ import {
   newSurfaceOutcomes,
   titleOf,
   transcriptToKeep,
-} from '../copilotkit/customerChatsRunner.js'
-import type { HistorySummarizer } from '../copilotkit/historySummary.js'
-import { RESUME_ERROR_MESSAGE } from '../copilotkit/inProcessAgent.js'
-import { UNANSWERED_TOOL_CALL_RESULT, toLangChainMessages } from '../copilotkit/messageConversion.js'
-import { programSummaryMarkerId, programSummaryMarkerOf } from '../copilotkit/programSummaryMarker.js'
-import { runWithRequestContext } from '../copilotkit/requestContext.js'
-import { traceRunIdOf } from '../copilotkit/traceRunId.js'
-import { renderResultId } from '../copilotkit/trustedHistory.js'
-import { settleBackgroundWrites } from '../tools/backgroundWrites.js'
+} from '../copilotkit/customer-chats-runner.js'
+import type { HistorySummarizer } from '../copilotkit/history-summary.js'
+import { RESUME_ERROR_MESSAGE } from '../copilotkit/in-process-agent.js'
+import { UNANSWERED_TOOL_CALL_RESULT, toLangChainMessages } from '../copilotkit/message-conversion.js'
+import { programSummaryMarkerId, programSummaryMarkerOf } from '../copilotkit/program-summary-marker.js'
+import { runWithRequestContext } from '../copilotkit/request-context.js'
+import { traceRunIdOf } from '../copilotkit/trace-run-id.js'
+import { renderResultId } from '../copilotkit/trusted-history.js'
+import { settleBackgroundWrites } from '../tools/background-writes.js'
 import { TEST_APP } from './helpers/handler-options.js'
 import { MemoryStorage } from './helpers/memory-storage.js'
 

@@ -2,10 +2,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod-v4'
 
-import { scrubTraceText, traceMaskingModeFor } from '../langgraph/traceMasking.js'
+import { scrubTraceText, traceMaskingModeFor } from '../langgraph/trace-masking.js'
 import { consoleJsonLogger } from '../ports.js'
 import type { ChatHistoryStore, ChatLogger, ChatLoggerFactory, ChatRatingWrite } from '../ports.js'
-import { trackBackgroundWrite } from '../tools/backgroundWrites.js'
+import { trackBackgroundWrite } from '../tools/background-writes.js'
 import { withinGateDeadline } from './usage.js'
 
 const filename = path.basename(import.meta.url)

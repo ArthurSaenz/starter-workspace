@@ -22,8 +22,8 @@ import {
   splitAgentContext,
   toBindableTools,
   toLangChainMessages,
-} from '../copilotkit/messageConversion.js'
-import { programSummaryMarkerOf } from '../copilotkit/programSummaryMarker.js'
+} from '../copilotkit/message-conversion.js'
+import { programSummaryMarkerOf } from '../copilotkit/program-summary-marker.js'
 
 describe('capHistory', () => {
   // The graph is stateless — the frontend resends the ENTIRE history every run.
