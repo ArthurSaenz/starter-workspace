@@ -66,6 +66,23 @@ describe('padding around multi-line expressions', () => {
     expectClean(messages, RULE)
   })
 
+  it('accepts the leading semicolon prettier puts before a parenthesised call', async () => {
+    const messages = await lintCase({
+      source: code`
+        export const f = (row: unknown, ready: boolean) => {
+          if (ready) {
+            ;(row as Record<string, object>)['a'] = {
+              severity: 'success',
+            }
+          }
+        }
+      `,
+      fileName: 'src/x.ts',
+    })
+
+    expectClean(messages, RULE)
+  })
+
   it('autofixes by inserting the blank line', async () => {
     const fixed = await lintCaseFixed({
       source: code`
