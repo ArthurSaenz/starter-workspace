@@ -251,6 +251,7 @@ describe('createCachedModeResolver — warm', () => {
       await vi.advanceTimersByTimeAsync(0)
       // `unhandledRejection` fires on a macrotask after the microtask queue drains; fake timers stub setImmediate.
       vi.useRealTimers()
+
       await new Promise((resolve) => {
         setImmediate(resolve)
       })

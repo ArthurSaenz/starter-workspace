@@ -19,6 +19,7 @@ const { createOtelSpanProcessor } = await import('../otel-exporter.js')
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })
@@ -66,6 +67,7 @@ describe('golden cross-signal / cross-tier join (SDK-produced records)', () => {
 
       obs.logger.error('Failed to connect to database')
       obs.metrics.addMetric('failedBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
+
       // the OTel processor is the span producer; this is the exact call the layer makes on span end
       createOtelSpanProcessor(obs.spanSink).onEnd({
         name: 'db.orders.find',

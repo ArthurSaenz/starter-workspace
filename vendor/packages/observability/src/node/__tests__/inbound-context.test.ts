@@ -95,6 +95,7 @@ describe('inbound W3C-only context extractor', () => {
     expect(() => {
       return extractInboundW3cContext(event)
     }).not.toThrow()
+
     expect(extractInboundW3cContext(event).getValue(SPAN_KEY)).toBeUndefined()
   })
 })

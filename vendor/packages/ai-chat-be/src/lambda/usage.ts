@@ -107,6 +107,7 @@ export const withinGateDeadline = async <T>(
         deadlineMs: GATE_DEADLINE_MS,
         what,
       })
+
       dropConnections?.()
       reject(new Error(`${what} exceeded ${GATE_DEADLINE_MS} ms`))
     }, GATE_DEADLINE_MS)

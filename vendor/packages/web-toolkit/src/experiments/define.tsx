@@ -126,6 +126,7 @@ export const defineExperiments = <const T extends ExperimentsConfig>(config: T) 
    */
   const attachImplementedExperiments = () => {
     window._app = window._app || {}
+
     window._app.experiments = {
       data: { ...ExperimentsNames },
       reset: () => {
@@ -188,6 +189,7 @@ export const defineExperiments = <const T extends ExperimentsConfig>(config: T) 
         }
       } else {
         window.VWO.push(['onVariationApplied', onReadyVwo])
+
         window.VWO.push([
           'isLoaded',
           () => {

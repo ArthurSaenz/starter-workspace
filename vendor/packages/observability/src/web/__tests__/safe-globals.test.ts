@@ -57,6 +57,7 @@ describe('safeRandomId', () => {
     expect(() => {
       return safeRandomId()
     }).not.toThrow()
+
     expect(safeRandomId()).toMatch(UUID_V4)
   })
 

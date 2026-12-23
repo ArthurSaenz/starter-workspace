@@ -79,6 +79,7 @@ describe('createDeferredAtom — happy path', () => {
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(1)
     })
+
     expect(onResolved).toHaveBeenCalledWith({ ok: true, payload: 'hello' })
   })
 
@@ -131,6 +132,7 @@ describe('createDeferredAtom — dismiss semantics', () => {
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(1)
     })
+
     expect(onResolved).toHaveBeenCalledWith({ ok: true, payload: 'reopen' })
 
     await new Promise<void>((resolve) => {
@@ -183,18 +185,22 @@ describe('createDeferredAtom — multiple cycles', () => {
 
     await screen.getByRole('button', { name: 'open' }).click()
     await screen.getByRole('button', { name: 'resolve' }).click()
+
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(1)
     })
+
     expect(onResolved).toHaveBeenNthCalledWith(1, { ok: true, payload: 'first' })
 
     currentResolve = { ok: false, payload: 'second' }
 
     await screen.getByRole('button', { name: 'open' }).click()
     await screen.getByRole('button', { name: 'resolve' }).click()
+
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(2)
     })
+
     expect(onResolved).toHaveBeenNthCalledWith(2, { ok: false, payload: 'second' })
   })
 })
@@ -215,6 +221,7 @@ describe('createDeferredAtom — concurrent waiters', () => {
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(2)
     })
+
     expect(onResolved).toHaveBeenNthCalledWith(1, { ok: true, payload: 'shared' })
     expect(onResolved).toHaveBeenNthCalledWith(2, { ok: true, payload: 'shared' })
   })
@@ -231,6 +238,7 @@ describe('createDeferredAtom — resolve before open is a no-op for future opens
     await new Promise<void>((resolve) => {
       return setTimeout(resolve, 50)
     })
+
     expect(onResolved).not.toHaveBeenCalled()
 
     await screen.getByRole('button', { name: 'open' }).click()
@@ -238,12 +246,15 @@ describe('createDeferredAtom — resolve before open is a no-op for future opens
     await new Promise<void>((resolve) => {
       return setTimeout(resolve, 50)
     })
+
     expect(onResolved).not.toHaveBeenCalled()
 
     await screen.getByRole('button', { name: 'resolve' }).click()
+
     await vi.waitFor(() => {
       return expect(onResolved).toHaveBeenCalledTimes(1)
     })
+
     expect(onResolved).toHaveBeenCalledWith({ ok: true, payload: 'fresh' })
   })
 })
@@ -306,6 +317,7 @@ describe('createDeferredAtom — instance isolation', () => {
     await vi.waitFor(() => {
       return expect(onResolvedA).toHaveBeenCalledTimes(1)
     })
+
     expect(onResolvedA).toHaveBeenCalledWith({ ok: true, payload: 'a-only' })
     expect(onResolvedB).not.toHaveBeenCalled()
   })

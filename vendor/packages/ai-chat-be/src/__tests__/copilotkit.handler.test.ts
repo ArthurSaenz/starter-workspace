@@ -169,6 +169,7 @@ describe('buffered copilotkit handler', () => {
         return status === 200
       }),
     ).toBe(true)
+
     expect(statuses.at(-1)).toBe(429)
   })
 
@@ -198,6 +199,7 @@ describe('buffered copilotkit handler', () => {
         return status === 200
       }),
     ).toBe(true)
+
     expect(suggestStatuses.at(-1)).toBe(429)
     expect((await handler(run, contextWith(28000))).statusCode).toBe(200)
   })
@@ -219,11 +221,13 @@ describe('buffered copilotkit handler', () => {
     const result = await handler({ ...event, body: '{"threadId":"../../threads/clear"}' }, contextWith(2000))
 
     expect(result.body).toContain('RUN_ERROR')
+
     expect(
       requests.some((line) => {
         return line.includes('/stop/')
       }),
     ).toBe(false)
+
     expect(
       requests.some((line) => {
         return line.includes('threads')

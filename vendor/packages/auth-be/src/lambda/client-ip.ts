@@ -57,6 +57,7 @@ export const createClientIpResolver = <TCtx extends AuthContext>(options: Client
         ctx.logger.warn('X-Forwarded-For names a client other than sourceIp; check clientIp.trustedProxyHops', {
           data: { forwardedCount: chain.length },
         })
+
         warnedAboutHops = true
       }
     }

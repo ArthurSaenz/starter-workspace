@@ -335,6 +335,7 @@ export const sessionStoreContract: StoreContractCase<Sessions>[] = [
         }),
         'every row of the user is revoked',
       )
+
       check(otherRow !== null && !otherRow.revokedAt, "another user's row stays live")
     },
   },

@@ -39,9 +39,11 @@ describe('safeMarkdownRenderer', () => {
     // Without the guard the span becomes markup (its handler sanitised away); with it only its text stays.
     expect([...screen.container.querySelectorAll('span')].filter(matchesHoverMe)).toEqual([])
     expect(screen.container.querySelector('img, script, a, [data-raw-html]')).toBeNull()
+
     await new Promise((resolve) => {
       setTimeout(resolve, 50)
     })
+
     expect(probe).not.toHaveBeenCalled()
   })
 })

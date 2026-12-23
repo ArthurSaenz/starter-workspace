@@ -37,6 +37,7 @@ afterEach(async () => {
 
   if (running) {
     running.closeAllConnections()
+
     await new Promise((resolve) => {
       running.close(resolve)
     })
@@ -108,6 +109,7 @@ const request = async (
         incoming.on('data', (chunk: Buffer) => {
           chunks.push(chunk)
         })
+
         incoming.on('end', () => {
           resolve({
             status: incoming.statusCode ?? 0,
@@ -148,6 +150,7 @@ const openRaw = async (port: number): Promise<RawExchange> => {
   socket.on('data', (chunk: Buffer) => {
     chunks.push(chunk)
   })
+
   // the server resets the socket on purpose in some cases
   socket.on('error', () => {})
 
@@ -237,6 +240,7 @@ describe('createCollectorListener — body limits', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 100)
     })
+
     expect(raw.received()).toBe('')
     expect(harness.seen).toHaveLength(0)
 
@@ -245,6 +249,7 @@ describe('createCollectorListener — body limits', () => {
     await vi.waitFor(() => {
       expect(raw.received()).toMatch(/^HTTP\/1\.1 202 /)
     })
+
     raw.socket.destroy()
   })
 
@@ -310,6 +315,7 @@ describe('createCollectorListener — routing and headers', () => {
     await vi.waitFor(() => {
       expect(harness.seen).toHaveLength(1)
     })
+
     raw.socket.destroy()
 
     expect(harness.seen[0]?.headers['sec-fetch-mode']).toBe('no-cors')

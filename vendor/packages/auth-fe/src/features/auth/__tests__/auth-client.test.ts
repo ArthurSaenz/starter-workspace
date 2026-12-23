@@ -27,6 +27,7 @@ describe('createAuthClient', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'a@b.com' }),
     })
+
     expect(fetchMock.mock.calls[1]).toMatchObject([
       '/api/v1/auth/magic-link',
       { body: JSON.stringify({ email: 'a@b.com', redirectUrl: '/chat' }) },
@@ -59,6 +60,7 @@ describe('createAuthClient', () => {
     })
 
     await expect(client.me()).resolves.toEqual(USER)
+
     expect(fetchMock.mock.calls[0]).toMatchObject([
       'https://api.example.com/api/v1/auth/me',
       { method: 'GET', credentials: 'include' },

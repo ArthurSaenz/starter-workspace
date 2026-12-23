@@ -35,6 +35,7 @@ describe('building cookies', () => {
     expect(buildAccessCookie(cookies, 'a.b.c', 900)).toBe(
       'sid=a.b.c; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900',
     )
+
     expect(buildRefreshCookie(cookies, 'r.e.f', 60)).toBe(
       'rid=r.e.f; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=60',
     )
@@ -68,6 +69,7 @@ describe('extracting tokens', () => {
     expect(extractAccessToken({ cookie: 'access_token=fromCookie', authorization: 'Bearer fromHeader' })).toBe(
       'fromCookie',
     )
+
     expect(extractAccessToken({ Authorization: 'Bearer fromHeader' })).toBe('fromHeader')
   })
 

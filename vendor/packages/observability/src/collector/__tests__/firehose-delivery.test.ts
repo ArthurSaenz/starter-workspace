@@ -225,6 +225,7 @@ describe('createFirehoseDelivery — the obs-lake wire format', () => {
         return record['signal']
       }),
     ).toEqual(['logs', 'metrics'])
+
     expect(parsed[1]?.['value']).toEqual([1200])
 
     for (const record of parsed) {
@@ -300,6 +301,7 @@ describe('createFirehoseDelivery — the obs-lake wire format', () => {
       delivered: 6,
       failed: 0,
     })
+
     expect(
       calls.map((call) => {
         return call.length

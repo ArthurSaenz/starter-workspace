@@ -31,6 +31,7 @@ describe('w3CTracer.getRootTraceId', () => {
 
   it('iGNORES the ambient X-Ray root — our identity no longer depends on X-Ray being enabled', () => {
     vi.stubEnv('_X_AMZN_TRACE_ID', `Root=${XRAY_ROOT};Parent=53995c3f42cd8ad8;Sampled=1`)
+
     vi.stubGlobal('awslambda', {
       InvokeStore: {
         getXRayTraceId: () => {

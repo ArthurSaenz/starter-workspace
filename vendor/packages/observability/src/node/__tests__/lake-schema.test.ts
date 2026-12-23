@@ -203,6 +203,7 @@ describe('lake-schema.json internal consistency', () => {
 
   it('declares each column once, lowercase, as Glue stores it', () => {
     expect(new Set(names).size).toBe(names.length)
+
     expect(
       names.filter((name) => {
         return name !== name.toLowerCase()
@@ -224,6 +225,7 @@ describe('lake-schema.json internal consistency', () => {
         return !columnTypes.has(column)
       }),
     ).toEqual([])
+
     expect(
       names.filter((name) => {
         return !tableColumns.includes(name)

@@ -120,6 +120,7 @@ describe('reconcile: the kept chat state against a stale tab', () => {
     const events = await runWith({ plan: { city: 'Lisbon' } })
 
     expect(graphInputs[0]).toMatchObject({ plan: edited })
+
     expect(stateEventsOf(events)).toEqual([
       expect.objectContaining({ type: EventType.RUN_STARTED }),
       { type: EventType.STATE_SNAPSHOT, snapshot: { plan: { city: 'Lisbon' } } },
@@ -135,6 +136,7 @@ describe('reconcile: the kept chat state against a stale tab', () => {
     const events = await runWith({ plan: { city: 'Braga', editedAt: at } })
 
     expect(graphInputs[0]).toMatchObject({ plan: { city: 'Braga', editedAt: at } })
+
     expect(
       stateEventsOf(events).filter((event) => {
         return event.type === EventType.STATE_DELTA
@@ -149,6 +151,7 @@ describe('reconcile: the kept chat state against a stale tab', () => {
     const events = await runWith({ plan: newer })
 
     expect(graphInputs[0]).toMatchObject({ plan: newer })
+
     expect(
       stateEventsOf(events).filter((event) => {
         return event.type === EventType.STATE_DELTA

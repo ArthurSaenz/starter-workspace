@@ -93,9 +93,11 @@ const emitOtelSpan = (sink: SpanSink, traceId: string, name: string, attributes?
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })
+
   // no ambient X-Ray root unless a test asks for one; a stray shell value would silently turn mint assertions into adopt assertions
   vi.stubEnv('_X_AMZN_TRACE_ID', '')
 })
@@ -327,6 +329,7 @@ describe('withObservability handler wrapper', () => {
     await vi.waitFor(() => {
       expect(handOverMock).toHaveBeenCalledTimes(1)
     })
+
     expect(settled).toBe(false)
 
     release()
@@ -358,6 +361,7 @@ describe('withObservability handler wrapper', () => {
 
     vi.useRealTimers()
   })
+
   // inside the margin a rescue would fire at once, before the handler emitted anything worth rescuing
   it('schedules no rescue flush when the invocation starts inside the margin', async () => {
     vi.useFakeTimers()

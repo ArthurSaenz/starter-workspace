@@ -83,6 +83,7 @@ export const withObservability = <TSeverity>(obs: Observability<TSeverity>) => {
             // kills the process, and `rescue` keeps sampling from shedding the very logs that explain it
             void flushGuarded({ rescue: true })
           }, delay)
+
           timeoutTimer.unref?.()
         }
       } catch {

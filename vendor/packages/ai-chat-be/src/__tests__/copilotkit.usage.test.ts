@@ -297,6 +297,7 @@ describe('copilotkit handler storage', () => {
         outputTokens: 0,
         cache: { read: 4_000_000, write: 0 },
       })
+
       storage.addTokens({
         customerId: 'quota-h',
         model: OPUS,
@@ -539,6 +540,7 @@ describe('copilotkit handler storage', () => {
         expect(JSON.parse(refused.body)).toMatchObject({ type: 'SERVICE_BUDGET_EXHAUSTED' })
         expect(runtime.calls).toBe(0)
         expect(storage.usageDay('quota-global')).toBeNull()
+
         expect(logs.lines()).toContainEqual(
           expect.objectContaining({ level: 'ERROR', metric: 'global_budget_exhausted', budgetUsd: 0.0001 }),
         )
@@ -595,11 +597,13 @@ describe('copilotkit handler storage', () => {
       expect(result.statusCode).toBe(200)
       expect(JSON.parse(result.body)).toEqual({ stored: true })
       expect(runtime.calls).toBe(0)
+
       expect(voteOf('fb-a', 'm1')).toMatchObject({
         threadId: 't1',
         rating: 'down',
         reason: 'Wrong city',
       })
+
       expect(voteOf('fb-b', 'm1')).toBeNull()
     })
 
@@ -642,6 +646,7 @@ describe('copilotkit handler storage', () => {
         await vi.advanceTimersByTimeAsync(GATE_DEADLINE_MS)
 
         expect((await pending).statusCode).toBe(500)
+
         expect(logs.lines()).toContainEqual(
           expect.objectContaining({ metric: 'quota_gate_deadline', what: 'feedback write' }),
         )

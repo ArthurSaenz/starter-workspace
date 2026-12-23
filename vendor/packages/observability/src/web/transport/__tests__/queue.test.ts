@@ -165,9 +165,11 @@ describe('createQueue', () => {
     const queue = createQueue(makeConfig(), context, 'web')
 
     queue.push(makeEvent(1))
+
     expect(() => {
       queue.push(makeLargeEvent(2, BEACON_LIMIT_BYTES + 1000))
     }).not.toThrow()
+
     queue.push(makeEvent(3))
     queue.flush()
 

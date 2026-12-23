@@ -144,11 +144,13 @@ describe('observability facade — one parse feeds logs, metrics and spans', () 
     obs.logger.createChild().info('child')
     obs.metrics.addMetric('bookings', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
     obs.metrics.pushInternalCounter('observability.buffer.dropped', 1)
+
     // the span's resource comes from the SPAN (the layer reads the same env), not the facade
     createOtelSpanProcessor(obs.spanSink).onEnd({
       ...rootSpan,
       resource: { attributes: { 'service.version': 'deadbeef', 'service.namespace': 'client-api' } },
     })
+
     await obs.flush()
 
     const stamped = [...bySignal('logs'), ...bySignal('metrics'), ...bySignal('traces')]

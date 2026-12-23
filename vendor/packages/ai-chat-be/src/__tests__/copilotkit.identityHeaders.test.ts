@@ -123,6 +123,7 @@ describe('copilotkit identity headers', () => {
     vi.stubEnv('DEEPSEEK_API_KEY', TEST_API_KEY)
     vi.stubEnv('LLM_PROVIDER', 'anthropic')
     vi.stubEnv('LANGGRAPH_MODEL_ID', undefined)
+
     respond = () => {
       return streamingResponse()
     }
@@ -182,6 +183,7 @@ describe('copilotkit identity headers', () => {
     }
 
     expect(throttled?.statusCode).toBe(429)
+
     expect(identityOf(throttled as APIGatewayProxyResult)).toEqual({
       requestId: 'req-identity-1',
       model: 'anthropic/claude-opus-5-5',

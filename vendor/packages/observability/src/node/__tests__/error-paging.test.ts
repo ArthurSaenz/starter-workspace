@@ -57,6 +57,7 @@ describe('error paging through the real Powertools logger', () => {
         return line.includes('"level":"ERROR"')
       }),
     ).toEqual([])
+
     expect(buffer.drain()).toHaveLength(3)
   })
 })

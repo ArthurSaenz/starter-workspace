@@ -82,6 +82,7 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
 
   beforeEach(() => {
     consoleErrors = []
+
     vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
       consoleErrors.push(args.map(stringify).join(' '))
     })
@@ -139,9 +140,11 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     const screen = await render(<AIChatContainer preset={NOMADREAM_PRESET} userName="Ada" />)
 
     await expect.element(screen.getByTestId('copilot-suggestions')).toBeVisible()
+
     await vi.waitFor(() => {
       expect(screen.getByTestId('copilot-suggestion').elements()).toHaveLength(3)
     })
+
     expect(screen.getByTestId('copilot-user-message').query()).toBeNull()
   })
 
@@ -169,6 +172,7 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     await expect
       .element(screen.getByRole('heading', { level: 1, name: 'Three weeks in Bangkok — the honest total' }))
       .toBeVisible()
+
     await expect.element(screen.getByRole('heading', { level: 2, name: 'Bottom line' })).toBeVisible()
     await expect.element(screen.getByRole('cell', { name: 'Long-stay discount (15%)' })).toBeVisible()
     await expect.element(screen.getByText('const longStayDiscount = 0.15')).toBeVisible()
@@ -194,6 +198,7 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     expect(consoleErrors).toEqual([])
 
     await send('again')
+
     await vi.waitFor(() => {
       expect(runtime.runs).toHaveLength(2)
     })
@@ -241,6 +246,7 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     await vi.waitFor(() => {
       expect(runtime.stops).toHaveLength(1)
     })
+
     const threadId = runtime.runs[0]?.body.threadId
 
     expect(threadId).toBeTruthy()
@@ -287,9 +293,11 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
 
     // Usable afterwards; the second run fails the same way, so the line is shown again.
     await send('again')
+
     await vi.waitFor(() => {
       expect(runtime.runs).toHaveLength(2)
     })
+
     await expectErrorLine(screen, 'run-error', RUN_ERROR_MESSAGE)
   })
 
@@ -379,9 +387,11 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
       await expect.element(screen.getByRole('textbox')).not.toBeDisabled()
 
       await send('again')
+
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(2)
       })
+
       await expectErrorLine(screen, kind, text)
     })
   }
@@ -425,6 +435,7 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     expect(screen.getByTestId(ERROR_LINE).query()).toBeNull()
 
     await userEvent.keyboard('{Enter}')
+
     await vi.waitFor(() => {
       expect(runtime.runs).toHaveLength(1)
     })
@@ -443,9 +454,11 @@ describe('aIChatContainer states (plan §5 rows 2–20)', () => {
     await expect.element(screen.getByRole('textbox')).not.toBeDisabled()
 
     await send('again')
+
     await vi.waitFor(() => {
       expect(runtime.runs).toHaveLength(2)
     })
+
     await expectErrorLine(screen, 'unavailable', UNAVAILABLE_TEXT)
   })
 })

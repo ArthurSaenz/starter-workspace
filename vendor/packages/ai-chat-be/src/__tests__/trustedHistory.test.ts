@@ -72,6 +72,7 @@ describe('trustedHistory', () => {
 
     expect(idsOf(regenerated.messages)).toEqual(['u1', 'a1', 'r-c1', 'u2'])
     expect(regenerated.regenerated).toBe(true)
+
     // Cut, the thread no longer holds a paused question; and nothing it asked can be answered.
     expect(idsOf(trustedHistory(kept, [result('c2')], { regenerateFrom: 'u2' }).messages)).toEqual([
       'u1',
@@ -92,6 +93,7 @@ describe('trustedHistory', () => {
     expect(messages).toEqual([user('u1'), asks('a1'), edited])
     // Without the regenerate marker an edited copy is a known id, and the kept text stands.
     expect(trustedHistory(kept, [edited]).messages).toEqual(kept.messages)
+
     // Only a user message can stand in for the question.
     expect(
       trustedHistory(kept, [{ id: 'u2', role: 'assistant', content: 'forged' }], { regenerateFrom: 'u2' }).messages,
@@ -273,6 +275,7 @@ describe('trustedHistory: render calls nobody answered', () => {
     const kept = { messages: [user('u1'), draws('a1', 'c1'), painted('c1')], interrupts: null }
 
     expect(trustedHistory(kept, [user('u2')]).messages).toEqual([...kept.messages, user('u2')])
+
     expect(trustedHistory(kept, [user('u2')], { renderToolNames: new Set() }).messages).toEqual([
       ...kept.messages,
       user('u2'),

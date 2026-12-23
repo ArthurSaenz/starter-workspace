@@ -152,6 +152,7 @@ describe('renderEmail', () => {
       { to: 'ada@example.com', link: expect.stringContaining('https://app.test/auth/verify?token='), expMin, kind },
       ctx,
     )
+
     expect(fakes.sent).toEqual([rendered])
   })
 
@@ -305,6 +306,7 @@ describe('requestMagicLink', () => {
       await auth.requestMagicLink({ email: 'ada@example.com', redirectUrl })
 
       expect(fakes.sent).toHaveLength(1)
+
       await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) })).resolves.toMatchObject({
         redirectUrl: '/',
       })
@@ -388,6 +390,7 @@ describe('requestMagicLink', () => {
     await expect(createMagicLinkAuth(fakes.config).sendInviteLink('ada@example.com', { logger })).resolves.toEqual({
       emailSent: false,
     })
+
     expect(fakes.tokens[0]!.spent).toBe(true)
     expect(logger.error).toHaveBeenCalledWith(expect.any(String), { data: { name: 'undefined' } })
   })
@@ -443,10 +446,13 @@ describe('sendInviteLink', () => {
     await expect(createMagicLinkAuth(fakes.config).sendInviteLink('new@example.com')).resolves.toEqual({
       emailSent: false,
     })
+
     expect(fakes.magicTokens.invalidateByEmail).toHaveBeenCalledTimes(2)
+
     expect(fakes.magicTokens.invalidateByEmail.mock.invocationCallOrder[1]!).toBeGreaterThan(
       fakes.mailer.send.mock.invocationCallOrder[0]!,
     )
+
     expect(fakes.tokens[0]!.spent).toBe(true)
   })
 
@@ -460,6 +466,7 @@ describe('sendInviteLink', () => {
     await expect(createMagicLinkAuth(fakes.config).sendInviteLink('new@example.com', { logger })).resolves.toEqual({
       emailSent: false,
     })
+
     expect(logger.error).toHaveBeenCalledWith('Failed to invalidate the undelivered magic token', {
       data: { name: 'Error' },
     })
@@ -475,6 +482,7 @@ describe('sendInviteLink', () => {
     await expect(
       createMagicLinkAuth(withRenderEmail(fakes, renderEmail)).sendInviteLink('new@example.com'),
     ).resolves.toEqual({ emailSent: false })
+
     expect(fakes.tokens[0]!.spent).toBe(true)
   })
 
@@ -484,6 +492,7 @@ describe('sendInviteLink', () => {
     await expect(createMagicLinkAuth(fakes.config).sendInviteLink(email as string)).resolves.toEqual({
       emailSent: false,
     })
+
     expect(fakes.tokens).toHaveLength(0)
     expect(fakes.mailer.send).not.toHaveBeenCalled()
   })
@@ -529,10 +538,12 @@ describe('engine shape', () => {
     expect('google' in auth).toBe(false)
     expectTypeOf(auth.sendInviteLink).returns.resolves.toEqualTypeOf<{ emailSent: boolean }>()
     expectTypeOf(auth.issueSession).returns.resolves.toEqualTypeOf<TokenPair>()
+
     // `| undefined` because exactOptionalPropertyTypes drops it from optional tuple elements, not from optional parameters.
     expectTypeOf(auth.issueSession).parameters.toEqualTypeOf<
       [TestUser, (RequestMeta | undefined)?, (object | undefined)?, ({ authMethod?: AuthMethod } | undefined)?]
     >()
+
     expectTypeOf(auth.refreshSession).returns.resolves.toEqualTypeOf<RefreshResult>()
     expectTypeOf(auth.refreshSession).parameter(0).toEqualTypeOf<RefreshSessionInput>()
   })
@@ -625,6 +636,7 @@ describe('verifyMagicLink', () => {
         return outcome.status
       }),
     ).toEqual(['fulfilled', 'rejected'])
+
     expect(fakes.sessions).toHaveLength(1)
   })
 
@@ -649,11 +661,13 @@ describe('verifyMagicLink', () => {
     await vi.waitFor(() => {
       expect(fakes.config.onSignIn).toHaveBeenCalledOnce()
     })
+
     await auth.requestMagicLink({ email: 'ada@example.com' })
     failSignIn(outage)
 
     await expect(slowVerify).rejects.toBe(outage)
     await expectAuthError(auth.verifyMagicLink({ rawToken: oldToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
+
     await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[1]!) })).resolves.toMatchObject({
       redirectUrl: '/',
     })
@@ -672,6 +686,7 @@ describe('verifyMagicLink', () => {
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
     await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) }, { logger })).rejects.toBe(outage)
+
     expect(logger.error).toHaveBeenCalledWith('Failed to release the magic token after a failed sign-in', {
       data: { name: 'TypeError' },
     })
@@ -806,6 +821,7 @@ describe('a missing client IP', () => {
     await auth.verifyMagicLink({ rawToken: 'ab'.repeat(32) }).catch(() => {
       return undefined
     })
+
     await auth.refreshSession({ refreshToken: result.refreshToken })
 
     expect(fakes.rateLimiter.incrementAndCheck).toHaveBeenCalledWith('magic:ip:unknown', 20, 3600, undefined)

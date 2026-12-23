@@ -135,6 +135,7 @@ describe('installRuntimeScenario', () => {
           return frame.type
         }),
       ).toEqual(['RUN_STARTED', 'TEXT_MESSAGE_START', 'TEXT_MESSAGE_CONTENT', 'TEXT_MESSAGE_END', 'RUN_ERROR'])
+
       // Same shape as `buildRunErrorFrame` (copilotkit.ts:180): type + message, nothing else.
       expect(decoded.at(-1)).toEqual({ type: 'RUN_ERROR', message: 'boom' })
 
@@ -235,6 +236,7 @@ describe('installRuntimeScenario', () => {
           return body.status
         }),
       ).toEqual([401, 200, 200, 200])
+
       expect(bodies[1]?.text).toContain('"delta":"first reply"')
       expect(bodies[2]?.text).toContain('"delta":"second reply"')
       expect(bodies[3]?.text).toContain('"delta":"second reply"')
@@ -276,9 +278,11 @@ describe('installRuntimeScenario', () => {
 
       expect(response.status).toBe(200)
       expect(await response.text()).toBe('{}')
+
       expect(runtime.stops).toEqual([
         { url: `${AI_CHAT_RUNTIME_URL}/agent/travelAiAgent/stop/thread-xyz`, threadId: 'thread-xyz' },
       ])
+
       expect(runtime.runs).toHaveLength(0)
     })
 
@@ -311,6 +315,7 @@ describe('installRuntimeScenario', () => {
       expect(info.a2uiEnabled).toBe(true)
       expect(info.a2ui).toEqual({ enabled: true })
       expect(info.openGenerativeUIEnabled).toBe(false)
+
       // graph/definition.ts AGENT_CAPABILITIES, thinking off — one agent served under both ids.
       expect(info.agents).toMatchObject({
         travelAiAgent: {
@@ -361,6 +366,7 @@ describe('installRuntimeScenario', () => {
           return request.path
         }),
       ).toEqual(['/info', '/agent/travelAiAgent/run', '/agent/travelAiAgent/stop/thread-xyz', '/threads/t1/messages'])
+
       expect(runtime.denied).toEqual([expect.objectContaining({ method: 'GET', path: '/threads/t1/messages' })])
     })
 
@@ -372,6 +378,7 @@ describe('installRuntimeScenario', () => {
       expect(runtime.requests).toEqual([
         expect.objectContaining({ method: 'GET', path: '/info', credentials: 'include' }),
       ])
+
       expect(runtime.requests[0]?.headers['x-test']).toBe('yes')
     })
   })
@@ -408,11 +415,13 @@ describe('installRuntimeScenario', () => {
 
       expect(info.audioFileTranscriptionEnabled).toBe(true)
       expect(response.status).toBe(200)
+
       expect(await response.json()).toEqual({
         text: 'Three weeks in Bangkok.',
         size: 10,
         type: 'audio/webm;codecs=opus',
       })
+
       expect(runtime.transcribes).toEqual([
         { url: TRANSCRIBE_URL, audio: expect.objectContaining({ name: 'recording.webm', size: 10 }) },
       ])
@@ -432,6 +441,7 @@ describe('installRuntimeScenario', () => {
       const rateLimited = await postAudio()
 
       expect(rateLimited.status).toBe(429)
+
       expect(await rateLimited.text()).toBe(
         '{"error":"rate_limited","message":"Rate limited. Please try again later.","retryable":true}',
       )
@@ -484,11 +494,13 @@ describe('installRuntimeScenario', () => {
       const { status, frames } = await connect('kept-1')
 
       expect(status).toBe(200)
+
       expect(
         frames.map((frame) => {
           return frame.type
         }),
       ).toEqual(['RUN_STARTED', 'MESSAGES_SNAPSHOT', 'STATE_SNAPSHOT', 'RUN_FINISHED'])
+
       expect(frames[1]).toMatchObject({ messages: KEPT.messages })
       expect(frames[3]).toMatchObject({ outcome: { type: 'interrupt', interrupts: KEPT.interrupts } })
       expect(runtime.connects).toEqual([{ url: CONNECT_URL, threadId: 'kept-1' }])
@@ -515,6 +527,7 @@ describe('installRuntimeScenario', () => {
       }
 
       expect(nextCursor).toBeNull()
+
       expect(
         threads.map((thread) => {
           return [thread.id, thread.name, thread.agentId]
@@ -523,6 +536,7 @@ describe('installRuntimeScenario', () => {
         ['fresh', 'Newer question', 'travelAiAgent'],
         ['kept-1', 'Hotels in Bangkok?', 'travelAiAgent'],
       ])
+
       expect((await connect('fresh')).frames[1]).toMatchObject({
         messages: [
           expect.objectContaining({ content: 'Newer question' }),
@@ -560,6 +574,7 @@ describe('installRuntimeScenario', () => {
       // The chunks join into the arguments `applyTripPlanUpdate` parses.
       expect(JSON.parse(args)).toEqual({ destination: 'Bangkok', addHotels: [{ hotelId: 'h-1', name: hotel.name }] })
       expect(decoded[1]).toMatchObject({ type: 'STATE_SNAPSHOT', snapshot: { tripPlan: { hotels: [] } } })
+
       expect(plans).toEqual([
         { destination: 'Bangkok', nights: null, hotels: [], programmes: [] },
         {
@@ -570,6 +585,7 @@ describe('installRuntimeScenario', () => {
         },
         { destination: 'Bangkok', nights: null, hotels: [hotel], programmes: [] },
       ])
+
       expect(decoded.at(-1)?.type).toBe('RUN_FINISHED')
     })
 
@@ -581,6 +597,7 @@ describe('installRuntimeScenario', () => {
           return frame.type
         }),
       ).toEqual(['RUN_STARTED', 'STATE_SNAPSHOT', 'RUN_FINISHED'])
+
       expect(decoded[1]).toMatchObject({ snapshot: { nights: 21 } })
     })
 
@@ -603,6 +620,7 @@ describe('installRuntimeScenario', () => {
         'TEXT_MESSAGE_END',
         'RUN_FINISHED',
       ])
+
       expect(decoded[3]).toMatchObject({ delta: 'weighing options' })
     })
 
@@ -614,6 +632,7 @@ describe('installRuntimeScenario', () => {
           return frame.type
         }),
       ).toEqual(['RUN_STARTED', 'RUN_FINISHED'])
+
       expect(decoded[1]).toMatchObject({
         outcome: { type: 'interrupt', interrupts: [{ id: 'i1', reason: 'confirm_budget' }] },
       })
@@ -629,6 +648,7 @@ describe('installRuntimeScenario', () => {
           return frame.type
         }),
       ).toEqual(['RUN_STARTED', 'STATE_SNAPSHOT', 'TOOL_CALL_START', 'TOOL_CALL_ARGS', 'TOOL_CALL_END', 'RUN_FINISHED'])
+
       expect(frames.at(-1)).toMatchObject({
         runId: 'run-7',
         outcome: {
@@ -665,11 +685,13 @@ describe('installRuntimeScenario', () => {
       ).toMatchObject({
         delta: [{ op: 'replace', path: '/tripPlan', value: { hotels: [{ hotelId: 'hotel-jw-marriott-bangkok' }] } }],
       })
+
       expect(
         declined.some((frame) => {
           return frame.type === 'STATE_DELTA'
         }),
       ).toBe(false)
+
       expect(
         declined.find((frame) => {
           return frame.type === 'TOOL_CALL_RESULT'

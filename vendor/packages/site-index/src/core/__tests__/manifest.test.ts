@@ -42,6 +42,7 @@ describe('parseManifest', () => {
     )
 
     expect(error.message).toContain('Manifest s3://bucket/manifests/seo.json is invalid')
+
     expect(error.issues).toEqual([
       'urls[0].path "https://www.hulyo.co.il/x": must start with a single "/" and carry no host',
       'urls[1] (/ok).changefreq: got "sometimes", expected one of always, hourly, daily, weekly, monthly, yearly, never',
@@ -106,6 +107,7 @@ describe('parseManifest', () => {
     expect(() => {
       return createManifest('client', [{ path: '//evil.com/x' }])
     }).toThrow(/single "\/"/)
+
     expect(() => {
       return createManifest('client', [{ path: '/faq#top' }])
     }).toThrow(/fragment/)
@@ -113,6 +115,7 @@ describe('parseManifest', () => {
 
   it('rejects a backslash, which URL parsing would read as the start of another host', () => {
     expect(new URL('/\\evil.com/x', 'https://www.hulyo.co.il').host).toBe('evil.com')
+
     expect(() => {
       return createManifest('client', [{ path: '/\\evil.com/x' }])
     }).toThrow(/backslash/)
@@ -169,6 +172,7 @@ describe('mergeManifests', () => {
         return entry.path
       }),
     ).toEqual(['/', '/faq', '/shows/eilat'])
+
     expect(entries[1]?.title).toBeUndefined()
     expect(duplicates).toEqual([{ path: '/faq', keptFrom: 'client', droppedFrom: 'seo' }])
   })

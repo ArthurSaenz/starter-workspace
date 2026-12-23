@@ -156,9 +156,11 @@ export const runBuild = (args: CliArgs, deps: RunDeps): void => {
   assertSyncedBundle(resolve(app.appDir, ANDROID_ASSETS_PATH), remoteEntry, log)
 
   log(`\nDone. Archive in Xcode (pnpm ios) / Android Studio (pnpm android) as ${derivation.version}.`)
+
   log(
     `review \`git diff -- ${NATIVE_PATHS.join(' ')}\` first: \`cap sync\` may have changed more than the version lines`,
   )
+
   log(
     `git commit -m "[APP] Stamp ${app.name} ${derivation.version} for the ${args.env} native build (Android ${android.build}, iOS build ${ios.build})" -- ${NATIVE_PATHS.join(' ')}`,
   )

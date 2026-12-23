@@ -118,6 +118,7 @@ describe('next build after the replay', () => {
       ios: { build: 5063 },
       android: { build: 2000000041 },
     })
+
     expect(() => {
       assertDeliveredLine('prod', nextVersion('prod', head, history), undefined, delivered)
     }).toThrow(expect.objectContaining({ exitCode: 2 }))

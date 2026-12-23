@@ -16,6 +16,7 @@ export const trackBackgroundWrite = (write: Promise<unknown>): void => {
   )
 
   pending.add(settled)
+
   void settled.finally(() => {
     pending.delete(settled)
   })

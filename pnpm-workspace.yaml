@@ -38,9 +38,9 @@ packageExtensions:
 catalog:
   '@ag-ui/client': 1.0.5
   '@aws-lambda-powertools/logger': ^2.36.0
-  '@aws-sdk/client-firehose': ^3.1152.0
-  '@aws-sdk/client-ssm': ^3.1152.0
-  '@langchain/core': ^1.5.4
+  '@aws-sdk/client-firehose': ^3.1195.0
+  '@aws-sdk/client-ssm': ^3.1195.0
+  '@langchain/core': ^1.5.6
   '@langchain/langgraph': ^1.7.7
   '@playwright/test': ^1.59.1
   '@tailwindcss/vite': ^4.3.5
@@ -49,10 +49,10 @@ catalog:
   '@tanstack/router-devtools': ^1.166.11
   '@tanstack/router-plugin': ^1.167.12
   '@tanstack/router-vite-plugin': 1.166.27
-  '@types/aws-lambda': ^8.10.165
+  '@types/aws-lambda': ^8.10.166
   '@types/jsonwebtoken': ^9.0.10
   '@types/node': ^26.6.12
-  '@types/react': 19.3.3
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 6.3.1
   '@vitest/browser': ^5.1.2
@@ -66,11 +66,10 @@ catalog:
 
   jotai: 3.1.0
   jsonwebtoken: ^9.0.3
-  lucide-react: ^1.91.0
-  playwright: ^1.66.0
+  lucide-react: ^1.95.0
+  playwright: ^1.66.1
   react: 19.3.1
   react-dom: 19.3.1
-  rollup-plugin-visualizer: ^7.0.0
   # Exact, and the one @ag-ui/client and @copilotkit/* pin: a second rxjs gives @wl/ai-chat-be an
   # Observable that AbstractAgent.run does not accept.
   rxjs: 7.8.1
@@ -85,10 +84,10 @@ catalog:
   # The native compiler, for `ts-check` only (the `tsgo` bin of @wl/ts-config). `typescript` stays on 6:
   # typescript-eslint and vite-plugin-dts need the JS compiler API that 7 does not ship. The alias must
   # not match publicHoistPattern: hoisted, its `tsc` bin replaces typescript@6's in a root without its own.
-  tsgo-native: npm:typescript@^7.0.2
+  tsgo-native: npm:typescript@^7.1.2
   typescript-plugin-css-modules: ^5.3.1
 
-  vite: 8.4.3
+  vite: 8.4.5
   vite-plugin-dts: ^5.1.2
   vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
@@ -103,9 +102,9 @@ catalogs:
   # @copilotkit/* must be exact AND identical on both sides of the wire (react-core in
   # @wl/ai-chat-fe, runtime in @wl/ai-chat-be) — version skew drops AG-UI events silently.
   copilotkit:
-    '@copilotkit/a2ui-renderer': 1.92.1
-    '@copilotkit/react-core': 1.92.1
-    '@copilotkit/runtime': 1.92.1
+    '@copilotkit/a2ui-renderer': 1.93.1
+    '@copilotkit/react-core': 1.93.1
+    '@copilotkit/runtime': 1.93.1
   # The zod that @ag-ui/client and @ag-ui/core take as a peer, on both sides of the wire. @copilotkit/core
   # and @copilotkit/runtime depend on zod 3 themselves; a package offering zod 4 got a second AG-UI
   # instance, and two AbstractAgent classes do not type-check against each other (private `_threadId`).
@@ -127,7 +126,7 @@ overrides:
   # with no ceiling, and langchain 1.4.x resolves an older @langchain/langgraph than @wl/ai-chat-be's.
   # Bump them with the family, to the newest 1.x whose ranges accept the pins.
   langchain: 1.6.7
-  '@langchain/langgraph': 1.8.0
+  '@langchain/langgraph': 1.8.1
   '@langchain/langgraph-checkpoint': 1.2.3
   '@langchain/langgraph-sdk': 1.17.0
   '@langchain/protocol': 0.0.21

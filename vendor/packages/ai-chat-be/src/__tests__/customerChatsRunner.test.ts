@@ -88,6 +88,7 @@ const answer = (text: string, extra: BaseEvent[] = [], messageId = 'a1'): Script
   return (input, subscriber) => {
     seenInputs.push(input)
     subscriber.next({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId } as BaseEvent)
+
     subscriber.next({
       type: EventType.ACTIVITY_SNAPSHOT,
       messageId: 'progress-1',
@@ -95,6 +96,7 @@ const answer = (text: string, extra: BaseEvent[] = [], messageId = 'a1'): Script
       content: { phase: 'answering' },
       replace: true,
     } as BaseEvent)
+
     for (const event of extra) subscriber.next(event)
     subscriber.next({ type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' } as BaseEvent)
     subscriber.next({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: text } as BaseEvent)
@@ -117,12 +119,14 @@ const pause = (interrupts: unknown[]): Script => {
   return (input, subscriber) => {
     subscriber.next({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId } as BaseEvent)
     subscriber.next({ type: EventType.STATE_SNAPSHOT, snapshot: PLAN } as BaseEvent)
+
     subscriber.next({
       type: EventType.RUN_FINISHED,
       threadId: input.threadId,
       runId: input.runId,
       outcome: { type: 'interrupt', interrupts },
     } as BaseEvent)
+
     subscriber.complete()
   }
 }
@@ -132,20 +136,24 @@ const callTool = (toolCallId: string, interrupts: unknown[] = []): Script => {
   return (input, subscriber) => {
     seenInputs.push(input)
     subscriber.next({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId } as BaseEvent)
+
     subscriber.next({
       type: EventType.TOOL_CALL_START,
       toolCallId,
       toolCallName: 'ask_loyalty_status',
       parentMessageId: `asks-${toolCallId}`,
     } as BaseEvent)
+
     subscriber.next({ type: EventType.TOOL_CALL_ARGS, toolCallId, delta: '{}' } as BaseEvent)
     subscriber.next({ type: EventType.TOOL_CALL_END, toolCallId } as BaseEvent)
+
     subscriber.next({
       type: EventType.RUN_FINISHED,
       threadId: input.threadId,
       runId: input.runId,
       ...(interrupts.length > 0 ? { outcome: { type: 'interrupt', interrupts } } : {}),
     } as BaseEvent)
+
     subscriber.complete()
   }
 }
@@ -302,6 +310,7 @@ describe('customerChatsRunner', () => {
     seenInputs = []
     storage = new MemoryStorage()
     storage.customers.add(OWNER).add(STRANGER)
+
     runner = new CustomerChatsRunner({
       storage,
       app: TEST_APP,
@@ -316,14 +325,17 @@ describe('customerChatsRunner', () => {
 
     const drawThenStop: Script = (input, subscriber) => {
       subscriber.next({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId } as BaseEvent)
+
       subscriber.next({
         type: EventType.TOOL_CALL_START,
         toolCallId: 'draw-1',
         toolCallName: RENDER_A2UI_TOOL_NAME,
         parentMessageId: 'a1',
       } as BaseEvent)
+
       subscriber.next({ type: EventType.TOOL_CALL_ARGS, toolCallId: 'draw-1', delta: '{}' } as BaseEvent)
       subscriber.next({ type: EventType.TOOL_CALL_END, toolCallId: 'draw-1' } as BaseEvent)
+
       subscriber.next({
         type: EventType.ACTIVITY_SNAPSHOT,
         messageId: 'a2ui-surface-draw-1',
@@ -331,6 +343,7 @@ describe('customerChatsRunner', () => {
         content: { a2ui_operations: OPERATIONS },
         replace: true,
       } as BaseEvent)
+
       subscriber.next({ type: EventType.RUN_FINISHED, threadId: input.threadId, runId: input.runId } as BaseEvent)
       subscriber.complete()
     }
@@ -372,16 +385,19 @@ describe('customerChatsRunner', () => {
 
       expect(events.at(-1)?.type).toBe(EventType.RUN_FINISHED)
       expect(chat?.title).toBe('Hotels in Bangkok?')
+
       expect(chat?.messages).toEqual([
         userMessage('Hotels in Bangkok?'),
         expect.objectContaining({ id: 'a1', role: 'assistant', content: 'Try the Park Hyatt.' }),
       ])
+
       expect(chat?.state).toEqual(PLAN)
       expect(chat?.interrupts).toBeNull()
     })
 
     it("remembers which trace wrote each answer, and keeps the earlier answers' traces", async () => {
       await runAs(OWNER, answer('Try the Park Hyatt.'))
+
       await runAs(OWNER, answer('And the Conrad.', [], 'a2'), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?'), userMessage('More?', 'u2')],
@@ -408,11 +424,13 @@ describe('customerChatsRunner', () => {
       )
 
       expect(events.at(-1)).toMatchObject({ type: EventType.RUN_ERROR, code: CONVERSATION_CHANGED })
+
       expect(
         events.map((event) => {
           return event.type
         }),
       ).not.toContain(EventType.RUN_FINISHED)
+
       expect((await kept())?.messages).toEqual(otherTab)
 
       // The browser reloads and asks again: that run reads the newer row and is kept.
@@ -431,6 +449,7 @@ describe('customerChatsRunner', () => {
 
     it('replaces the transcript on the next turn and drops an answered question', async () => {
       await runAs(OWNER, pause([INTERRUPT]))
+
       await runAs(OWNER, answer('Removed.'), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?'), userMessage('Yes, remove it', 'u2')],
@@ -447,6 +466,7 @@ describe('customerChatsRunner', () => {
       await runAs(OWNER, answer('Here are three.'), {
         messages: [userMessage('Hotels in Bangkok?'), userMessage('And in Silom?', 'u2'), userMessage('Thanks', 'u3')],
       })
+
       await runAs(OWNER, answer('Hello again.', [], 'a2'), { runId: 'run-2', messages: [userMessage('Hi', 'u9')] })
 
       expect(
@@ -464,6 +484,7 @@ describe('customerChatsRunner', () => {
           return event.type
         }),
       ).toContain(EventType.RUN_ERROR)
+
       expect(await kept()).toBeNull()
     })
 
@@ -493,11 +514,13 @@ describe('customerChatsRunner', () => {
 
     it('records no failure for a refused resume', async () => {
       storage.failures.clear()
+
       await runAs(OWNER, (input, subscriber) => {
         subscriber.next({ type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId } as BaseEvent)
         subscriber.next({ type: EventType.RUN_ERROR, message: RESUME_ERROR_MESSAGE } as BaseEvent)
         subscriber.complete()
       })
+
       await settleBackgroundWrites(5000)
 
       expect([...storage.failures.values()]).toEqual([])
@@ -530,6 +553,7 @@ describe('customerChatsRunner', () => {
       })
 
       expect(events.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+
       expect((await kept())?.messages).toEqual([
         userMessage('Hotels in Bangkok?'),
         expect.objectContaining({ id: 'partial', role: 'assistant', content: 'Here are' }),
@@ -556,6 +580,7 @@ describe('customerChatsRunner', () => {
 
       expect(events.at(-1)?.type).toBe(EventType.RUN_FINISHED)
       expect(idsOf((await kept())?.messages)).toEqual(['u1', 'partial'])
+
       // The thread is free again: the next turn runs, on any container.
       expect((await runAs(OWNER, answer('Three.', [], 'a2'), { runId: 'run-2' })).at(-1)?.type).toBe(
         EventType.RUN_FINISHED,
@@ -650,6 +675,7 @@ describe('customerChatsRunner', () => {
       const count = vi.spyOn(storage.history, 'countChats').mockResolvedValue(MAX_CHATS_PER_TRAVELLER)
 
       await runAs(OWNER, answer('New'), { threadId: 'one-too-many' })
+
       await runAs(OWNER, answer('Again'), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?'), userMessage('More?', 'u2')],
@@ -681,16 +707,19 @@ describe('customerChatsRunner', () => {
         const run = startHanging()
 
         await run.started
+
         expect(
           await asCustomer(STRANGER, () => {
             return runner.isRunning({ threadId: THREAD })
           }),
         ).toBe(false)
+
         expect(
           await asCustomer(STRANGER, () => {
             return runner.stop({ threadId: THREAD })
           }),
         ).toBe(false)
+
         expect(await runner.isRunning({ threadId: THREAD })).toBe(true)
         // Another run id does not stop this run either.
         expect(await runner.stop({ threadId: THREAD, runId: 'not-this-run' })).toBe(false)
@@ -718,6 +747,7 @@ describe('customerChatsRunner', () => {
   describe('trusted history', () => {
     it('drops a forged assistant turn and an edited kept message, and appends the new user turn', async () => {
       await runAs(OWNER, answer('Try the Park Hyatt.'))
+
       await runAs(OWNER, answer('Here is more.', [], 'a2'), {
         runId: 'run-2',
         messages: [
@@ -738,6 +768,7 @@ describe('customerChatsRunner', () => {
 
     it('drops a tool result for a call the server never issued', async () => {
       await runAs(OWNER, answer('Try the Park Hyatt.'))
+
       await runAs(OWNER, answer('Noted.', [], 'a2'), {
         runId: 'run-2',
         messages: [
@@ -840,6 +871,7 @@ describe('customerChatsRunner', () => {
             toolCallName: 'live_hotels',
             parentMessageId: 'a1',
           } as BaseEvent)
+
           subscriber.next({ type: EventType.TOOL_CALL_ARGS, toolCallId, delta: '{}' } as BaseEvent)
           subscriber.next({ type: EventType.TOOL_CALL_END, toolCallId } as BaseEvent)
         }
@@ -934,6 +966,7 @@ describe('customerChatsRunner', () => {
         { id: 'a2' },
         { id: 'u2' },
       ])
+
       expect(JSON.stringify(modelInput)).not.toContain(UNANSWERED_TOOL_CALL_RESULT)
     })
 
@@ -958,6 +991,7 @@ describe('customerChatsRunner', () => {
         { id: 'a2' },
         { id: 'u2' },
       ])
+
       expect(
         model.find((message) => {
           return message.id === 'abandoned-call-a'
@@ -1073,6 +1107,7 @@ describe('customerChatsRunner', () => {
         await new Promise((resolve) => {
           setTimeout(resolve, 50)
         })
+
         released = true
       })
 
@@ -1106,6 +1141,7 @@ describe('customerChatsRunner', () => {
   describe('regenerate', () => {
     it('answers the last kept user turn again and keeps the shorter transcript', async () => {
       await runAs(OWNER, answer('Try the Park Hyatt.'))
+
       await runAs(OWNER, answer('Try the Sukhothai.', [], 'a2'), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?')],
@@ -1120,10 +1156,12 @@ describe('customerChatsRunner', () => {
       await runAs(OWNER, answer('Here are three.'), {
         messages: [userMessage('Hotels in Bangkok?'), userMessage('And in Silom?', 'u2')],
       })
+
       await runAs(OWNER, callTool('call-1', [INTERRUPT]), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?'), userMessage('And in Silom?', 'u2'), userMessage('Book it', 'u3')],
       })
+
       await runAs(OWNER, answer('I cannot book, but here is how.', [], 'a3'), {
         runId: 'run-3',
         messages: [userMessage('Hotels in Bangkok?'), userMessage('And in Silom?', 'u2'), userMessage('Book it', 'u3')],
@@ -1148,6 +1186,7 @@ describe('customerChatsRunner', () => {
 
       for (const forwardedProps of [{ regenerateFrom: 'u1' }, { regenerateFrom: 'u9' }, {}]) {
         seenInputs = []
+
         await runAs(OWNER, recordOnly, {
           runId: 'again',
           messages: [userMessage('Hotels in Bangkok?')],
@@ -1230,6 +1269,7 @@ describe('customerChatsRunner', () => {
       })
 
       expect(events.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+
       expect(
         (await kept())?.messages.map((message) => {
           return (message as Message).id
@@ -1284,6 +1324,7 @@ describe('customerChatsRunner', () => {
           return event.type
         }),
       ).toEqual([EventType.RUN_STARTED, EventType.RUN_FINISHED])
+
       expect(seenInputs).toEqual([])
       expect(await kept()).toBeNull()
     } finally {
@@ -1479,17 +1520,20 @@ describe('customerChatsRunner', () => {
       const marker = programSummaryMarkerOf('NomaDream', runId)
 
       expect(events.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+
       expect(seenInputs[1]?.messages).toEqual([
         userMessage('Hotels in Bangkok?'),
         expect.objectContaining({ id: 'a1' }),
         marker,
       ])
+
       expect((await kept())?.messages).toEqual([
         userMessage('Hotels in Bangkok?'),
         expect.objectContaining({ id: 'a1' }),
         marker,
         expect.objectContaining({ id: 'a2', content: 'It found three hotels.' }),
       ])
+
       expect((await kept())?.title).toBe('Hotels in Bangkok?')
       expect(await claimOf(runId)).toEqual(COMPLETED)
     })
@@ -1503,6 +1547,7 @@ describe('customerChatsRunner', () => {
       const runId = await settledRun()
 
       await launch()
+
       await runAs(OWNER, answer('Sure.', [], 'a2'), {
         runId: 'run-2',
         messages: [userMessage('Hotels in Bangkok?'), LAUNCH, browserMarker(runId), userMessage('And Phuket?', 'u2')],
@@ -1517,6 +1562,7 @@ describe('customerChatsRunner', () => {
         const runId = await settledRun()
 
         await launch()
+
         vi.spyOn(InMemoryAgentRunner.prototype, 'run').mockImplementationOnce(() => {
           throw new Error('thread busy')
         })
@@ -1584,6 +1630,7 @@ describe('customerChatsRunner', () => {
         const runId = await settledRun()
 
         await launch()
+
         await asCustomer(OWNER, async () => {
           const started = new Promise<void>((resolve) => {
             onHangStarted = resolve
@@ -1655,6 +1702,7 @@ describe('customerChatsRunner', () => {
         const runId = await settledRun()
 
         await launch()
+
         await asCustomer(OWNER, async () => {
           const started = new Promise<void>((resolve) => {
             onHangStarted = resolve
@@ -1697,6 +1745,7 @@ describe('customerChatsRunner', () => {
 
         expect((await summarise(runId)).at(-1)?.type).toBe(EventType.RUN_FINISHED)
         expect(idsOf((await kept())?.messages)).toEqual(['u1', 'a1', programSummaryMarkerId(runId), 'a2'])
+
         expect(codeOf(await summarise(runId, answer('Again.', [], 'a3'), { runId: 'run-3' }))).toBe(
           SUMMARY_ALREADY_CLAIMED,
         )
@@ -1778,6 +1827,7 @@ describe('customerChatsRunner', () => {
         expect(codeOf(await summarise(runId, answer('Again.', [], 'a3'), { runId: 'run-3' }))).toBe(
           SUMMARY_ALREADY_CLAIMED,
         )
+
         expect(start).not.toHaveBeenCalled()
         expect(seenInputs).toEqual([])
       })
@@ -1796,9 +1846,11 @@ describe('customerChatsRunner', () => {
 
         storage.chats.clear()
         await runAs(OWNER, pause([INTERRUPT]))
+
         expect(
           codeOf(await summarise(runId, answer('x', [], 'a2'), { messages: [userMessage('Hotels in Bangkok?')] })),
         ).toBe(SUMMARY_BLOCKED)
+
         expect(start).not.toHaveBeenCalled()
         expect(await claimOf(runId)).toEqual(RELEASED)
       })
@@ -1908,6 +1960,7 @@ describe('customerChatsRunner', () => {
 
       await launch()
       await summarise(runId)
+
       await runAs(OWNER, answer('A fresh answer.', [], 'a9'), {
         runId: 'run-3',
         messages: [userMessage('Hotels in Bangkok?')],
@@ -1931,9 +1984,11 @@ describe('customerChatsRunner', () => {
           return event.type
         }),
       ).toEqual([EventType.RUN_STARTED, EventType.MESSAGES_SNAPSHOT, EventType.STATE_SNAPSHOT, EventType.RUN_FINISHED])
+
       expect(events[0]).toMatchObject({ threadId: THREAD })
       expect(events[1]).toMatchObject({ messages: [userMessage('Hotels in Bangkok?')] })
       expect(events[2]).toMatchObject({ snapshot: PLAN })
+
       expect(events[3]).toMatchObject({
         threadId: THREAD,
         runId: (events[0] as unknown as { runId: string }).runId,
@@ -1951,6 +2006,7 @@ describe('customerChatsRunner', () => {
           return event.type
         }),
       ).toEqual([EventType.RUN_STARTED, EventType.MESSAGES_SNAPSHOT, EventType.RUN_FINISHED])
+
       expect(events.at(-1)).not.toHaveProperty('outcome')
     })
 
@@ -1971,11 +2027,13 @@ describe('customerChatsRunner', () => {
           return event.type
         }),
       ).toEqual([EventType.RUN_STARTED, EventType.MESSAGES_SNAPSHOT, EventType.CUSTOM, EventType.RUN_FINISHED])
+
       expect(events[2]).toMatchObject({ name: CHAT_RATINGS_EVENT, value: { ratings: { a1: 'down' } } })
     })
 
     it('replays the chat without its thumbs when the votes cannot be read', async () => {
       await runAs(OWNER, answer('Done.'))
+
       await storage.history.saveRating({
         customerId: OWNER,
         messageId: 'a1',
@@ -1983,6 +2041,7 @@ describe('customerChatsRunner', () => {
         rating: 'up',
         reason: null,
       })
+
       vi.spyOn(storage.history, 'listRatings').mockRejectedValueOnce(new Error('down'))
 
       const events = await connectAs(OWNER)
@@ -2023,10 +2082,12 @@ describe('customerChatsRunner', () => {
   describe('listCustomerThreads', () => {
     it("lists only the caller's chats, newest first, as ThreadRecords", async () => {
       await runAs(OWNER, answer('a'), { threadId: 'older', messages: [userMessage('Older question')] })
+
       // Two upserts can land in the same millisecond, and the list orders by `updated_at`.
       await new Promise((resolve) => {
         setTimeout(resolve, 15)
       })
+
       await runAs(OWNER, answer('b'), { threadId: 'newer', messages: [userMessage('Newer question')] })
       await runAs(STRANGER, answer('c'), { threadId: 'theirs' })
 
@@ -2035,11 +2096,13 @@ describe('customerChatsRunner', () => {
       })
 
       expect(nextCursor).toBeNull()
+
       expect(
         threads.map((thread) => {
           return thread.id
         }),
       ).toEqual(['newer', 'older'])
+
       expect(threads[0]).toEqual({
         id: 'newer',
         name: 'Newer question',
@@ -2064,7 +2127,9 @@ describe('customerChatsRunner', () => {
           })
         ).threads,
       ).toEqual([])
+
       expect((await runner.listCustomerThreads(AGENT_ID, 20)).threads).toEqual([])
+
       expect(
         (
           await asCustomer(OWNER, () => {
@@ -2072,6 +2137,7 @@ describe('customerChatsRunner', () => {
           })
         ).threads,
       ).toHaveLength(1)
+
       expect(
         (
           await asCustomer(OWNER, () => {
@@ -2079,6 +2145,7 @@ describe('customerChatsRunner', () => {
           })
         ).threads,
       ).toHaveLength(2)
+
       expect(
         (
           await asCustomer(OWNER, () => {
@@ -2086,6 +2153,7 @@ describe('customerChatsRunner', () => {
           })
         ).threads[0]?.agentId,
       ).toBe(AGENT_ID)
+
       expect(MAX_LISTED_THREADS).toBe(50)
     })
   })

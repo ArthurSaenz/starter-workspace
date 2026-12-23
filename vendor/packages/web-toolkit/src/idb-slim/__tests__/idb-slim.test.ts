@@ -28,6 +28,7 @@ describe('idb', () => {
 
     expect(await idb.get('missing')).toBeNull()
     expect(await idb.get('old')).toBeNull()
+
     await expect
       .poll(() => {
         return keyval.keys()
@@ -107,6 +108,7 @@ describe('idb when IndexedDB fails', () => {
     vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
       throw broken
     })
+
     vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementation(() => {
       throw broken
     })
@@ -122,11 +124,13 @@ describe('idb when IndexedDB fails', () => {
       ['old', 1],
       [`${EXPIRY}old`, Date.now() - 1],
     ])
+
     vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
       throw new DOMException('broken', 'UnknownError')
     })
 
     expect(await idb.get('old')).toBeNull()
+
     await expect
       .poll(() => {
         return error.mock.calls.length
@@ -141,6 +145,7 @@ describe('idb when IndexedDB fails', () => {
       ['old', 1],
       [`${EXPIRY}old`, Date.now() - 1],
     ])
+
     vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
       throw new DOMException('broken', 'UnknownError')
     })

@@ -23,6 +23,7 @@ describe('background writes', () => {
         done.push(value)
       }),
     )
+
     trackBackgroundWrite(Promise.reject(new Error('db down')))
 
     expect(await settleBackgroundWrites(1000)).toBe('settled')

@@ -71,6 +71,7 @@ describe('verifyCustomerSession', () => {
     expect(
       verifyCustomerSession({ cookie: sessionCookie(signAccessToken({ issuer: 'someone-else' })) }, TEST_SESSION),
     ).toBeNull()
+
     expect(
       verifyCustomerSession({ cookie: sessionCookie(signAccessToken({ audience: 'backoffice' })) }, TEST_SESSION),
     ).toBeNull()

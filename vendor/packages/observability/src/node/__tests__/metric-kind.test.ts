@@ -105,6 +105,7 @@ describe('metric instrument kind', () => {
     })
 
     expect(queueRecords).toHaveLength(2)
+
     expect(
       queueRecords.map((record) => {
         return record.kind
@@ -178,6 +179,7 @@ describe('pushInternalCounter options', () => {
       kind: METRIC_KIND.Gauge,
       temporality: 'cumulative',
     })
+
     await obs.flush()
 
     expect(internalRecord('observability.test.gauge')).toEqual(

@@ -30,6 +30,7 @@ export const StartRun = (props: StartRunProps) => {
       startedRef.current = true
       if (state) agent.setState(state)
       agent.addMessage({ id: 'start-run-user', role: 'user', content: message })
+
       copilotkit.runAgent({ agent }).catch(() => {
         // A failing scenario is the state some stories show; the chat's own error line reports it.
       })

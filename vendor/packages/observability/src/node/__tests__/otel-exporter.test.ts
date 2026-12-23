@@ -467,6 +467,7 @@ describe('lazy sink resolution', () => {
         },
       },
     })
+
     createLazyOtelSpanProcessor().onEnd(capturedClientSpan())
 
     expect(push).toHaveBeenCalledTimes(1)
@@ -487,6 +488,7 @@ describe('forceFlush — how the invocation ROOT span leaves the process', () =>
         },
       },
     })
+
     await createLazyOtelSpanProcessor().forceFlush()
 
     expect(handOverMock).toHaveBeenCalledTimes(1)
@@ -503,6 +505,7 @@ describe('forceFlush — how the invocation ROOT span leaves the process', () =>
         },
       },
     })
+
     await createLazyOtelSpanProcessor().forceFlush()
 
     expect(handOverMock.mock.calls[0]).toHaveLength(1)
@@ -546,6 +549,7 @@ describe('forceFlush — how the invocation ROOT span leaves the process', () =>
         durationMs: 1,
         status: 'ERROR',
       })
+
       registerOtelSink({ ...sink, buffer })
 
       await createLazyOtelSpanProcessor().forceFlush()
@@ -572,6 +576,7 @@ describe('forceFlush — how the invocation ROOT span leaves the process', () =>
 
   it('never throws — it runs inside the layer flush path, where a throw breaks the invocation', async () => {
     handOverMock.mockRejectedValueOnce(new Error('extension unreachable'))
+
     registerOtelSink({
       ...sink,
       buffer: {

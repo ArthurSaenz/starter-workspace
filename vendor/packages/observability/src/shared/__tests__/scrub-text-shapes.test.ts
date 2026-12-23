@@ -93,9 +93,11 @@ describe('scrubText shapes', () => {
   it('scrubText does NOT touch traceIds, spanIds, UUIDs, or file paths (debuggability)', () => {
     expect(scrubText(`trace ${TRACE_ID}`)).toBe(`trace ${TRACE_ID}`)
     expect(scrubText(`span ${SPAN_ID}`)).toBe(`span ${SPAN_ID}`)
+
     expect(scrubText('id 550e8400-e29b-41d4-a716-446655440000 done')).toBe(
       'id 550e8400-e29b-41d4-a716-446655440000 done',
     )
+
     expect(scrubText('at handler /var/task/src/index.js:42:13')).toBe('at handler /var/task/src/index.js:42:13')
   })
 })

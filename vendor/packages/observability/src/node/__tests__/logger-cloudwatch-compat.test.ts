@@ -72,6 +72,7 @@ const capturedRecords = (): StoredRecord[] => {
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })
@@ -125,12 +126,14 @@ describe('cloudWatch backward compatibility with the layer attached', () => {
 
     expect(logLines('Request start')).toHaveLength(1)
     expect(logLines('Slow query')).toHaveLength(1)
+
     // metrics go only to the lake — an EMF `_aws` envelope on stdout would bill CloudWatch twice
     expect(
       lines.filter((line) => {
         return line.includes('"_aws"')
       }),
     ).toEqual([])
+
     expect(handOverMock).toHaveBeenCalledTimes(1)
     expect(capturedRecords().length).toBeGreaterThan(0)
   })

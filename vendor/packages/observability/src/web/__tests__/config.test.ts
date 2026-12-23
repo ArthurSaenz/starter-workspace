@@ -74,6 +74,7 @@ describe('buildFrontendContext', () => {
         },
       },
     })
+
     expect(buildFrontendContext({ release: '1.0.0' }).platform).toBe('android')
     expect(buildFrontendContext({ release: '1.0.0', platform: 'ios' }).platform).toBe('ios')
   })

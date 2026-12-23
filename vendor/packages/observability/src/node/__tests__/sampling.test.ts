@@ -182,6 +182,7 @@ describe('aC3 — no orphan traces', () => {
       const kept = buffer.drain()
 
       expect(kept).toHaveLength(2)
+
       expect(
         kept.every((record) => {
           return record.traceId === TRACE_KEEP
@@ -203,6 +204,7 @@ describe('aC4 — metrics are never sampled', () => {
       const kept = buffer.drain()
 
       expect(kept).toHaveLength(2)
+
       expect(
         kept.every((record) => {
           return 'unit' in record
@@ -298,6 +300,7 @@ describe('sample-rate stamping', () => {
       const drained = buffer.drain()
 
       expect(drained).toHaveLength(2)
+
       expect(
         drained.map((record) => {
           return record.sampleRate
@@ -339,6 +342,7 @@ describe('sample-rate stamping', () => {
       const drained = buffer.drain()
 
       expect(drained).toHaveLength(2)
+
       expect(
         drained.every((record) => {
           return record.sampleRate === undefined

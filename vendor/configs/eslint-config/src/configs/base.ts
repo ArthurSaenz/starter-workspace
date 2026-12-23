@@ -73,6 +73,8 @@ export const overrides: TypedFlatConfigItem = {
       // Later entries win, so these carve multi-line declarations out of the `any` above.
       { blankLine: 'always', prev: ['singleline-const', 'singleline-let'], next: ['multiline-const', 'multiline-let'] },
       { blankLine: 'always', prev: ['multiline-const', 'multiline-let'], next: '*' },
+      { blankLine: 'always', prev: '*', next: 'multiline-expression' },
+      { blankLine: 'always', prev: 'multiline-expression', next: '*' },
     ],
     'style/jsx-one-expression-per-line': 'off',
     'style/brace-style': 'off',

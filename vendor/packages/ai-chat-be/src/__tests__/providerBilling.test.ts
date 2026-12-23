@@ -17,6 +17,7 @@ describe('matchesProviderBillingError', () => {
     })
 
     expect(matchesProviderBillingError(sdkError)).toBe(true)
+
     expect(matchesProviderBillingError(new Error('403 {"type":"error","error":{"type":"permission_error"}}'))).toBe(
       true,
     )

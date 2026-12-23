@@ -137,6 +137,7 @@ describe('theming and styling', () => {
       // Enabled first: disabled it is `cpk:dark:disabled:bg-[#454545]`, and `cpk:transition-colors`
       // settles the computed value a beat after the state flip.
       await screen.getByRole('textbox').fill('x')
+
       await vi.waitFor(() => {
         const button = screen.getByTestId('copilot-send-button').element()
 
@@ -162,9 +163,11 @@ describe('theming and styling', () => {
       expect(styleOf(scopedMenu).backgroundColor).toBe(LIGHT_SURFACE)
 
       await userEvent.keyboard('{Escape}')
+
       await vi.waitFor(() => {
         expect(document.querySelector(DROPDOWN)).toBeNull()
       })
+
       await scoped.unmount()
 
       const hosted = await mount(

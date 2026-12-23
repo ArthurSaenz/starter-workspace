@@ -81,8 +81,10 @@ describe('no layer attached — the SDK is inert', () => {
       obs.logger.info('lookup')
       obs.logger.error('boom')
     })
+
     obs.metrics.addMetric('bookings', METRIC_UNIT.Count, METRIC_KIND.Counter, 1)
     obs.metrics.pushInternalCounter('observability.internal', 1)
+
     obs.spanSink.buffer.push({
       signal: 'traces',
       service: 'orders',
@@ -122,6 +124,7 @@ describe('no layer attached — the SDK is inert', () => {
     captureOutput(() => {
       obs.logger.info('lookup')
     })
+
     await obs.flush()
 
     expect(handOverMock).not.toHaveBeenCalled()

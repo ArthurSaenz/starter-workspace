@@ -66,6 +66,7 @@ const capturedRecords = (): StoredRecord[] => {
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })

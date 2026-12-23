@@ -289,9 +289,11 @@ describe('mapAndRedact', () => {
     expect(records).toHaveLength(2)
     for (const record of records) {
       expect(record.ingestTs).toBeTruthy()
+
       expect(() => {
         return new Date(record.ingestTs).toISOString()
       }).not.toThrow()
+
       expect(record.ingestTs).not.toBe(logEvent.ts)
     }
   })
@@ -850,6 +852,7 @@ describe('mapAndRedact', () => {
     const { ingestTs, ...rest } = records[0] as LogRecord
 
     expect(ingestTs).toBeTruthy()
+
     expect(rest).toEqual({
       _v: '1',
       // Passed through from the validated envelope, so the transform routes on it instead of
@@ -886,6 +889,7 @@ describe('mapAndRedact', () => {
     const { ingestTs, ...rest } = records[0] as MetricRecord
 
     expect(ingestTs).toBeTruthy()
+
     expect(rest).toEqual({
       _v: '1',
       signal: 'metrics',
@@ -998,6 +1002,7 @@ describe('mapAndRedact — the 17 fields that bypassed the scrubber (C-D1)', () 
     assertNoPii(records)
     expect(record.method).toBe('[email] [phone]')
     expect(record.requestId).toBe('[email] [phone]')
+
     expect(record.context).toMatchObject({
       release: '[email] [phone]',
       commitHash: '[email] [phone]',
@@ -1031,6 +1036,7 @@ describe('mapAndRedact — the 17 fields that bypassed the scrubber (C-D1)', () 
 
     expect(rejected).toBe(0)
     assertNoPii(records)
+
     expect((records[0] as MetricRecord).metadata).toMatchObject({
       sessionId: '[email] [phone]',
       viewId: '[email] [phone]',
@@ -1097,6 +1103,7 @@ describe('mapAndRedact — the 17 fields that bypassed the scrubber (C-D1)', () 
     const record = records[0] as LogRecord
 
     expect(rejected).toBe(0)
+
     expect(record).toMatchObject({
       traceId: 'a'.repeat(32),
       spanId: 'b'.repeat(16),

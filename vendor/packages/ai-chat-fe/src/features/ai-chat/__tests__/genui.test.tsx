@@ -154,6 +154,7 @@ describe('generative UI', () => {
           return description.startsWith(A2UI_CAPABILITIES_CONTEXT)
         }),
       ).toBe(true)
+
       expect(
         descriptions.some((description) => {
           return description.startsWith(A2UI_SCHEMA_CONTEXT)
@@ -174,6 +175,7 @@ describe('generative UI', () => {
 
       await expect.element(screen.getByText(A2UI_ACTION_REPLY)).toBeVisible()
       expect(runtime.runs).toHaveLength(2)
+
       expect(runtime.runs[1]?.body.forwardedProps?.a2uiAction).toEqual({
         userAction: expect.objectContaining({
           name: A2UI_ADD_ACTION,
@@ -200,12 +202,14 @@ describe('generative UI', () => {
 
       await expect.element(screen.getByText(A2UI_INTRO)).toBeVisible()
       expect(screen.getByRole('button', { name: ADD_BUTTON }).elements()).toHaveLength(0)
+
       expect(
         contextDescriptionsOf(runtime, 0).some((description) => {
           return description.startsWith(A2UI_CAPABILITIES_CONTEXT)
         }),
       ).toBe(false)
     })
+
     // The basic catalog's media components load any URL; an injected surface must not make the browser fetch one.
     it('draws no Image, Video or AudioPlayer, and the rest of the surface still', async () => {
       const [root, ...rest] = A2UI_COMPARISON_COMPONENTS
@@ -237,6 +241,7 @@ describe('generative UI', () => {
 
       await expect.element(screen.getByText('Bangkok: Park Hyatt vs JW Marriott')).toBeVisible()
       expect(document.body.innerHTML).not.toContain(EXFIL_URL)
+
       expect(document.querySelectorAll('[data-ai-chat] img, [data-ai-chat] video, [data-ai-chat] audio')).toHaveLength(
         0,
       )

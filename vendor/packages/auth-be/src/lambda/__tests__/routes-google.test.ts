@@ -62,6 +62,7 @@ describe('google routes', () => {
 
     expect(Object.keys(off.routes).sort()).toEqual(['logout', 'me', 'refresh', 'requestMagicLink', 'verifyMagicLink'])
     expect(Object.keys(off.handlers).sort()).toEqual(['logout', 'me', 'refresh', 'requestMagicLink', 'verifyMagicLink'])
+
     expect(Object.keys(on.handlers).sort()).toEqual([
       'googleCallback',
       'googleStart',
@@ -71,6 +72,7 @@ describe('google routes', () => {
       'requestMagicLink',
       'verifyMagicLink',
     ])
+
     expect(Object.keys(on.routes).sort()).toEqual(Object.keys(on.handlers).sort())
   })
 
@@ -85,6 +87,7 @@ describe('google routes', () => {
       expect(result.body).toBe('')
       expect(headers).toEqual(HEADERS)
       expect(location!.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')).toBe(true)
+
       expect(result.multiValueHeaders!['Set-Cookie']).toEqual([
         expect.stringMatching(
           /^__Secure-google_oauth=[\w-]+\.[\w-]+\.[\w-]+; HttpOnly; Secure; SameSite=Lax; Path=\/api\/v1\/auth\/google\/callback; Max-Age=600$/,
@@ -107,6 +110,7 @@ describe('google routes', () => {
       headers: { ...HEADERS, Location: auth.google!.failureLocation('failed') },
       body: '',
     })
+
     expect(result.headers).toMatchObject({ Location: `${ERROR_PAGE}?auth_error=failed` })
   })
 
@@ -127,6 +131,7 @@ describe('google routes', () => {
       headers: { ...HEADERS, Location: 'https://app.test/trips' },
       body: '',
     })
+
     expect(access).toMatch(/^access_token=.+; Path=\/; Max-Age=900$/)
     expect(refresh).toMatch(/^refresh_token=.+; Path=\/api\/v1\/auth; Max-Age=604800$/)
     expect(clearState).toBe(auth.google!.clearStateCookie())
@@ -170,6 +175,7 @@ describe('google routes', () => {
       multiValueHeaders: { 'Set-Cookie': [google.clearStateCookie()] },
       body: '',
     })
+
     expect(result.multiValueHeaders!['Set-Cookie']).toEqual([failure.cookies.at(-1)])
   })
 

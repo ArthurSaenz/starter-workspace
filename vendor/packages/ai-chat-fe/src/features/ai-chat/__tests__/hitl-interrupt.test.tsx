@@ -142,10 +142,12 @@ describe('agent interrupt', () => {
     await expect.element(screen.getByTestId(CURSOR)).not.toBeInTheDocument()
     await expectAwaiting(screen, true)
     expect(fake.runs).toHaveLength(1)
+
     // `<run that paused>~<LangGraph interrupt id>`, the backend's id format.
     expect(prompt.element().getAttribute('data-interrupt-id')).toMatch(
       new RegExp(`^${fake.runs[0]?.body.runId ?? 'missing'}~[0-9a-f]{32}$`),
     )
+
     expect(hotelNames(screen)).toHaveLength(2)
   })
 
@@ -165,9 +167,11 @@ describe('agent interrupt', () => {
     // react-core 1.75.2+ gives a resume its own run id; the interrupt id names the paused run.
     expect(fake.runs[1]?.body.runId).not.toBe(fake.runs[0]?.body.runId)
     await expect.element(screen.getByTestId('interrupt-prompt')).not.toBeInTheDocument()
+
     await vi.waitFor(() => {
       expect(hotelNames(screen)).toEqual([expect.stringContaining(TRIP_PLAN_HOTELS[1]!.name)])
     })
+
     await expectAwaiting(screen, false)
   })
 
@@ -324,6 +328,7 @@ describe('agent interrupt', () => {
     await vi.waitFor(() => {
       expect(fake.runs).toHaveLength(1)
     })
+
     await expect.element(screen.getByTestId(CURSOR)).not.toBeInTheDocument()
     await expectAwaiting(screen, false)
 
@@ -346,16 +351,19 @@ describe('agent interrupt', () => {
     )
 
     await expect.element(screen.getByTestId('interrupt-prompt')).toBeVisible()
+
     // The engine still asks for pills when the run ends; they are what gets withheld once it settles.
     await vi.waitFor(() => {
       expect(fake.suggests).toHaveLength(1)
     })
+
     await expect.element(screen.getByTestId('suggestions-loading')).toHaveAttribute('data-loading', 'false')
     expect(screen.getByTestId(PILL).elements()).toHaveLength(0)
 
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }))
 
     await expect.element(screen.getByText(TRIP_PLAN_REMOVED_REPLY)).toBeVisible()
+
     await vi.waitFor(() => {
       expect(screen.getByTestId(PILL).elements()).toHaveLength(DEFAULT_GENERATED_SUGGESTIONS.length)
     })
@@ -399,9 +407,11 @@ describe('headless interrupt', () => {
     await userEvent.click(prompt.getByRole('button', { name: 'Allow' }))
 
     await expect.element(screen.getByText(TRIP_PLAN_REMOVED_REPLY)).toBeVisible()
+
     expect(runtime.runs[1]?.body.resume).toEqual([
       expect.objectContaining({ status: 'resolved', payload: { approved: true } }),
     ])
+
     await expect.element(prompt).not.toBeInTheDocument()
   })
 })

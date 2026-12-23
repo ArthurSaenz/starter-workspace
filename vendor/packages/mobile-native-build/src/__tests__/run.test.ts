@@ -97,17 +97,21 @@ describe('main', () => {
       ['pnpm run _build', app.appDir],
       ['pnpm run sync', app.appDir],
     ])
+
     expect(calls[1]?.env).toMatchObject({ VITE_MOBILE_DOMAIN_URL: DOMAIN, PATH: '/usr/bin' })
     expect(calls[2]?.env).toMatchObject({ VITE_MOBILE_DOMAIN_URL: DOMAIN })
     expect(calls[2]?.env).not.toHaveProperty('DEVELOPER_DIR')
     expect(calls[3]?.env).toMatchObject({ VITE_MOBILE_DOMAIN_URL: DOMAIN, DEVELOPER_DIR: deps.xcodeDeveloperDir })
+
     expect(planLine(lines)).toBe(
       `dev · 10.0.0 → 10.9.9 · iOS 5063 · Android 2000000041 · ${DOMAIN} · builds after iOS HEAD, Android HEAD`,
     )
+
     expect(app.read(GRADLE_PATH)).toContain('versionCode 2000000041')
     expect(app.read(PBXPROJ_PATH)).toContain('MARKETING_VERSION = 10.9.9;')
     expect(lines).toContain(`✓ ${resolve(app.appDir, IOS_ASSETS)} → ${REMOTE_ENTRY}`)
     expect(lines).toContain(`✓ ${resolve(app.appDir, ANDROID_ASSETS)} → ${REMOTE_ENTRY}`)
+
     expect(lines.slice(-2)).toEqual([
       `review \`git diff -- ${GRADLE_PATH} ${PBXPROJ_PATH}\` first: \`cap sync\` may have changed more than the version lines`,
       `git commit -m "[APP] Stamp mobile-app 10.9.9 for the dev native build (Android 2000000041, iOS build 5063)" -- ${GRADLE_PATH} ${PBXPROJ_PATH}`,
@@ -136,6 +140,7 @@ describe('main', () => {
 
     expect(main(ARGV, deps)).toBe(2)
     expect(lines.at(-1)).toContain('commit it if that build was uploaded')
+
     expect(
       calls.map(({ command }) => {
         return command
@@ -221,11 +226,13 @@ describe('main', () => {
 
     expect(main([...ARGV, '--version', '10.9.99', '--dry-run'], deps)).toBe(0)
     expect(hashNativeFiles(app)).toBe(before)
+
     expect(
       calls.map(({ command }) => {
         return command
       }),
     ).toEqual(['git fetch origin --quiet'])
+
     expect(planLine(lines)).toContain('dev · 10.0.0 → 10.9.99')
     expect(lines.at(-1)).toBe('next major: pnpm run build-native-prod --version 11.0.0')
   })

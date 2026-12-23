@@ -33,6 +33,7 @@ describe('the handlers `Lambda error` line', () => {
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain('"errorMessage":"Deal not found"')
     expect(lines[0]).not.toContain(RESERVED_KEY_WARNING)
+
     expect(record?.context).toMatchObject({
       httpErrorCode: 404,
       errorType: 'NOT_FOUND',

@@ -155,6 +155,7 @@ describe('tools and generative UI', () => {
       await expect
         .element(screen.getByTestId('hotel-card'))
         .toHaveTextContent('Mandarin Oriental Bangkok · 21 nights · complete')
+
       expect(insideAssistantTurn(screen, 'hotel-card')).toBe(true)
     })
 
@@ -168,6 +169,7 @@ describe('tools and generative UI', () => {
 
       await expect.element(screen.getByTestId(ASSISTANT_MESSAGE)).toBeVisible()
       expect(runtime.runs).toHaveLength(1)
+
       expect(runtime.runs[0]?.body.tools).toEqual([
         expect.objectContaining({ name: tool.name, description: tool.description }),
       ])
@@ -218,7 +220,9 @@ describe('tools and generative UI', () => {
     await expect
       .element(screen.getByTestId('hotel-summary'))
       .toHaveTextContent('Mandarin Oriental Bangkok for 21 nights')
+
     expect(insideAssistantTurn(screen, 'hotel-summary')).toBe(true)
+
     expect(runtime.runs[0]?.body.tools).toEqual([
       expect.objectContaining({
         name: 'hotelSummary',
@@ -228,6 +232,7 @@ describe('tools and generative UI', () => {
 
     await expect.element(screen.getByText(followUp)).toBeVisible()
     expect(runtime.runs).toHaveLength(2)
+
     expect(runtime.runs[1]?.body.messages).toContainEqual(
       expect.objectContaining({ role: 'tool', toolCallId: 'call-1', content: '' }),
     )
@@ -263,11 +268,13 @@ describe('tools and generative UI', () => {
       )
 
       await expect.element(screen.getByTestId('hotel-card')).toHaveAttribute('data-status', 'complete')
+
       // The default path's follow-up lands within the same tick as the handler result; a generous
       // window makes "still one run" mean something.
       await new Promise((resolve) => {
         setTimeout(resolve, 500)
       })
+
       expect(runtime.runs).toHaveLength(1)
 
       await send(screen, 'and the price?')
@@ -297,6 +304,7 @@ describe('tools and generative UI', () => {
     expect(screen.getByTestId('copilot-tool-render').query()).toBeNull()
     expect(screen.getByTestId(ASSISTANT_MESSAGE).element().textContent).not.toContain(BACKEND_TOOL_CALL.name)
     expect(screen.getByTestId(ASSISTANT_MESSAGE).element().textContent).not.toContain(BACKEND_TOOL_CALL.args.programme)
+
     await vi.waitFor(() => {
       expect(warn.mock.calls.flat().join('\n')).toContain(
         `[CopilotKit] The agent called the tool "${BACKEND_TOOL_CALL.name}", and no renderer is registered for it, so that message rendered nothing.`,
@@ -314,9 +322,11 @@ describe('tools and generative UI', () => {
     )
 
     await expect.element(screen.getByTestId('loyalty-balance')).toHaveAttribute('data-status', 'complete')
+
     expect(screen.getByTestId('loyalty-balance').element().textContent).toBe(
       `${BACKEND_TOOL_CALL.args.programme} · complete · ${JSON.stringify(BACKEND_TOOL_CALL.result)}`,
     )
+
     expect(insideAssistantTurn(screen, 'loyalty-balance')).toBe(true)
     expect(screen.getByTestId('copilot-tool-render').query()).toBeNull()
     expect(runtime.runs).toHaveLength(1)
@@ -334,9 +344,11 @@ describe('tools and generative UI', () => {
 
     await expect.element(screen.getByTestId('wildcard-card')).toHaveAttribute('data-status', 'complete')
     await expect.element(screen.getByTestId('wildcard-card')).toHaveAttribute('data-tool-name', BACKEND_TOOL_CALL.name)
+
     expect(screen.getByTestId('wildcard-card').element().textContent).toBe(
       `${BACKEND_TOOL_CALL.name}(${JSON.stringify(BACKEND_TOOL_CALL.args)}) → ${JSON.stringify(BACKEND_TOOL_CALL.result)}`,
     )
+
     expect(insideAssistantTurn(screen, 'wildcard-card')).toBe(true)
     expect(runtime.runs).toHaveLength(1)
     expect(runtime.runs[0]?.body.tools ?? []).toEqual([])

@@ -104,6 +104,7 @@ describe('messages', () => {
       await assistantCopy.click()
 
       expect(writeText).toHaveBeenCalledWith(REPLY)
+
       await vi.waitFor(() => {
         expect(assistantCopy.element().querySelector('svg.lucide-check')).not.toBeNull()
       })
@@ -248,9 +249,11 @@ describe('messages', () => {
       clickHidden(screen, 'copilot-edit-button')
 
       expect(onEditMessage).toHaveBeenCalledTimes(1)
+
       expect(onEditMessage).toHaveBeenCalledWith({
         message: expect.objectContaining({ role: 'user', content: 'hello' }),
       })
+
       expect(onSwitchToBranch).not.toHaveBeenCalled()
       expect(runtime.runs).toHaveLength(0)
     })
@@ -293,6 +296,7 @@ describe('messages', () => {
 
       expect(message.element().querySelector('img, source, picture')).toBeNull()
       expect(screen.container.querySelector('[src*="evil.example"]')).toBeNull()
+
       expect(
         performance.getEntriesByType('resource').filter((entry) => {
           return entry.name.includes('evil.example')
@@ -419,6 +423,7 @@ describe('messages', () => {
       }
 
       await expect.element(header).toHaveAttribute('aria-expanded', 'false')
+
       await vi.waitFor(() => {
         expect(reasoningHeight()).toBe(0)
       })
@@ -426,6 +431,7 @@ describe('messages', () => {
       await header.click()
 
       await expect.element(header).toHaveAttribute('aria-expanded', 'true')
+
       await vi.waitFor(() => {
         expect(reasoningHeight()).toBeGreaterThan(0)
       })
@@ -433,6 +439,7 @@ describe('messages', () => {
       await header.click()
 
       await expect.element(header).toHaveAttribute('aria-expanded', 'false')
+
       await vi.waitFor(() => {
         expect(reasoningHeight()).toBe(0)
       })

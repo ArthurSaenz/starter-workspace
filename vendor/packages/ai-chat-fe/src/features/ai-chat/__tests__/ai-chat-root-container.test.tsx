@@ -76,6 +76,7 @@ describe('aIChatRootContainer', () => {
     const id = wrapper.getAttribute('data-ai-chat')
 
     expect(wrapper.classList.contains('dark')).toBe(true)
+
     expect(wrapper.querySelector('style')?.textContent).toBe(
       `[data-ai-chat="${id}"] [data-copilotkit]{--background:rgb(1, 2, 3)}`,
     )
@@ -83,6 +84,7 @@ describe('aIChatRootContainer', () => {
     const root = wrapper.querySelector('[data-copilotkit]')
 
     expect(root).not.toBeNull()
+
     expect(
       getComputedStyle(root as Element)
         .getPropertyValue('--background')
@@ -167,10 +169,12 @@ describe('aIChatRootContainer', () => {
     const off = await render(<AIChatRootContainer {...NOMADREAM_PRESET} features={{ errorLine: false }} />)
 
     await send(off, 'boom')
+
     // The run has failed once the second, generic `agent_run_failed` re-emit lands.
     await vi.waitFor(() => {
       expect(console.error).toHaveBeenCalledWith('[ai-chat] agent_run_failed:', expect.anything())
     })
+
     expect(off.getByRole('alert').query()).toBeNull()
     expect(runtime.runs[0]?.body.messages?.at(-1)).toMatchObject({ role: 'user', content: 'boom' })
   })

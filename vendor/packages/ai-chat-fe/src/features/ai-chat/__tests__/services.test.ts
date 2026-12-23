@@ -63,6 +63,7 @@ describe('describeChatFailure', () => {
       kind: 'quota-unavailable',
       text: 'The assistant is briefly unavailable. Try again.',
     })
+
     expect(describeChatFailure({ code: 'agent_run_failed_event', error: other }).kind).toBe('unavailable')
   })
 

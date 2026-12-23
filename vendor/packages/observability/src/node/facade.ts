@@ -39,6 +39,7 @@ const resolveLogLevel = (): LogLevel => {
 
   if (!unrecognizedLevelReported) {
     unrecognizedLevelReported = true
+
     console.warn(
       `[observability] Unrecognized ${LOG_LEVEL_ENV}=${JSON.stringify(raw)} — falling back to ${DEFAULT_LOG_LEVEL}.`,
     )
@@ -85,6 +86,7 @@ export class Observability<TSeverity = number> implements ObservabilityInstrumen
     const resourceOptions = resolveRecordResource()
 
     this.tracer = new W3CTracer()
+
     // `getTraceId` lets logs share the invocation traceId with metrics/spans. The deny-list stays the logger's default.
     this.logger = new BufferedLogger<TSeverity>(
       {
@@ -98,6 +100,7 @@ export class Observability<TSeverity = number> implements ObservabilityInstrumen
         return this.tracer.getRootTraceId()
       },
     )
+
     this.metrics = new Metrics(
       { serviceName: config.serviceName, namespace: config.namespace, ...resourceOptions },
       buffer,
@@ -105,6 +108,7 @@ export class Observability<TSeverity = number> implements ObservabilityInstrumen
         return this.tracer.getRootTraceId()
       },
     )
+
     this.spanSink = { buffer, service: config.serviceName }
 
     // the bootstrap runs as a NODE_OPTIONS `--import` before this constructor, so it can't be given
@@ -191,9 +195,11 @@ export class Observability<TSeverity = number> implements ObservabilityInstrumen
       const dimensions = { reason: drop.reason, span: drop.span }
 
       this.metrics.pushInternalCounter(INTERNAL_METRIC.OtelSpanDropped, drop.count, dimensions)
+
       this.metrics.pushInternalCounter(INTERNAL_METRIC.OtelSpanDroppedDuration, drop.durationSumMs, dimensions, {
         unit: METRIC_UNIT.Milliseconds,
       })
+
       this.metrics.pushInternalCounter(INTERNAL_METRIC.OtelSpanDroppedMaxDuration, drop.maxDurationMs, dimensions, {
         unit: METRIC_UNIT.Milliseconds,
         kind: METRIC_KIND.Gauge,

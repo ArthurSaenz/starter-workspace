@@ -158,7 +158,9 @@ describe('inProcessAgent interrupts', () => {
         return event.type === EventType.RUN_FINISHED
       }),
     ).toHaveLength(1)
+
     expect(last.type).toBe(EventType.RUN_FINISHED)
+
     expect(last.outcome).toEqual({
       type: 'interrupt',
       interrupts: [
@@ -233,6 +235,7 @@ describe('inProcessAgent interrupts', () => {
     expect(resume).toBeInstanceOf(Command)
     expect((resume as Command).resume).toEqual({ [LANGGRAPH_ID]: { approved: true } })
     expect(fake.threadIds).toEqual(['local:run-1'])
+
     expect(
       events.find((event) => {
         return event.type === EventType.STATE_SNAPSHOT
@@ -240,6 +243,7 @@ describe('inProcessAgent interrupts', () => {
     ).toMatchObject({
       snapshot: { tripPlan: CHECKPOINTED_PLAN },
     })
+
     // The resumed run finished, so the thread it continued is the one deleted.
     expect(store.deleteThread).toHaveBeenCalledWith('local:run-1')
   })
@@ -270,6 +274,7 @@ describe('inProcessAgent interrupts', () => {
     await expect(runToEvents(makeAgent(fake.graph, checkpoints), resumeInput(interruptId))).rejects.toThrow(
       RESUME_ERROR_MESSAGE,
     )
+
     expect(fake.inputs).toEqual([])
     expect(store.deleteThread).not.toHaveBeenCalled()
   })
@@ -427,6 +432,7 @@ describe('inProcessAgent typed interrupt answers', () => {
         resumeWith([{ interruptId: `run-1~${LANGGRAPH_ID}`, status: 'resolved', payload }]),
       ),
     ).rejects.toThrow(RESUME_ERROR_MESSAGE)
+
     expect(fake.inputs).toEqual([])
   })
 

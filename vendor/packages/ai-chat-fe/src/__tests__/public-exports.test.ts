@@ -51,6 +51,7 @@ describe('public exports', () => {
 
   it('./preset carries the runtime URL only, and ./markdown its hardening', () => {
     expect(names(preset)).toEqual(['AI_CHAT_RUNTIME_URL'])
+
     expect(names(markdown)).toEqual([
       'CHAIN_DOMAINS',
       'NO_RAW_HTML',

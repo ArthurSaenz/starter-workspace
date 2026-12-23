@@ -548,6 +548,7 @@ describe('google sign-in: token exchange and JWKS', () => {
     expect((await callback()).result.ok).toBe(true)
     expect(stub.jwksFetches()).toBe(2)
     expect(logger.info).toHaveBeenCalledWith('Google JWKS refreshed', { data: { keyCount: 2 } })
+
     expect(
       stub.requests.find((request) => {
         return request.url.includes('certs')
@@ -563,12 +564,14 @@ describe('google sign-in: limits and failures', () => {
     expect((await callback()).result.ok).toBe(true)
 
     expectFailure((await callback()).result, 'rate_limited', 'rate-limit')
+
     expect(fakes.rateLimiter.incrementAndCheck).toHaveBeenLastCalledWith(
       `magic:google:ip:${IP}`,
       1,
       3600,
       expect.anything(),
     )
+
     expect(stub.tokenRequests()).toHaveLength(1)
   })
 
@@ -580,9 +583,11 @@ describe('google sign-in: limits and failures', () => {
     const { result } = await callback()
 
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
+
     expect(logger.error).toHaveBeenCalledWith('Google sign-in failed', {
       data: { reason: 'failed', step: 'store', name: 'Error' },
     })
+
     expect(stub.tokenRequests()).toHaveLength(0)
   })
 
@@ -608,6 +613,7 @@ describe('google sign-in: limits and failures', () => {
         reason: 'failed',
         location: `${ERROR_PAGE}?auth_error=failed&redirect=%2Ftrips`,
       })
+
       expect(logger.error).toHaveBeenCalledWith('Google sign-in failed', {
         data: { reason: 'failed', step: 'store', name: 'RangeError' },
       })
@@ -632,6 +638,7 @@ describe('google sign-in: limits and failures', () => {
 
       expect(result).toMatchObject({ ok: false, reason: 'failed' })
       expect(result.cookies).toEqual([engine.clearStateCookie()])
+
       expect(logger.error).toHaveBeenCalledWith('Google sign-in failed', {
         data: { reason: 'failed', step: 'store', name: 'Error' },
       })
@@ -703,6 +710,7 @@ describe('google sign-in: requests and logs', () => {
 
     expect(result.ok).toBe(true)
     expect(started.location.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')).toBe(true)
+
     expect(Object.fromEntries(params)).toEqual({
       client_id: CLIENT_ID,
       redirect_uri: REDIRECT_URI,
@@ -722,6 +730,7 @@ describe('google sign-in: requests and logs', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
+
     expect(Object.fromEntries(body)).toEqual({
       code,
       client_id: CLIENT_ID,
@@ -730,6 +739,7 @@ describe('google sign-in: requests and logs', () => {
       grant_type: 'authorization_code',
       code_verifier: expect.stringMatching(/^[\w-]{43}$/),
     })
+
     expect(pkceChallenge(body.get('code_verifier')!)).toBe(params.get('code_challenge'))
   })
 

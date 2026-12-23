@@ -47,6 +47,7 @@ describe('writeManifest', () => {
     await expect(writeManifest(dir, createManifest('client', [{ path: '/' }, { path: '/faq' }]))).rejects.toThrow(
       'ENOSPC',
     )
+
     expect(await readFile(filePath, 'utf8')).toBe(previous)
     expect(await readdir(dir)).toEqual(['client.json'])
   })

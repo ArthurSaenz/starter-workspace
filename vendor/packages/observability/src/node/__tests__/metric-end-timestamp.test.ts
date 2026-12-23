@@ -68,6 +68,7 @@ describe('metric endTimestamp', () => {
       expect(record.timestamp).toBe('2026-09-14T10:00:00.000Z')
       expect(record.endTimestamp).toBe('2026-09-14T10:00:09.000Z')
     }
+
     expect(
       records.find((r) => {
         return r.name === 'bookings'

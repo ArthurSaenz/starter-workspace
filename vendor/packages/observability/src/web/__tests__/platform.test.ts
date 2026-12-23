@@ -41,6 +41,7 @@ describe('detectPlatform', () => {
         },
       },
     })
+
     expect(detectPlatform()).toBe(platform)
   })
 
@@ -52,6 +53,7 @@ describe('detectPlatform', () => {
         },
       },
     })
+
     expect(detectPlatform()).toBe('web')
 
     vi.stubGlobal('window', { Capacitor: {} })
@@ -66,6 +68,7 @@ describe('detectPlatform', () => {
         },
       },
     })
+
     expect(detectPlatform()).toBe('web')
   })
 

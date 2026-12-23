@@ -50,6 +50,7 @@ describe('docs-fe deploy', () => {
     await runDeploy(toolkit)
 
     expect(toolkit.ssm).toHaveBeenCalledWith([STAGE_PARAMETER, BUCKET_PARAMETER, DISTRIBUTION_PARAMETER])
+
     expect(toolkit.deployFrontendUi).toHaveBeenCalledExactlyOnceWith({
       stage: 'dev',
       bucket: 'docs-bucket',

@@ -79,6 +79,7 @@ const failRun = (
     metric: PROVIDER_CREDIT_EXHAUSTED_METRIC,
     ...describeFailure(err),
   })
+
   emit({ type: EventType.RUN_ERROR, message: unavailableMessage, code: SERVICE_UNAVAILABLE } as BaseEvent)
   subscriber.complete()
 }
@@ -589,6 +590,7 @@ export class InProcessAgent extends AbstractAgent {
       agentId: config.graphId,
       description: `In-process LangGraph agent for ${config.graphId}.`,
     })
+
     this.graph = config.graph
     this.graphId = config.graphId
     this.recursionLimit = config.recursionLimit
@@ -599,8 +601,10 @@ export class InProcessAgent extends AbstractAgent {
     this.promptVersion = config.promptVersion
     this.recordFailure = config.recordFailure
     this.appName = config.appName
+
     this.unavailableMessage =
       config.appName === undefined ? UNNAMED_UNAVAILABLE_MESSAGE : serviceUnavailableMessage(config.appName)
+
     this.logger = (config.createLogger ?? consoleJsonLogger)('inProcessAgent')
   }
 

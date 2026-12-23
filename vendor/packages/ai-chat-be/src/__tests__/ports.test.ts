@@ -69,6 +69,7 @@ describe('createCopilotkitHandlers logger', () => {
     const result = await handler(unsignedRun, { awsRequestId: 'req-ports' } as unknown as Context)
 
     expect(result.statusCode).toBe(401)
+
     expect(lines).toEqual([
       expect.objectContaining({
         service: 'copilotkit.ts',
@@ -82,6 +83,7 @@ describe('createCopilotkitHandlers logger', () => {
         message: 'CopilotKit request rejected: no valid customer session',
       }),
     ])
+
     expect(stdout).not.toHaveBeenCalled()
     expect(stderr).not.toHaveBeenCalled()
   })
@@ -97,6 +99,7 @@ describe('consoleJsonLogger', () => {
 
       return true
     })
+
     vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
       err.push(String(chunk))
 
@@ -111,6 +114,7 @@ describe('consoleJsonLogger', () => {
     logger.warn('careful')
 
     expect(out).toHaveLength(1)
+
     expect(JSON.parse(out[0] ?? '')).toMatchObject({
       level: 'INFO',
       message: 'hello',
@@ -118,6 +122,7 @@ describe('consoleJsonLogger', () => {
       customerId: 'c1',
       metric: 'm1',
     })
+
     expect(JSON.parse(err[0] ?? '')).not.toHaveProperty('customerId')
     expect(JSON.parse(err[0] ?? '')).toMatchObject({ level: 'WARN', message: 'careful' })
   })

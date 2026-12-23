@@ -97,6 +97,7 @@ const stubMicrophone = () => {
     this.addEventListener('dataavailable', (event) => {
       recordedBytes += event.data.size
     })
+
     start.call(this, timeslice)
   })
 
@@ -152,9 +153,11 @@ describe('composer', () => {
       await expectTextToContain(screen.getByTestId(ATTACHMENT_QUEUE), 'itinerary.txt')
       expect(screen.getByTestId(ATTACHMENT_QUEUE).element().textContent).not.toContain('photo.png')
       expect(onUploadFailed).toHaveBeenCalledTimes(1)
+
       expect(onUploadFailed).toHaveBeenCalledWith(
         expect.objectContaining({ reason: 'invalid-type', file: expect.objectContaining({ name: 'photo.png' }) }),
       )
+
       expect(runtime.runs).toHaveLength(0)
     })
 
@@ -172,6 +175,7 @@ describe('composer', () => {
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(1)
       })
+
       const last = runtime.runs[0]?.body.messages?.at(-1)
 
       expect(last).toMatchObject({
@@ -185,6 +189,7 @@ describe('composer', () => {
           },
         ],
       })
+
       const parts = last?.content as unknown as Array<{ source?: { value: string } }>
 
       expect(atob(parts[1]?.source?.value ?? '')).toBe(ITINERARY_TEXT)
@@ -267,9 +272,11 @@ describe('composer', () => {
       await page.getByRole('menuitem', { name: 'Compare programmes' }).click()
 
       expect(compareProgrammes).toHaveBeenCalledTimes(1)
+
       await vi.waitFor(() => {
         expect(document.body.querySelector(MENU_CONTENT)).toBeNull()
       })
+
       expect(runtime.runs).toHaveLength(0)
     })
 
@@ -295,6 +302,7 @@ describe('composer', () => {
     const dictate = async (screen: Screen) => {
       await screen.getByTestId(START_TRANSCRIBE_BUTTON).click()
       await expect.element(screen.getByTestId(FINISH_TRANSCRIBE_BUTTON)).toBeVisible()
+
       await expect
         .poll(
           () => {
@@ -303,6 +311,7 @@ describe('composer', () => {
           { timeout: 15_000 },
         )
         .toBeGreaterThan(0)
+
       await screen.getByTestId(FINISH_TRANSCRIBE_BUTTON).click()
     }
 

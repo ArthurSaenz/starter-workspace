@@ -90,6 +90,7 @@ export const renderCatalogueMarkdown = (features: readonly Feature[]): string =>
       row(['Feature', 'Summary', 'Status', 'Seam', 'Stories']),
       row(['---', '---', '---', '---', '---']),
     )
+
     for (const feature of features) {
       if (feature.area === area.id) lines.push(featureRow(feature))
     }

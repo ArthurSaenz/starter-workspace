@@ -135,6 +135,7 @@ describe('every producer stamps `signal` on the records it emits', () => {
 
     new BufferedLogger({ serviceName: 'orders' }, buffer).info('i')
     new Metrics({ serviceName: 'orders', namespace: 'acme' }, buffer).addMetric('m', '1', 'counter', 1)
+
     createOtelSpanProcessor({
       buffer,
       service: 'orders',

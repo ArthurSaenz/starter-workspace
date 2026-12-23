@@ -70,6 +70,7 @@ export class GeminiTranscriptionService extends TranscriptionService {
     // eslint-disable-next-line dot-notation
     this.apiKey = options.apiKey ?? process.env['GEMINI_API_KEY']
     this.modelId = options.modelId ?? DEFAULT_MODEL_ID
+
     // Resolved per call, not captured here, so the global the Lambda (or a test) has at request
     // time is the one used.
     this.fetchImpl =

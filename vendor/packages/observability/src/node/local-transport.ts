@@ -444,6 +444,7 @@ const postBody = async (payload: Buffer, count: number, budgetMs: number, midRun
     // A refused connection is the init-race case (extension hasn't bound its listener yet) —
     // degrade to counted loss, never throw inside the handler.
     req.on('error', unreachable)
+
     req.on('finish', () => {
       bodySent = true
     })

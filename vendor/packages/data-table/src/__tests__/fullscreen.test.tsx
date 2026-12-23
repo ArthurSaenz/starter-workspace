@@ -199,6 +199,7 @@ describe('data table fullscreen', () => {
         return onChange.mock.calls
       })
       .toEqual([['ali']])
+
     await sleep(SEARCH_DEBOUNCE_MS * 2)
     expect(onChange).toHaveBeenCalledOnce()
   })

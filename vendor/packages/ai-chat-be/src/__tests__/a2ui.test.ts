@@ -187,6 +187,7 @@ describe('a2UI tool result guard: a run that ends on painted surfaces', () => {
     const { calls, events } = await throughGuard([ASKED, draws(['c1']), tool('c1', A2UI_RENDERED_RESULT)])
 
     expect(calls).toBe(0)
+
     expect(events).toEqual([
       { type: EventType.RUN_STARTED, threadId: 't', runId: 'r' },
       { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r' },

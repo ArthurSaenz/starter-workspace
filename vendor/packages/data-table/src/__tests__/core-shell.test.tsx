@@ -211,6 +211,7 @@ describe('data table shell', () => {
     const rows = [...screen.container.querySelectorAll('tbody tr')]
 
     expect(readBodyRowNames(screen.container)).toEqual(['Alice', 'Bob', 'Charlie'])
+
     expect(
       rows.map((row) => {
         return row.className.includes('bg-neutral-100') ? 'even' : 'odd'

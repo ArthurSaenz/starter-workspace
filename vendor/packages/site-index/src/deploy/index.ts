@@ -52,6 +52,7 @@ export const publishSiteIndexManifest = async (
       'application/json',
       '--only-show-errors',
     ])
+
     const invocation = { functionName: aggregatorFunctionName }
 
     // `steps` only warn on a failed invocation; `blocking` fails the deploy on the aggregator's refusal.

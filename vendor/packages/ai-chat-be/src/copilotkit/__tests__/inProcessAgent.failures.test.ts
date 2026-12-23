@@ -103,6 +103,7 @@ describe('inProcessAgent failed-run record', () => {
         ],
       }),
     ])
+
     expect(rows[0]?.model).toEqual(expect.any(String))
   })
 

@@ -53,6 +53,7 @@ describe('metricRecord.temporality (F-07)', () => {
     const emitted = drainedMetrics()
 
     expect(emitted).toHaveLength(4)
+
     expect(
       emitted.every((record) => {
         return record.temporality === METRIC_TEMPORALITY.Delta

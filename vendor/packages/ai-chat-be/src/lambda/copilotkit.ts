@@ -1315,6 +1315,7 @@ const serveStreamWith = async (
           await stopRun(fetchHandler, event, runRequest, logger).catch((error: unknown) => {
             logger.error('CopilotKit stop after deadline failed', { error: String(error) })
           })
+
           await endStream(out, logger, buildRunErrorFrame('The assistant took too long to respond.'))
         } else {
           await endStream(out, logger)

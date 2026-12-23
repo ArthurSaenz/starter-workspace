@@ -226,11 +226,13 @@ describe('context and state', () => {
       )
 
       await expect.element(screen.getByTestId('capabilities')).toHaveAttribute('data-ready', 'true')
+
       expect(
         runtime.requests.some((request) => {
           return request.method === 'GET' && request.path === '/info'
         }),
       ).toBe(true)
+
       await expect.element(screen.getByTestId('capabilities')).toHaveTextContent(JSON.stringify(AGENT_CAPABILITIES))
     })
   })

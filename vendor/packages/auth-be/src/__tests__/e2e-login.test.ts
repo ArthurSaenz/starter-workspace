@@ -51,6 +51,7 @@ describe('createE2eLogin', () => {
       'UNAUTHENTICATED',
       401,
     )
+
     await expectAuthError(e2e.login({ email: 'eve@example.com', providedSecret: SECRET }), 'FORBIDDEN', 403)
     expect(resolveAccount).not.toHaveBeenCalled()
   })
@@ -60,9 +61,11 @@ describe('createE2eLogin', () => {
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
     await expectAuthError(e2e.login({ email: 'Eve@Example.com', providedSecret: SECRET }, { logger }), 'FORBIDDEN', 403)
+
     expect(logger.warn).toHaveBeenCalledWith('E2E login rejected: email not on allowlist', {
       data: { emailDomain: 'example.com' },
     })
+
     expect(logger.warn.mock.calls[0]![1].data).not.toHaveProperty('email')
   })
 
@@ -71,6 +74,7 @@ describe('createE2eLogin', () => {
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
     await expectAuthError(e2e.login({ email, providedSecret: SECRET }, { logger }), 'FORBIDDEN', 403)
+
     expect(logger.warn).toHaveBeenCalledWith('E2E login rejected: email not on allowlist', {
       data: { emailDomain: '' },
     })
@@ -94,6 +98,7 @@ describe('createE2eLogin', () => {
       'UNAUTHENTICATED',
       401,
     )
+
     expect(logger.warn).toHaveBeenCalledWith('E2E login rejected: bad secret')
   })
 

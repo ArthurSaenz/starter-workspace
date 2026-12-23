@@ -36,6 +36,7 @@ describe('defineServerTool', () => {
     await expect(guarded.execute({ word: 7 })).resolves.toEqual({
       error: expect.stringMatching(/^invalid arguments: .*expected string.*word/su),
     })
+
     expect(execute).not.toHaveBeenCalled()
   })
 

@@ -134,6 +134,7 @@ describe('loadable', () => {
     const snapshot = store.get($snapshot)
 
     expectTypeOf(snapshot).toEqualTypeOf<Loadable<Promise<string>>>()
+
     expectTypeOf<Loadable<Promise<string>>>().toEqualTypeOf<
       { state: 'loading' } | { state: 'hasError'; error: unknown } | { state: 'hasData'; data: string }
     >()

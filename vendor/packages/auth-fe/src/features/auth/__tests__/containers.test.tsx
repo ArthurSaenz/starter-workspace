@@ -162,6 +162,7 @@ describe('authFormContainer', () => {
       'sentToEmail',
       'status',
     ])
+
     expect(props.google).toBeNull()
     expect(props.authError).toBeNull()
   })
@@ -297,6 +298,7 @@ describe('authVerifyContainer', () => {
     await vi.waitFor(() => {
       expect(onVerified).toHaveBeenCalledWith('/chat')
     })
+
     expect(client.verifyMagicLink).toHaveBeenCalledOnce()
     await expect.element(screen.getByTestId('verify')).not.toHaveTextContent('error')
   })
@@ -310,6 +312,7 @@ describe('authVerifyContainer', () => {
     await vi.waitFor(() => {
       expect(onVerified).toHaveBeenCalledOnce()
     })
+
     expect(client.me).toHaveBeenCalledOnce()
   })
 
@@ -330,9 +333,11 @@ describe('authVerifyContainer', () => {
     await vi.waitFor(() => {
       expect(client.verifyMagicLink).toHaveBeenCalledOnce()
     })
+
     await screen.unmount()
     verified.resolve({ ok: true, redirect: '/chat' })
     await verify.mock.results[0]!.value
+
     // The container's continuation runs after the store's promise settles.
     await new Promise((resolve) => {
       setTimeout(resolve)
@@ -369,6 +374,7 @@ describe('authVerifyContainer', () => {
     await vi.waitFor(() => {
       expect(client.verifyMagicLink).toHaveBeenCalledOnce()
     })
+
     await store.logout()
     verified.resolve({ ok: true, redirect: '/chat' })
 
@@ -422,6 +428,7 @@ describe('userMenuContainer', () => {
     await vi.waitFor(() => {
       expect(onLoggedOut).toHaveBeenCalledOnce()
     })
+
     expect(store.getState()).toMatchObject({ status: 'unauthenticated', user: null })
   })
 })
@@ -513,6 +520,7 @@ describe('requireAuthContainer', () => {
     await vi.waitFor(() => {
       expect(onLoggedOut).toHaveBeenCalledOnce()
     })
+
     expect(store.getState()).toMatchObject({ status: 'unauthenticated', user: null })
     await expect.element(screen.getByTestId('fallback')).toBeInTheDocument()
   })
@@ -576,12 +584,14 @@ describe('requireAuthContainer', () => {
     await vi.waitFor(() => {
       expect(client.me).toHaveBeenCalledOnce()
     })
+
     await store.logout()
     me.resolve(USER)
 
     await vi.waitFor(() => {
       expect(onUnauthenticated).toHaveBeenCalledOnce()
     })
+
     await expect.element(screen.getByTestId('fallback')).toBeInTheDocument()
     expect(screen.container.querySelector('[data-testid="protected"]')).toBeNull()
     expect(store.getState()).toMatchObject({ status: 'unauthenticated', user: null })

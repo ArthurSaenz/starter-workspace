@@ -134,6 +134,7 @@ describe('poll', () => {
           signal: AbortSignal.abort(reason),
         }),
       ).rejects.toBe(reason)
+
       await expect(
         poll({
           fn,
@@ -145,6 +146,7 @@ describe('poll', () => {
           signal: AbortSignal.abort(reason),
         }),
       ).rejects.toBe(reason)
+
       expect(fn).not.toHaveBeenCalled()
     })
 

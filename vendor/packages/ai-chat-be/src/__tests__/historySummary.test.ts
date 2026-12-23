@@ -103,9 +103,11 @@ describe('resolveHistorySummary', () => {
       fingerprint: historyFingerprintOf(messagesThroughTurn(chatOf(31), HISTORY_TRIM_BLOCK_TURNS)),
       isFresh: true,
     })
+
     expect(summarize).toHaveBeenCalledWith(
       expect.objectContaining({ customerId: 'cust-1', transcript: expect.stringContaining('Traveller: question 5') }),
     )
+
     expect(summarize.mock.calls[0]?.[0].transcript).not.toContain('question 6')
     expect(summarize.mock.calls[0]?.[0].previousSummary).toBeUndefined()
   })
@@ -119,6 +121,7 @@ describe('resolveHistorySummary', () => {
       fingerprint: kept.fingerprint,
       isFresh: false,
     })
+
     expect(summarize).not.toHaveBeenCalled()
   })
 
@@ -171,6 +174,7 @@ describe('resolveHistorySummary', () => {
 
   it('lets an empty reply and a failure reach the caller', async () => {
     await expect(resolve(chatOf(31), null, summarizerReturning('   '))).rejects.toThrow('no summary')
+
     await expect(
       resolve(chatOf(31), null, async () => {
         throw new Error('overloaded')

@@ -59,6 +59,7 @@ export const SearchFilter = (props: SearchFilterProps) => {
 
       // A fullscreen remount mounts the next filter in this same commit, before the microtask runs.
       pending.claimed = false
+
       queueMicrotask(() => {
         if (!pending.claimed && drafts?.get(id) === pending) {
           drafts.delete(id)

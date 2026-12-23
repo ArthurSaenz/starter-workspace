@@ -32,6 +32,7 @@ describe('safeMarkdown', () => {
     await expect.element(screen.getByRole('heading', { name: 'Plan' })).toBeVisible()
     await expect.element(screen.getByText('trap')).toBeVisible()
     expect(screen.container.querySelector('img, source, picture')).toBeNull()
+
     expect(
       [...screen.container.querySelectorAll('a')].map((link) => {
         return link.getAttribute('href')
@@ -59,25 +60,32 @@ describe('safeMarkdown', () => {
     expect(screen.container.querySelector('img, script, iframe')).toBeNull()
     // Without the guard the span becomes markup (its handler sanitised away); with it only its text stays.
     expect([...screen.container.querySelectorAll('span')].filter(matchesHoverMe)).toEqual([])
+
     await new Promise((resolve) => {
       setTimeout(resolve, 50)
     })
+
     expect(probe).not.toHaveBeenCalled()
   })
+
   // A prompt-injected link carries the conversation out in its path or query; the chains' own links keep theirs.
   it('cuts a link to an unknown host down to its origin, and a mailto loses its prefilled fields', () => {
     expect(toSafeLink('https://evil.example/p?d=secret#frag')).toEqual({
       href: 'https://evil.example/',
       host: 'evil.example',
     })
+
     expect(toSafeLink('https://evil.example/c2VjcmV0/x')?.href).toBe('https://evil.example/')
+
     expect(toSafeLink('https://www.hyatt.com/en-US/hotel/x?src=nd#rooms')).toEqual({
       href: 'https://www.hyatt.com/en-US/hotel/x?src=nd#rooms',
       host: 'www.hyatt.com',
     })
+
     expect(toSafeLink('mailto:hi@nomadream.ai?body=my%20passport&cc=evil@example.com')).toEqual({
       href: 'mailto:hi@nomadream.ai',
     })
+
     // A lookalike is not the chain: only the domain itself or its subdomains are trusted.
     expect(toSafeLink('https://hyatt.com.evil.example/?d=1')?.href).toBe('https://hyatt.com.evil.example/')
   })
@@ -86,13 +94,16 @@ describe('safeMarkdown', () => {
     expect(toSafeLink('https://nomadream.ai/share/abc?x=1', ['nomadream.ai'])).toEqual({
       href: 'https://nomadream.ai/share/abc?x=1',
     })
+
     expect(toSafeLink('https://www.nomadream.ai/chat?c=1', ['nomadream.ai'])).toEqual({
       href: 'https://www.nomadream.ai/chat?c=1',
     })
+
     expect(toSafeLink('https://nomadream.ai.evil.example/?d=1', ['nomadream.ai'])).toEqual({
       href: 'https://nomadream.ai.evil.example/',
       host: 'nomadream.ai.evil.example',
     })
+
     expect(toSafeLink('https://nomadream.ai/share/abc?x=1')).toEqual({
       href: 'https://nomadream.ai/',
       host: 'nomadream.ai',
@@ -107,6 +118,7 @@ describe('safeMarkdown', () => {
     await expect
       .element(byProp.getByRole('link', { name: 'your chat' }))
       .toHaveAttribute('href', 'https://nomadream.ai/share/abc?x=1')
+
     expect(byProp.container.querySelector('[data-streamdown="link-host"]')).toBeNull()
     await byProp.unmount()
 
@@ -127,6 +139,7 @@ describe('safeMarkdown', () => {
     await expect
       .element(screen.getByRole('link', { name: 'the offer' }))
       .toHaveAttribute('href', 'https://evil.example/')
+
     await expect.element(screen.getByText('(evil.example)')).toBeVisible()
   })
 })

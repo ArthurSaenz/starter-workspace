@@ -273,6 +273,7 @@ describe('errors at any depth', () => {
         httpMethod: 'POST',
         httpUrl: 'https://api.example.com/v1/book',
       })
+
       expect(SAFE_ERROR_KEYS).toEqual(expect.arrayContaining(keysOf(err)))
     }
 
@@ -311,6 +312,7 @@ describe('errors at any depth', () => {
     expect(() => {
       logger.error('bulk', { data: { items: counted } })
     }).not.toThrow()
+
     expect(reads).toBeLessThanOrEqual(SAFE_ERROR_NODE_CAP)
   })
 

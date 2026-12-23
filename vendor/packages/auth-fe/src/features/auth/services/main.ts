@@ -39,6 +39,7 @@ export const createAuthStore = <TUser>(
 
   const setState = (patch: Partial<AuthState<TUser>>) => {
     state = { ...state, ...patch }
+
     listeners.forEach((listener) => {
       listener()
     })

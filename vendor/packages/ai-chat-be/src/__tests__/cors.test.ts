@@ -86,9 +86,11 @@ describe('buildCorsHeaders', () => {
     vi.stubEnv('ALLOWED_ORIGINS', ALLOWED)
 
     expect(buildCorsHeaders('https://nomadream.ai')).not.toHaveProperty('Access-Control-Expose-Headers')
+
     expect(buildCorsHeaders('https://nomadream.ai', { exposeHeaders: 'x-ai-model' })).toMatchObject({
       'Access-Control-Expose-Headers': 'x-ai-model',
     })
+
     expect(buildCorsHeaders('https://evil.example', { exposeHeaders: 'x-ai-model' })).toEqual({})
   })
 

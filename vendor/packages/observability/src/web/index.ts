@@ -188,6 +188,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
         // read at emit, not init: after an SPA navigation the envelope must carry the page the event happened on
         currentRoute(),
       )
+
       viewSeq += 1
     }
 
@@ -205,6 +206,7 @@ export const initObservability = (config: ObservabilityWebConfig): IObservabilit
 
     const metric: IObservabilityWeb['metric'] = swallowErrors((name, unit, kind, value, dimensions) => {
       if (!sampled) return
+
       enqueue(
         'metrics',
         {

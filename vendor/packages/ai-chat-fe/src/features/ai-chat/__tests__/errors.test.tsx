@@ -294,6 +294,7 @@ describe('errors and observability', () => {
       const text = "The assistant has reached today's limit. Please try again tomorrow."
 
       expect(describeChatFailure(EVENT_FOR_KIND['budget-exhausted'])).toEqual({ kind: 'budget-exhausted', text })
+
       expect(
         describeChatFailure({
           code: 'agent_run_error_event',
@@ -311,10 +312,12 @@ describe('errors and observability', () => {
 
     it('names a chat answering in another tab, and a voice-input failure apart from a failed turn', () => {
       expect(describeChatFailure(EVENT_FOR_KIND['thread-running']).kind).toBe('thread-running')
+
       expect(describeChatFailure(EVENT_FOR_KIND['transcription-failed'])).toEqual({
         kind: 'transcription-failed',
         text: 'Voice input did not work this time. Try again, or type your question.',
       })
+
       expect(
         describeChatFailure({
           code: 'transcription_failed',
@@ -351,6 +354,7 @@ describe('errors and observability', () => {
         info: 'fails-after-handshake',
         run: { kind: 'reply', text: REPLY, delayMs: 11_000 },
       })
+
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const screen = await mount(<AIChat {...NOMADREAM_PRESET} />)
@@ -411,6 +415,7 @@ describe('errors and observability', () => {
           screen.getByText(/\[ai-chat\] runtime_info_fetch_failed: Error: Runtime info request failed with status 404/),
         )
         .toBeVisible()
+
       await sleep(500)
       expect(screen.getByText(/\[CopilotKit\] Error/).query()).toBeNull()
       expect(runtime.requests[0]).toMatchObject({ method: 'GET', path: '/info' })
@@ -444,6 +449,7 @@ describe('errors and observability', () => {
       )
 
       await expect.element(screen.getByText(REPLY)).toBeVisible()
+
       await expect
         .element(screen.getByText(/\[LIFECYCLE\] Run started: .*"agentId":"travelAiAgent"/))
         .toBeInTheDocument()
@@ -544,6 +550,7 @@ describe('errors and observability', () => {
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(1)
       })
+
       await expect
         .element(screen.getByTestId('transcript'))
         .toHaveTextContent(`4 · user,assistant,user,assistant · ${REPLY}`)
@@ -564,9 +571,11 @@ describe('errors and observability', () => {
 
       await expect.element(screen.getByTestId(USER_MESSAGE)).toHaveTextContent('hello')
       await send(screen, 'first traveller')
+
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(1)
       })
+
       expect(infoCount()).toBe(1)
 
       await screen.getByRole('button', { name: 'Switch traveller' }).click()
@@ -574,14 +583,17 @@ describe('errors and observability', () => {
       await expect.element(page.getByTestId('copilot-welcome-screen')).toBeVisible()
       expect(screen.getByTestId(USER_MESSAGE).query()).toBeNull()
       expect(screen.getByTestId(ASSISTANT_MESSAGE).query()).toBeNull()
+
       await vi.waitFor(() => {
         expect(infoCount()).toBe(2)
       })
 
       await send(screen, 'hello again')
+
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(2)
       })
+
       expect(runtime.runs[1]?.body.threadId).toEqual(expect.any(String))
       expect(runtime.runs[1]?.body.threadId).not.toBe(runtime.runs[0]?.body.threadId)
       expect(runtime.runs[1]?.body.messages).toHaveLength(1)

@@ -77,6 +77,7 @@ export const createCollectorListener = (options: CollectorListenerOptions): Requ
       const closing = received > maxDiscardBytes
 
       response.writeHead(statusCode, closing ? { ...headers, ...CONNECTION_CLOSE } : headers)
+
       response.end(body, () => {
         if (closing) {
           request.socket.destroy()
@@ -108,6 +109,7 @@ export const createCollectorListener = (options: CollectorListenerOptions): Requ
       }
 
       settled = true
+
       answer().catch(() => {
         // `collect` never throws; this guards `writeLine` and a socket that died mid-answer.
         if (!response.headersSent) {
@@ -143,6 +145,7 @@ export const createCollectorListener = (options: CollectorListenerOptions): Requ
 
     request.on('data', onData)
     request.on('end', settle)
+
     // An aborted upload has nobody to answer.
     request.on('error', () => {
       settled = true

@@ -71,11 +71,13 @@ describe('human in the loop', () => {
       const messages = runtime.runs[1]?.body.messages ?? []
 
       expect(messages).toContainEqual(expect.objectContaining({ role: 'user', content: TALK_PAST_MESSAGE }))
+
       expect(
         messages.some((message) => {
           return message.role === 'assistant' && message.toolCalls?.[0]?.function.name === HITL_TOOL_CALL.name
         }),
       ).toBe(true)
+
       expect(
         messages.some((message) => {
           return message.role === 'tool'

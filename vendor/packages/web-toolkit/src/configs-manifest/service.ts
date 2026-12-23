@@ -240,6 +240,7 @@ const attachDebugManifestCache = (args: { refetchConfigData: () => void }) => {
   const { refetchConfigData } = args
 
   window._app = window._app || {}
+
   window._app.manifestCache = {
     enable: () => {
       ls.remove(LS_DEBUG_MANIFEST_CACHE_STATUS)

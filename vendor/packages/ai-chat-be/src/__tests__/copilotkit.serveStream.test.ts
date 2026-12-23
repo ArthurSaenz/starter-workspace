@@ -165,9 +165,11 @@ const serve = async (headers: Record<string, string> = { cookie: sessionCookie()
       const out = new PassThrough()
 
       captured.metadata = metadata
+
       out.on('finish', () => {
         traces.order.push('stream-end')
       })
+
       out.on('data', (chunk: Buffer) => {
         captured.writes.push(chunk.toString())
         captured.writeTimes.push(Date.now() - startedAt)
@@ -218,6 +220,7 @@ describe('copilotkit streaming ingress against a stubbed runtime', () => {
         const out = new PassThrough()
 
         metadata = opened
+
         out.on('data', (chunk: Buffer) => {
           writes.push(chunk.toString())
         })
@@ -250,6 +253,7 @@ describe('copilotkit streaming ingress against a stubbed runtime', () => {
           out.once('data', () => {
             out.destroy()
           })
+
           out.resume()
 
           return out
@@ -278,6 +282,7 @@ describe('copilotkit streaming ingress against a stubbed runtime', () => {
     expect(captured.metadata?.statusCode).toBe(200)
     expect(captured.metadata?.headers['x-ai-request-id']).toBe('stream-test')
     expect(captured.writes.length).toBeGreaterThanOrEqual(RUN_FRAMES.length)
+
     expect((captured.writeTimes.at(-1) ?? 0) - (captured.writeTimes[0] ?? 0)).toBeGreaterThanOrEqual(
       (RUN_FRAMES.length - 2) * runtime.delayMs,
     )
@@ -356,9 +361,11 @@ describe('copilotkit streaming ingress against a stubbed runtime', () => {
             // A heartbeat before every frame: the parser must skip SSE comments.
             void writer.write(HEARTBEAT_FRAME + chunk.toString())
           })
+
           out.on('end', () => {
             void writer.close()
           })
+
           resolveHead(metadata)
 
           return out
@@ -456,6 +463,7 @@ describe('langSmith trace flush after the stream', () => {
         },
       },
     ])
+
     await serve()
 
     expect(traces.order).toEqual(['stream-end', 'flush', 'agent-copy-flush'])

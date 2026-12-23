@@ -35,6 +35,7 @@ describe('publishSiteIndexManifest', () => {
       'application/json',
       '--only-show-errors',
     ])
+
     expect(toolkit.invokeLambdas).toHaveBeenCalledWith({
       region: 'eu-west-1',
       blocking: [{ functionName: OPTIONS.aggregatorFunctionName }],
@@ -80,6 +81,7 @@ describe('publishSiteIndexManifest', () => {
     await expect(publishSiteIndexManifest(toolkit, OPTIONS)).rejects.toThrow(
       'SSM parameter /hulyo/s3/site-index/bucket_name has no value',
     )
+
     expect(toolkit.aws).not.toHaveBeenCalled()
     expect(toolkit.invokeLambdas).not.toHaveBeenCalled()
   })

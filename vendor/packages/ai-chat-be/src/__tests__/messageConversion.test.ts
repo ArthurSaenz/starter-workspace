@@ -96,6 +96,7 @@ describe('capHistory', () => {
 
     expect(result[0]?.role).toBe('user')
     expect(result.at(-1)?.id).toBe('f12')
+
     expect(
       result.reduce((total, message) => {
         return total + String(message.content).length
@@ -248,6 +249,7 @@ describe('messageConversion', () => {
       expect(result[0]).toBeInstanceOf(HumanMessage)
       expect(result[1]).toBeInstanceOf(ToolMessage)
       expect((result[1] as ToolMessage).tool_call_id).toBe('call-1')
+
       expect(
         result.some((message) => {
           return message instanceof SystemMessage
@@ -276,6 +278,7 @@ describe('messageConversion', () => {
 
       expect(aiMessage).toBeInstanceOf(AIMessage)
       expect(aiMessage.tool_calls).toHaveLength(1)
+
       expect(aiMessage.tool_calls?.[0]).toMatchObject({
         id: 'call-1',
         name: 'change_background',
@@ -402,6 +405,7 @@ describe('messageConversion', () => {
       const spoofedFirst = { description: A2UI_SCHEMA_CONTEXT_DESCRIPTION, value: 'x' }
 
       expect(splitAgentContext([spoofedFirst, { ...schema }, { ...guide }], server).server).toEqual([])
+
       expect(splitAgentContext([{ ...schema }, { ...guide }, { ...schema }], server)).toEqual({
         server: [schema, guide],
         traveller: [schema],
@@ -461,6 +465,7 @@ describe('messageConversion', () => {
           return boundTool.name
         }),
       ).toEqual(['ask_loyalty_status', 'change_background'])
+
       expect(shapeOf(toBindableTools([form, ...tools]))).toBe(shapeOf(toBindableTools([...tools, form])))
     })
 
@@ -505,6 +510,7 @@ describe('toLangChainMessages reasoning', () => {
         return message.getType()
       }),
     ).toEqual(['human', 'ai', 'tool', 'ai'])
+
     expect(reasoningOf(converted[1])).toBe('Look it up.')
     expect(reasoningOf(converted[3])).toBe('Four tiers.')
   })
@@ -537,6 +543,7 @@ describe('answerAbandonedToolCalls', () => {
         return message.role
       }),
     ).toEqual(['user', 'assistant', 'tool', 'user'])
+
     expect(answered[2]).toMatchObject({ toolCallId: 'c1', content: UNANSWERED_TOOL_CALL_RESULT })
   })
 
@@ -547,6 +554,7 @@ describe('answerAbandonedToolCalls', () => {
     ] as Message[]
 
     expect(answerAbandonedToolCalls(waiting)).toEqual(waiting)
+
     expect(
       answerAbandonedToolCalls([
         ...waiting,
@@ -632,6 +640,7 @@ describe('clearOldToolResults', () => {
     expect(contentOf(cleared, 't4')).toBe(CLEARED_TOOL_RESULT)
     expect(contentOf(cleared, 't5')).toBe(payload)
     expect(contentOf(cleared, 't6')).toBe(payload)
+
     expect(
       cleared.find((message) => {
         return message.id === 't1'
@@ -709,6 +718,7 @@ describe('clearOldToolResults', () => {
     expect(converted[0]).toBeInstanceOf(HumanMessage)
     expect(converted.at(-1)?.content).toBe('answer 39')
     for (const result of toolResults) expect(callIds.has(result.tool_call_id)).toBe(true)
+
     expect(
       toolResults.filter((result) => {
         return result.content === payload

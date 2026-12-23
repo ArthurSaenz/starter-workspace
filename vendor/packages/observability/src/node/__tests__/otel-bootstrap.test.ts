@@ -58,7 +58,9 @@ useLayerExpected()
 
 beforeEach(() => {
   handOverMock.mockClear()
+
   clearOtelSink()
+
   ;(globalThis as Record<symbol, unknown>)[PRE_SINK_DROPPED_KEY] = 0
 })
 
@@ -67,6 +69,7 @@ describe('pre-sink span drops', () => {
     expect(() => {
       closeSpansBeforeSink(2)
     }).not.toThrow()
+
     expect((globalThis as Record<symbol, unknown>)[PRE_SINK_DROPPED_KEY]).toBe(2)
   })
 
@@ -167,6 +170,7 @@ describe('span budget in the lazy processor', () => {
     expect(() => {
       processor.onEnd(hostileSpan as never)
     }).not.toThrow()
+
     expect(sink.buffer.push).toHaveBeenCalledTimes(2)
   })
 })
@@ -242,9 +246,11 @@ describe('span budget through the real buffer and handover', () => {
     })
 
     expect(spans).toHaveLength(BUDGET + SLOW_SPANS + ERROR_SPANS + HTTP_SPANS + 1)
+
     expect(metricValue('observability.otel.span_dropped', 'budget')).toEqual([
       MONGO_SPANS - SLOW_SPANS - ERROR_SPANS - BUDGET,
     ])
+
     expect(
       handedOverRecords().some((record) => {
         return record.name === 'observability.buffer.dropped'

@@ -255,6 +255,7 @@ export const mapAndRedact = (
         ...(error ? { error: redactErrorDetails(error as LogErrorDetails) } : {}),
         ...serviceVersionFold,
       })
+
       continue
     }
 
@@ -296,6 +297,7 @@ export const mapAndRedact = (
           : {}),
         ...serviceVersionFold,
       })
+
       continue
     }
 
@@ -345,6 +347,7 @@ export const mapAndRedact = (
         // Spread `base` LAST so a caller cannot override the server-stamped envelope.
         ...base,
       } as InteractionRecord)
+
       continue
     }
 

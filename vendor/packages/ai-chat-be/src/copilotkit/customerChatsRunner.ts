@@ -399,6 +399,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
           const claimSettled = settleSummaryClaim('error')
 
           trackBackgroundWrite(claimSettled)
+
           void claimSettled.then(() => {
             events.error(error)
           })
@@ -526,6 +527,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
           threadId: request.threadId,
           code: refusal.code,
         })
+
         refuse(refusal.code, refusal.message)
 
         return false
@@ -543,6 +545,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
         this.logger.warn('run refused: the thread is already answering on another container', {
           threadId: request.threadId,
         })
+
         endEarly({ type: EventType.RUN_ERROR, message: THREAD_RUNNING_MESSAGE, code: THREAD_RUNNING } as BaseEvent)
 
         return
@@ -559,6 +562,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
           threadId: request.threadId,
           reason: trustedRun.notKept,
         })
+
         refuse(CONVERSATION_NOT_KEPT, CONVERSATION_NOT_KEPT_MESSAGE)
 
         return
@@ -983,6 +987,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
         threadId,
         ...failureOf(error),
       })
+
       this.markSummaryFailed(failureKey, throughTurn)
 
       return undefined
@@ -1116,6 +1121,7 @@ export class CustomerChatsRunner extends InMemoryAgentRunner {
           kept: kept.messages.length,
           sent: messages.length,
         })
+
         this.markUnkept(owner, threadId)
 
         return 'not_kept'

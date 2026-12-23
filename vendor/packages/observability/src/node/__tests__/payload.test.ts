@@ -110,6 +110,7 @@ describe('redactPayload — shape (AC1)', () => {
       url: 'https://api.example.com/v1/search',
       headers: { accept: 'json' },
     })
+
     expect(JSON.parse(response)).toEqual({ status: 200, body: { ok: true } })
   })
 
@@ -317,6 +318,7 @@ describe('redactPayload — column guard (AC6)', () => {
 
     expect(values).toHaveLength(entryCount)
     expect(dropped.length).toBeGreaterThan(0)
+
     expect(
       walked.reduce((sum, value) => {
         return sum + escapedBytes(value)

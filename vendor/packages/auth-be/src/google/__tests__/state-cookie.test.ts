@@ -70,6 +70,7 @@ describe('state cookie', () => {
           `^__Secure-google_oauth=[\\w-]+\\.[\\w-]+\\.[\\w-]+; HttpOnly; Secure; SameSite=Lax; Path=${path}; Max-Age=600$`,
         ),
       )
+
       expect(auth.google!.clearStateCookie()).toBe(
         `__Secure-google_oauth=; HttpOnly; Secure; SameSite=Lax; Path=${path}; Max-Age=0`,
       )

@@ -138,6 +138,7 @@ describe('createSiteIndexHandler', () => {
       producers: { client: 1, seo: 1, special: 1 },
       invalidationId: 'I123',
     })
+
     expect(bucket.objects.get('public/sitemap.xml')).toContain('https://www.hulyo.co.il/special/christmas-markets/')
     expect(bucket.objects.get('public/llms.txt')).toContain('## Shows')
     expect(bucket.objects.get('public/robots.txt')).toContain('Sitemap: https://www.hulyo.co.il/sitemap.xml')
@@ -323,10 +324,12 @@ describe('createSiteIndexHandler', () => {
 
     expect(error).toBeInstanceOf(SiteIndexError)
     expect((error as SiteIndexError).message).toContain('Wrote 2 of 3 objects')
+
     expect((error as SiteIndexError).issues).toEqual([
       'public/robots.txt: Error: SlowDown',
       'CloudFront invalidation of E1 for /sitemap.xml, /llms.txt failed: Error: TooManyInvalidationsInProgress',
     ])
+
     expect(((error as Error).cause as Error).message).toBe('SlowDown')
   })
 

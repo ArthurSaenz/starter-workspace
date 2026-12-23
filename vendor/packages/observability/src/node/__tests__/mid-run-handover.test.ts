@@ -48,6 +48,7 @@ beforeEach(() => {
   // thousands of CloudWatch lines per case are noise here; the lake copy is what is asserted
   vi.spyOn(process.stdout, 'write').mockReturnValue(true)
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })

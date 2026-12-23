@@ -108,6 +108,7 @@ describe('suggestions', () => {
 
       await expect.element(screen.getByText(REPLY)).toBeVisible()
       expect(screen.getByTestId(PILL).elements()).toHaveLength(0)
+
       expect(
         runtime.requests.map((request) => {
           return request.path
@@ -138,7 +139,9 @@ describe('suggestions', () => {
       await vi.waitFor(() => {
         expect(runtime.suggests).toHaveLength(1)
       })
+
       expect(runtime.suggests[0]?.url).toContain('/agent/travelAiAgent/suggest')
+
       expect(runtime.suggests[0]?.body.forwardedProps).toMatchObject({
         toolChoice: { function: { name: 'copilotkitSuggest' } },
       })
@@ -151,10 +154,12 @@ describe('suggestions', () => {
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(2)
       })
+
       expect(runtime.runs[1]?.body.messages?.at(-1)).toMatchObject({
         role: 'user',
         content: DEFAULT_GENERATED_SUGGESTIONS[1]!.message,
       })
+
       expect(screen.getByTestId('ai-chat-error').query()).toBeNull()
       expect(runtime.denied).toEqual([])
     })
@@ -273,6 +278,7 @@ describe('suggestions', () => {
       await vi.waitFor(() => {
         expect(screen.getByTestId('story-pill').elements()).toHaveLength(3)
       })
+
       expect(screen.getByTestId(PILL).elements()).toHaveLength(0)
       await expect.element(screen.getByTestId('story-pill').first()).toHaveTextContent(`★ ${LONG_STAY.title}`)
       expect(screen.getByTestId('story-pill').first().element()).toHaveClass('font-bold')

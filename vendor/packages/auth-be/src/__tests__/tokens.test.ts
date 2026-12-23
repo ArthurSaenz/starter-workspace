@@ -35,6 +35,7 @@ describe('verifying tokens', () => {
       roles: ['admin'],
       authMethod: 'magic',
     })
+
     expect(verifyRefreshToken(refresh.token, REFRESH_SECRET, IDENTITY)).toEqual({ sub: 'u1', jti: 'j1' })
   })
 
@@ -51,6 +52,7 @@ describe('verifying tokens', () => {
       jti: 'j1',
       authMethod: 'google',
     })
+
     expect(verifyRefreshToken(unknown, REFRESH_SECRET, IDENTITY)).not.toHaveProperty('authMethod')
   })
 
@@ -118,6 +120,7 @@ describe('verifying tokens', () => {
     expect(() => {
       return verifyRefreshToken('garbage', REFRESH_SECRET, IDENTITY, createError)
     }).toThrow('host')
+
     expect(() => {
       return verifyRefreshToken('garbage', REFRESH_SECRET, IDENTITY)
     }).toThrow(AuthError)
@@ -138,9 +141,11 @@ describe('raw tokens and secrets', () => {
     expect(() => {
       return assertSecret('jwt.accessSecret', undefined)
     }).toThrow('auth: jwt.accessSecret must be at least 32 chars')
+
     expect(() => {
       return assertSecret('jwt.accessSecret', 'short')
     }).toThrow()
+
     expect(() => {
       return assertSecret('jwt.accessSecret', ACCESS_SECRET)
     }).not.toThrow()

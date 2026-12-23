@@ -147,6 +147,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
     ctx?.logger?.warn('Refresh token reuse detected; revoking every session of the user', {
       data: { userId: session.userId },
     })
+
     await sessions.revokeAllForUser(session.userId, ctx)
 
     throw invalidSession()
@@ -199,6 +200,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
       ctx?.logger?.warn('Refresh by a user who may no longer sign in; revoking every session', {
         data: { userId: String(user.id) },
       })
+
       await sessions.revokeAllForUser(String(user.id), ctx)
 
       throw fail(deps.notInvitedMessage, 'NOT_INVITED', 403)

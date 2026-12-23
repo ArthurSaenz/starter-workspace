@@ -42,6 +42,7 @@ describe('refreshSession', () => {
     expect(second).toEqual({ accessToken: expect.any(String), accessCookie: expect.stringMatching(/^access_token=/) })
     expect(jwt.verify(second.accessToken, ACCESS_SECRET, IDENTITY)).toMatchObject({ sub: 'u1' })
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
+
     expect(
       fakes.sessions.filter((session) => {
         return !session.revokedAt
@@ -141,6 +142,7 @@ describe('refreshSession', () => {
         return outcome.status
       }),
     ).toEqual(['fulfilled', 'rejected'])
+
     expect(fakes.sessionStore.findSuccessor).not.toHaveBeenCalled()
   })
 
@@ -166,6 +168,7 @@ describe('refreshSession', () => {
 
     await expectAuthError(auth.refreshSession({ refreshToken: result.refreshToken }), 'INVALID_REFRESH_TOKEN', 401)
     expect(fakes.sessionStore.revokeAllForUser).toHaveBeenCalledWith('u1', undefined)
+
     expect(
       fakes.sessions.every((session) => {
         return Boolean(session.revokedAt)
@@ -186,6 +189,7 @@ describe('refreshSession', () => {
       'INVALID_REFRESH_TOKEN',
       401,
     )
+
     expect(fakes.sessions[1]!.revokedAt).toBeNull()
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
     expect(logger.warn).toHaveBeenCalledWith('Refresh with a revoked, never-rotated token', { data: { userId: 'u1' } })
@@ -204,6 +208,7 @@ describe('refreshSession', () => {
       'INVALID_REFRESH_TOKEN',
       401,
     )
+
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
     expect(logger.warn).toHaveBeenCalledWith('Refresh with a revoked, never-rotated token', { data: { userId: 'u1' } })
   })
@@ -221,8 +226,10 @@ describe('refreshSession', () => {
       'INVALID_REFRESH_TOKEN',
       401,
     )
+
     expect(fakes.sessionStore.rotate).not.toHaveBeenCalled()
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
+
     expect(logger.error).toHaveBeenCalledWith('Refresh token subject does not match its session row', {
       data: { sessionId: '2' },
     })
@@ -255,7 +262,9 @@ describe('refreshSession', () => {
       'INVALID_REFRESH_TOKEN',
       401,
     )
+
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
+
     expect(logger.error).toHaveBeenCalledWith('Refresh token subject does not match its session row', {
       data: { sessionId: '1', successorSessionId: '3' },
     })
@@ -299,6 +308,7 @@ describe('refreshSession', () => {
       'INVALID_REFRESH_TOKEN',
       401,
     )
+
     expect(logger.warn).toHaveBeenCalledWith('Concurrent refresh lost the rotation race; failing this request only', {
       data: { userId: 'u1' },
     })
@@ -394,9 +404,11 @@ describe('session reads', () => {
 
     expect(auth.requireUser({ Cookie: `x=1; access_token=${result.accessToken}` }).sub).toBe('u1')
     expect(auth.requireUser({ authorization: `Bearer ${result.accessToken}` }).sub).toBe('u1')
+
     expect(() => {
       return auth.requireUser({})
     }).toThrow(AuthError)
+
     expect(() => {
       return auth.requireUser({ cookie: 'access_token=forged' })
     }).toThrow('Invalid access token')
@@ -436,6 +448,7 @@ describe('session reads', () => {
 
     await expectAuthError(read(first.auth, { cookie: `access_token=${first.result.accessToken}` }), 'NOT_INVITED', 403)
     expect(fakes.sessions).toHaveLength(2)
+
     expect(
       fakes.sessions.every((session) => {
         return session.revokedAt
@@ -460,10 +473,12 @@ describe('session reads', () => {
       'NOT_INVITED',
       403,
     )
+
     expect(logger.warn).toHaveBeenCalledWith(
       'Authenticated request by a user who may no longer sign in; revoking every session',
       { data: { userId: 'u1' } },
     )
+
     expect(logger.error).toHaveBeenCalledWith('Failed to revoke the sessions of a user who may no longer sign in', {
       data: { name: 'Error' },
     })
@@ -479,9 +494,11 @@ describe('session reads', () => {
     fakes.sessionStore.revokeByTokenHash.mockRejectedValueOnce(new Error('db down'))
     await expect(auth.logout(result.refreshToken)).resolves.toBeUndefined()
     fakes.sessionStore.revokeByTokenHash.mockRejectedValueOnce(undefined)
+
     await expect(
       auth.logout(result.refreshToken, { logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }),
     ).resolves.toBeUndefined()
+
     await expect(auth.logout(null)).resolves.toBeUndefined()
   })
 
@@ -495,6 +512,7 @@ describe('session reads', () => {
     expect(result.refreshCookie).toMatch(/^rid=.+; Path=\/auth;/)
     expect(auth.extractRefreshToken({ cookie: `rid=${result.refreshToken}` })).toBe(result.refreshToken)
     expect(auth.extractAccessToken({ cookie: `sid=${result.accessToken}` })).toBe(result.accessToken)
+
     expect(auth.clearCookies()).toEqual([
       'sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
       'rid=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0',

@@ -45,6 +45,7 @@ describe('createAuthHandlers', () => {
       id: 'u1',
       email: 'ada@example.com',
     })
+
     expect((await handlers.refresh({ headers: { cookie } })).statusCode).toBe(200)
     expect((await handlers.logout({ headers: { cookie } })).statusCode).toBe(204)
   })
@@ -60,6 +61,7 @@ describe('createAuthHandlers', () => {
     expect(JSON.parse(me.body)).toEqual({ type: 'UNAUTHENTICATED', message: 'Missing access token' })
     expect(me.multiValueHeaders).toBeUndefined()
     expect(refresh.statusCode).toBe(401)
+
     expect(refresh.multiValueHeaders!['Set-Cookie']).toEqual([
       'access_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
       'refresh_token=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=0',

@@ -34,6 +34,7 @@ describe('the quota deadline', () => {
     await vi.advanceTimersByTimeAsync(GATE_DEADLINE_MS)
 
     expect(await pending).toBe('unavailable')
+
     await vi.waitFor(() => {
       expect(dropConnections).toHaveBeenCalledTimes(1)
     })
@@ -50,6 +51,7 @@ describe('the quota deadline', () => {
     expect(await counted).toBe('unavailable')
 
     vi.useRealTimers()
+
     await new Promise((resolve) => {
       setTimeout(resolve, 50)
     })

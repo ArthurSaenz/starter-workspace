@@ -112,6 +112,7 @@ describe('searchFilter', () => {
             debounceMs: 100,
             onChange: (next) => {
               onChange(next)
+
               setTimeout(() => {
                 setValue(next)
               }, 60)
@@ -125,6 +126,7 @@ describe('searchFilter', () => {
     const input = screen.getByRole('textbox')
 
     await input.fill('ab')
+
     await expect
       .poll(() => {
         return onChange.mock.calls.length

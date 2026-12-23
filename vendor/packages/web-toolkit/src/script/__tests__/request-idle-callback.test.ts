@@ -22,6 +22,7 @@ describe('requestIdleCallback fallback', () => {
     const cancelled = vi.fn()
 
     fallback.cancelIdleCallback(fallback.requestIdleCallback(cancelled))
+
     await new Promise((resolve) => {
       setTimeout(resolve, 20)
     })

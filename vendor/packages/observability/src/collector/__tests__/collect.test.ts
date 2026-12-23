@@ -466,16 +466,19 @@ describe('createCollector — accepts what the web SDK sends', () => {
 
   beforeEach(() => {
     beacons.length = 0
+
     vi.stubGlobal('window', {
       addEventListener: () => {},
       removeEventListener: () => {},
       location: { href: 'https://example.com/flights?token=secret' },
     })
+
     vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {}, visibilityState: 'visible' })
     // web-vitals listens on the global scope (`self`), not on `window`; without it init degrades to inert
     vi.stubGlobal('addEventListener', () => {})
     vi.stubGlobal('removeEventListener', () => {})
     vi.stubGlobal('self', globalThis)
+
     vi.stubGlobal('navigator', {
       sendBeacon: (_url: string, blob: Blob) => {
         beacons.push(blob)
@@ -509,6 +512,7 @@ describe('createCollector — accepts what the web SDK sends', () => {
 
     expect(response.statusCode).toBe(202)
     expect(parseResult(response)).toEqual({ accepted: 3, rejected: 0 })
+
     expect(
       delivered.filter((record) => {
         return record.signal === 'interactions'

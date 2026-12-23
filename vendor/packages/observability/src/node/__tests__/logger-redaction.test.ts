@@ -59,6 +59,7 @@ describe('lake context = SDK keys + data + severity', () => {
     expect(record?.context).toEqual({
       data: { passengerName: '[denied]', dealId: 'D-1', awsRequestId: 'req-123', durationMs: 12, stray: 'kept' },
     })
+
     expect(SDK_CONTEXT_KEYS).not.toContain('data')
   })
 
@@ -75,6 +76,7 @@ describe('lake context = SDK keys + data + severity', () => {
     expect(record?.context).toEqual({
       data: { passengerName: '[denied]', passportNumber: '[denied]', dealId: 'D-1' },
     })
+
     expect(JSON.stringify(record)).not.toContain('John Smith')
     expect(JSON.stringify(record)).not.toContain('X1234567')
   })

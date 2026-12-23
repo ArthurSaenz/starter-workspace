@@ -215,6 +215,7 @@ describe('httpClient.fetch', () => {
       message: 'Network error: Failed to fetch',
       cause: failure,
     })
+
     await expect(client.fetch('/a')).rejects.toMatchObject({ message: 'Network error: waf blocked' })
   })
 

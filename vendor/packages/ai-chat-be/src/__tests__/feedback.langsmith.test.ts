@@ -60,6 +60,7 @@ describe('feedback to LangSmith', () => {
     vi.stubEnv('LANGSMITH_TRACING', 'true')
 
     expect(await vote({ messageId: 'a1', rating: 'down', reason: 'Wrong city' })).toBe('stored')
+
     expect(langsmith.createFeedback).toHaveBeenCalledWith(TRACE, LANGSMITH_FEEDBACK_KEY, {
       score: 0,
       comment: 'Wrong city',

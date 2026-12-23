@@ -23,6 +23,7 @@ vi.mock('../local-transport.js', () => {
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })
@@ -281,6 +282,7 @@ describe('span drop reporting', () => {
     const records = dropRecordsIn(0)
 
     expect(records).toHaveLength(EXPECTED_DROP_RECORDS)
+
     expect(recordNamed(records, 'observability.otel.span_dropped', 'budget')).toEqual(
       expect.objectContaining({
         value: [2],
@@ -290,6 +292,7 @@ describe('span drop reporting', () => {
         dimensions: { reason: 'budget', span: 'mongodb.find' },
       }),
     )
+
     expect(recordNamed(records, 'observability.otel.span_dropped_duration', 'budget')).toEqual(
       expect.objectContaining({
         value: [12],
@@ -298,6 +301,7 @@ describe('span drop reporting', () => {
         dimensions: { reason: 'budget', span: 'mongodb.find' },
       }),
     )
+
     expect(recordNamed(records, 'observability.otel.span_dropped_max_duration', 'slow_cap')).toEqual(
       expect.objectContaining({
         value: [1200],

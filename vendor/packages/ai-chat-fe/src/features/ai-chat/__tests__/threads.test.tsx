@@ -219,11 +219,13 @@ describe('threads', () => {
       await send(screen, 'and in Chiang Mai?')
       await waitForRuns(runtime, 1)
       expect(runtime.runs[0]?.body.threadId).toBe(RESTORED_THREAD_ID)
+
       expect(
         runtime.runs[0]?.body.messages?.map((message) => {
           return message.content
         }),
       ).toEqual([KEPT_QUESTION, KEPT_ANSWER, 'and in Chiang Mai?'])
+
       await expect.element(screen.getByText(REPLY)).toBeVisible()
       expect(runtime.denied).toEqual([])
     })
@@ -259,6 +261,7 @@ describe('threads', () => {
       await vi.waitFor(() => {
         expect(connectedThreads(runtime)).toEqual([RESTORED_THREAD_ID])
       })
+
       // A restored thread is never empty as far as the view knows, so the welcome screen is skipped.
       expect(screen.getByTestId(WELCOME_SCREEN).query()).toBeNull()
       expect(screen.getByTestId(USER_MESSAGE).query()).toBeNull()

@@ -27,6 +27,7 @@ describe('resolveAiChat — agent binding and provider defaults', () => {
 
   it('defaults credentials to same-origin and the inspector to off, and lets props override both', () => {
     expect(resolveAiChat(BASE).provider).toMatchObject({ credentials: 'same-origin', enableInspector: false })
+
     expect(
       resolveAiChat({ ...BASE, provider: { credentials: 'include', enableInspector: true } }).provider,
     ).toMatchObject({ credentials: 'include', enableInspector: true })
@@ -174,6 +175,7 @@ describe('resolveAiChat — features', () => {
     expect(resolveAiChat({ ...BASE, features: { disclaimer: 'Mind the gap' } }).chat.labels?.chatDisclaimerText).toBe(
       'Mind the gap',
     )
+
     expect(resolveAiChat({ ...BASE, features: { disclaimer: Disclaimer } }).chat.input).toEqual({
       disclaimer: Disclaimer,
     })
@@ -217,11 +219,13 @@ describe('resolveAiChat — features', () => {
       available: 'before-first-message',
       consumerAgentId: 'travelAiAgent',
     })
+
     expect(resolveAiChat({ ...BASE, features: { suggestions: { items, available: 'always' } } }).suggestions).toEqual({
       suggestions: items,
       available: 'always',
       consumerAgentId: 'travelAiAgent',
     })
+
     expect(resolveAiChat(BASE).suggestions).toBeNull()
   })
 
@@ -244,14 +248,17 @@ describe('resolveAiChat — features', () => {
     expect(resolveAiChat(BASE).chat.messageView).toEqual({
       assistantMessage: { markdownRenderer: SafeMarkdownRenderer },
     })
+
     expect(
       resolveAiChat({ ...BASE, chat: { messageView: { assistantMessage: { markdownRenderer: Plain } } } }).chat
         .messageView,
     ).toEqual({ assistantMessage: { markdownRenderer: Plain } })
+
     expect(resolveAiChat({ ...BASE, chat: { messageView: 'my-view' } }).chat.messageView).toEqual({
       className: 'my-view',
       assistantMessage: { markdownRenderer: SafeMarkdownRenderer },
     })
+
     expect(resolveAiChat({ ...BASE, chat: { messageView: WholeView } }).chat.messageView).toBe(WholeView)
   })
 
@@ -264,6 +271,7 @@ describe('resolveAiChat — features', () => {
     expect(resolveAiChat({ ...BASE, features: { errorLine: true } }).errorLine).toEqual({})
     expect(resolveAiChat({ ...BASE, features: { errorLine: false } }).errorLine).toBeNull()
     expect(resolveAiChat({ ...BASE, features: { errorLine: Line } }).errorLine).toEqual({ component: Line })
+
     expect(resolveAiChat({ ...BASE, features: { errorLine: { text: { offline: 'Down.' } } } }).errorLine).toEqual({
       text: { offline: 'Down.' },
     })
@@ -277,13 +285,16 @@ describe('resolveAiChat — features', () => {
     const failureText = { offline: 'Acme is down.', unavailable: 'Acme is unavailable.' }
 
     expect(resolveAiChat({ ...BASE, failureText }).errorLine).toEqual({ text: failureText })
+
     expect(resolveAiChat({ ...BASE, failureText, features: { errorLine: Line } }).errorLine).toEqual({
       component: Line,
       text: failureText,
     })
+
     expect(
       resolveAiChat({ ...BASE, failureText, features: { errorLine: { text: { offline: 'Down.' } } } }).errorLine,
     ).toEqual({ text: { offline: 'Down.', unavailable: 'Acme is unavailable.' } })
+
     expect(resolveAiChat({ ...BASE, failureText, features: { errorLine: false } }).errorLine).toBeNull()
     expect(resolveAiChat(BASE, { ...BASE, failureText }).errorLine).toEqual({ text: failureText })
   })
@@ -291,6 +302,7 @@ describe('resolveAiChat — features', () => {
   it('trustedHosts defaults to none and comes from the props, else the preset', () => {
     expect(resolveAiChat(BASE).trustedHosts).toEqual([])
     expect(resolveAiChat(BASE, { ...BASE, trustedHosts: ['acme.example'] }).trustedHosts).toEqual(['acme.example'])
+
     expect(
       resolveAiChat({ ...BASE, trustedHosts: ['own.example'] }, { ...BASE, trustedHosts: ['acme.example'] })
         .trustedHosts,
@@ -302,6 +314,7 @@ describe('resolveAiChat — features', () => {
 
     expect(resolved.surface).toEqual({ kind: 'inline' })
     expect(resolved.context).toEqual([])
+
     expect(resolveAiChat({ ...BASE, surface: { kind: 'popup', defaultOpen: true } }).surface).toEqual({
       kind: 'popup',
       defaultOpen: true,
@@ -351,6 +364,7 @@ describe('nOMADREAM_PRESET', () => {
       credentials: 'same-origin',
       enableInspector: false,
     })
+
     expect(resolved.chat.input).toEqual({ disclaimer: NoDisclaimer })
     expect(resolved.chat.labels?.chatDisclaimerText).toBeUndefined()
     expect(resolved.chat.labels?.chatInputPlaceholder).toBe('Ask anything…')

@@ -127,6 +127,7 @@ const validateMetric = (record: StoredRecord): string[] => {
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })
@@ -142,6 +143,7 @@ describe('sDK-emitted record envelope', () => {
     const wrapped = withObservability(obs)(async () => {
       obs.logger.appendKeys({ traceId: obs.tracer.getRootTraceId(), requestId: 'req-1', method: 'createOrder' })
       obs.logger.info('Order created', { data: { orderId: 'ord_123' } })
+
       obs.metrics.addMetric('successfulBooking', METRIC_UNIT.Count, METRIC_KIND.Counter, 1, {
         dimensions: { region: 'eu-west-1', dealType: 'RoundTrip' },
         metadata: { orderId: 'ord_123' },

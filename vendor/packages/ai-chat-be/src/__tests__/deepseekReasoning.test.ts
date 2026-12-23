@@ -56,6 +56,7 @@ describe('deepSeek reasoning replay', () => {
       method: 'POST',
       body: JSON.stringify({ messages: [{ role: 'assistant', content: 'a' }] }),
     })
+
     await replayingFetch('https://api.deepseek.com/models', { method: 'GET' })
 
     const sentBody = String(baseFetch.mock.calls[0]?.[1]?.body)

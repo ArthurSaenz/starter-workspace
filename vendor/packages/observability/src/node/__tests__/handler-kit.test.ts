@@ -106,6 +106,7 @@ describe('createHandlerKit', () => {
     spies.info.mockImplementation((...args) => {
       order.push(String(args[0]))
     })
+
     spies.flush.mockImplementation(async () => {
       order.push('flush')
     })
@@ -115,10 +116,12 @@ describe('createHandlerKit', () => {
     expect(result).toEqual({ statusCode: 200, body: 'ok' })
     expect(fn).toHaveBeenCalledWith({ a: 1 }, LAMBDA_CONTEXT)
     expect(spies.appendKeys).toHaveBeenCalledWith({ awsRequestId: REQUEST_ID })
+
     expect(spies.info.mock.calls).toEqual([
       ['Request start', { data: { awsRequestId: REQUEST_ID } }],
       REQUEST_END_LINE('returned', 200),
     ])
+
     expect(order).toEqual(['Request start', 'fn', 'Request end', 'flush'])
     expect(spies.error).not.toHaveBeenCalled()
   })
@@ -190,6 +193,7 @@ describe('createHandlerKit', () => {
 
     expect(result).toBe(500)
     expect(mapError).toHaveBeenCalledWith(thrown)
+
     expect(errorSpy).toHaveBeenCalledWith('Lambda error', {
       error: thrown,
       httpErrorCode: 500,
@@ -317,10 +321,12 @@ describe('createHandlerKit', () => {
     ).rejects.toBe(boom)
 
     expect(spies.appendKeys).toHaveBeenCalledWith({ awsRequestId: REQUEST_ID })
+
     expect(spies.info.mock.calls).toEqual([
       ['Request start', { data: { awsRequestId: REQUEST_ID } }],
       REQUEST_END_LINE('thrown'),
     ])
+
     expect(spies.error).not.toHaveBeenCalled()
     expect(spies.flush).toHaveBeenCalledTimes(1)
   })
@@ -506,6 +512,7 @@ describe('the kit `Lambda error` line', () => {
       type: NOT_FOUND_BODY.type,
       message: NOT_FOUND_BODY.message,
     })
+
     expect(rawLines.map(withoutTimestamp)).toEqual(apiLines.map(withoutTimestamp))
   })
 
@@ -521,6 +528,7 @@ describe('the kit `Lambda error` line', () => {
       errorType: NOT_FOUND_BODY.type,
       errorMessage: NOT_FOUND_BODY.message,
     })
+
     expect(record?.error).toMatchObject({ name: 'Error', message: 'boom' })
     expect(JSON.stringify(record)).not.toContain('retErr')
   })

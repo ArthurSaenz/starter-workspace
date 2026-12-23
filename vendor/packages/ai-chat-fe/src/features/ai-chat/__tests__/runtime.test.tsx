@@ -58,9 +58,11 @@ describe('runtime and auth', () => {
       await expect.element(screen.getByText(SUGGESTION_REPLY)).toBeVisible()
 
       await send(screen, 'and the second question')
+
       await vi.waitFor(() => {
         expect(runtime.runs).toHaveLength(2)
       })
+
       expect(pathOf(runtime.runs[0]?.url)).toBe(RUN_PATH)
       expect(pathOf(runtime.runs[1]?.url)).toBe(RUN_PATH)
     })
@@ -79,6 +81,7 @@ describe('runtime and auth', () => {
           return request.path
         }),
       ).toContain('/info')
+
       for (const request of runtime.requests) expect(request.credentials, request.path).toBe('same-origin')
     })
   })
@@ -115,6 +118,7 @@ describe('runtime and auth', () => {
           return request.path
         }),
       ).toContain('/info')
+
       for (const request of runtime.requests) expect(request.headers[TRACE_HEADER], request.path).toBe(TRACE_VALUE)
     })
   })
@@ -129,6 +133,7 @@ describe('runtime and auth', () => {
       await vi.waitFor(() => {
         expect(runtime.requests[0]).toMatchObject({ method: 'GET', path: '/info' })
       })
+
       await expect.element(screen.getByText(/NomaDream assistant/)).toBeVisible()
       await expect.element(screen.getByRole('textbox')).toBeEnabled()
       expect(runtime.runs).toHaveLength(0)
@@ -157,12 +162,14 @@ describe('runtime and auth', () => {
         expect(bubble).toHaveTextContent('Bangkok for')
         expect(bubble).not.toHaveTextContent('long-stay rate.')
       })
+
       await vi.waitFor(
         () => {
           expect(screen.getByTestId('copilot-assistant-message').element()).toHaveTextContent(WORDS.join('').trim())
         },
         { timeout: WORDS.length * GAP_MS + 3000 },
       )
+
       expect(runtime.runs).toHaveLength(1)
     })
   })

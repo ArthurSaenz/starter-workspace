@@ -92,6 +92,7 @@ describe('scrubTraceValues', () => {
 
     expect(serialized).not.toContain('arthur@')
     expect(serialized).not.toContain('7946')
+
     expect(scrubbed).toMatchObject({
       messages: [
         [
@@ -147,6 +148,7 @@ describe('maskTraceContent', () => {
     expect(await client.processInputs({ input: MEMORY })).toEqual({
       input: 'Traveller is allergic to peanuts; reach me at [email] or [phone]',
     })
+
     expect(await client.processOutputs({ output: 'Booked', tokens: 3 })).toEqual({ output: 'Booked', tokens: 3 })
   })
 

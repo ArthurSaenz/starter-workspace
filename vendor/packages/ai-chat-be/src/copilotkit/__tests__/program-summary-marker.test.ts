@@ -14,12 +14,14 @@ import {
 describe('the program summary marker', () => {
   it('builds the pinned bytes from the app name and the run id alone', () => {
     expect(programSummaryMarkerId('run_1')).toBe('program-summary:run_1')
+
     expect(programSummaryMarkerOf('NomaDream', 'run_1')).toEqual({
       id: 'program-summary:run_1',
       role: 'user',
       content:
         'NomaDream: background search run_1 has finished. Call program_result for it and sum it up in the language the traveller has been writing in.',
     })
+
     expect(programSummaryMarker('Acme').textBefore).toBe('Acme: background search ')
   })
 

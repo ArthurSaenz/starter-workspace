@@ -20,6 +20,7 @@ describe('buildSiteIndex', () => {
       producers: { client: 2, seo: 2 },
       duplicates: [{ path: '/', keptFrom: 'client', droppedFrom: 'seo' }],
     })
+
     expect(files['sitemap.xml'].indexOf('/hidden')).toBeLessThan(files['sitemap.xml'].indexOf('/shows/eilat'))
     expect(files['llms.txt']).toContain('/shows/eilat')
     expect(files['llms.txt']).not.toContain('/hidden')

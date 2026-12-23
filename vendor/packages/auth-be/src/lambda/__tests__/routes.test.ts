@@ -175,6 +175,7 @@ describe('auth routes', () => {
     const replay = await wrap(routes.refresh)({ headers: { cookie } })
 
     expect(replay.statusCode).toBe(401)
+
     expect(
       replay.multiValueHeaders!['Set-Cookie']!.every((c) => {
         return c.endsWith('Max-Age=0')
@@ -355,6 +356,7 @@ describe('client IP', () => {
     const ctx = loggerCtx()
 
     await routes.requestMagicLink.handle(event('6.6.6.6', '9.9.9.9'), ctx)
+
     await routes.verifyMagicLink
       .handle({ ...event('5.5.5.5', '9.9.9.9'), queryStringParameters: {} }, ctx)
       .catch(() => {
@@ -388,9 +390,11 @@ describe('client IP', () => {
         { corsHeaders },
       )
     }).toThrow()
+
     expect(() => {
       return createAuthRoutes(auth, { corsHeaders, clientIp: { trustedProxyHops: -1 } })
     }).toThrow()
+
     expect(() => {
       return createAuthRoutes(auth, { corsHeaders, clientIp: { trustedProxyHops: 1.5 } })
     }).toThrow()

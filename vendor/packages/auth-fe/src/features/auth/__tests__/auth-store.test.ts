@@ -63,11 +63,13 @@ describe('submitEmail', () => {
     const result = await store.submitEmail({ email: '  User@Example.com ' })
 
     expect(result).toEqual({ ok: true, email: 'user@example.com' })
+
     expect(store.getState()).toMatchObject({
       sentToEmail: 'user@example.com',
       requestError: null,
       requestLoading: false,
     })
+
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ email: 'user@example.com' })
   })
 
@@ -83,6 +85,7 @@ describe('submitEmail', () => {
     const result = await store.submitEmail({ email: 'a@b.com' })
 
     expect(result.ok).toBe(false)
+
     expect(store.getState()).toMatchObject({
       requestError: DEFAULT_REQUEST_ERROR_TEXT,
       sentToEmail: null,
@@ -510,6 +513,7 @@ describe('logout', () => {
 
     expect(await pending).toBeNull()
     await loggedOut
+
     expect(store.getState()).toEqual({
       status: 'unauthenticated',
       user: null,
@@ -566,10 +570,12 @@ describe('logout', () => {
     const verifying = store.verify('good')
 
     verified.resolve({ ok: true })
+
     // A macrotask drains every microtask, so verify is parked on the in-flight /me when logout lands.
     await new Promise((resolve) => {
       setTimeout(resolve)
     })
+
     await store.logout()
     staleMe.resolve(OTHER_USER)
 
@@ -613,11 +619,13 @@ describe('logout', () => {
 
     expect(await second).toEqual(USER)
     expect(me).toHaveBeenCalledTimes(2)
+
     expect(
       seen.slice(0, -1).every((state) => {
         return state.isSessionLoading
       }),
     ).toBe(true)
+
     expect(store.getState()).toMatchObject({ status: 'authenticated', user: USER, isSessionLoading: false })
   })
 })

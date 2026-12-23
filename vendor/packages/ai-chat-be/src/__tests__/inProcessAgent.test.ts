@@ -173,6 +173,7 @@ describe('inProcessAgent', () => {
         return event.type
       }),
     ).toEqual([EventType.TOOL_CALL_START, EventType.TOOL_CALL_ARGS, EventType.TOOL_CALL_ARGS, EventType.TOOL_CALL_END])
+
     expect(
       new Set(
         toolEvents.map((event) => {
@@ -180,6 +181,7 @@ describe('inProcessAgent', () => {
         }),
       ),
     ).toEqual(new Set(['call-1']))
+
     expect(
       toolEvents
         .map((event) => {
@@ -227,6 +229,7 @@ describe('inProcessAgent', () => {
     await new Promise((resolve) => {
       return setTimeout(resolve, 0)
     })
+
     expect(signal()?.aborted).toBe(false)
 
     subscription.unsubscribe()
@@ -243,6 +246,7 @@ describe('inProcessAgent', () => {
     await new Promise((resolve) => {
       return setTimeout(resolve, 0)
     })
+
     expect(signal()?.aborted).toBe(false)
 
     agent.abortRun()
@@ -281,6 +285,7 @@ describe('inProcessAgent', () => {
 
       return true
     })
+
     vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
       written.push(String(chunk))
 
@@ -296,9 +301,11 @@ describe('inProcessAgent', () => {
       message: "NomaDream's assistant is temporarily unavailable. Please try again later.",
       code: SERVICE_UNAVAILABLE,
     })
+
     expect(serviceUnavailableMessage('NomaDream')).toBe(
       "NomaDream's assistant is temporarily unavailable. Please try again later.",
     )
+
     expect(
       written.filter((line) => {
         return line.includes('"metric":"provider_credit_exhausted"')
@@ -511,6 +518,7 @@ describe('inProcessAgent', () => {
       )
 
       expect(argsByCall).toEqual({ c1: '{"raw":1}', c2: '{}' })
+
       expect(
         events.some((event) => {
           return event.toolCallId === 'c3'
@@ -580,6 +588,7 @@ describe('inProcessAgent', () => {
         ['c3', '{"tool_call_id":"c3","content":{"nested":1}}'],
         ['c4', '[object Object]'],
       ])
+
       // AG-UI requires messageId === toolCallId on a result.
       expect(
         results.every((result) => {
@@ -608,6 +617,7 @@ describe('inProcessAgent', () => {
       streamEvents: () => {
         return (async function* () {
           yield { event: 'on_chat_model_stream', run_id: 'r', data: { chunk: { id: 'm1', content: 'par' } } } as never
+
           yield {
             event: 'on_chat_model_stream',
             data: { chunk: { id: 'm1', tool_call_chunks: [{ id: 'c1', name: 't', args: '{', index: 0 }] } },
@@ -693,6 +703,7 @@ describe('inProcessAgent', () => {
       tags: ['chat'],
       metadata: { thread_id: 'cust-1:chat-9' },
     })
+
     expect(receivedOptions[1]).toMatchObject({ runName: 'travelAiAgent:suggestion', tags: ['suggestion'] })
   })
 
@@ -739,6 +750,7 @@ describe('inProcessAgent', () => {
     const input = baseInput()
 
     await runToEvents(agent, input)
+
     await runWithRequestContext({ customerId: 'cust-42', awsRequestId: 'req-7' }, async () => {
       await runToEvents(agent, input)
     })
@@ -796,6 +808,7 @@ describe('inProcessAgent', () => {
         EventType.TEXT_MESSAGE_END,
         EventType.RUN_FINISHED,
       ])
+
       expect(reasoningDeltas(events)).toEqual(['Think ', 'hard'])
       // Its own id: the client keys messages by id, and the reply must stay a separate message.
       expect(events[1]).toMatchObject({ messageId: 'm1-reasoning' })
@@ -942,10 +955,12 @@ describe('inProcessAgent', () => {
           }),
         ),
       ).toEqual(new Set(['progress-run-1']))
+
       expect(activity[0]).toMatchObject({
         type: EventType.ACTIVITY_SNAPSHOT,
         content: { phase: 'thinking', step: 1, maxSteps: 5, tools: [] },
       })
+
       expect(
         activity.slice(1).map((event) => {
           return event.patch
@@ -1009,6 +1024,7 @@ describe('inProcessAgent', () => {
 
       expect(await agent.getCapabilities()).toEqual(capabilities)
       expect(await clone.getCapabilities()).toEqual(capabilities)
+
       expect(
         (await runToEvents(clone, baseInput())).some((event) => {
           return event.type === EventType.ACTIVITY_SNAPSHOT

@@ -62,6 +62,7 @@ describe('aIChatContainer tool paths (plan §5 rows 23–24)', () => {
     // The card sits inside the assistant turn, fed by the TOOL_CALL_ARGS delta.
     await expect.element(screen.getByTestId('hotel-card')).toBeVisible()
     expect(screen.getByTestId('hotel-card').element().textContent).toContain('Mandarin Oriental Bangkok · 21 nights')
+
     expect(
       screen.getByTestId('copilot-assistant-message').element().querySelector('[data-testid="hotel-card"]'),
     ).not.toBeNull()
@@ -102,9 +103,11 @@ describe('aIChatContainer tool paths (plan §5 rows 23–24)', () => {
     await screen.getByRole('button', { name: 'Yes' }).click()
 
     await expect.element(screen.getByText(HITL_REPLY)).toBeVisible()
+
     await vi.waitFor(() => {
       expect(promptText(screen)).toContain('(complete)')
     })
+
     expect(runtime.runs).toHaveLength(2)
 
     const messages = runtime.runs[1]?.body.messages ?? []
@@ -146,6 +149,7 @@ describe('aIChatContainer tool paths (plan §5 rows 23–24)', () => {
     await vi.waitFor(() => {
       expect(runtime.runs).toHaveLength(3)
     })
+
     expect(runtime.runs[1]?.body.messages?.at(-1)).toMatchObject({ role: 'tool', toolCallId: 'call-1' })
     expect(runtime.runs[2]?.body.messages?.at(-1)).toMatchObject({ role: 'user', content: 'while you wait' })
   })
@@ -166,6 +170,7 @@ describe('aIChatContainer tool paths (plan §5 rows 23–24)', () => {
 
     await send('budget?')
     await expect.element(screen.getByTestId('hitl-prompt')).toBeVisible()
+
     await vi.waitFor(() => {
       expect(promptText(screen)).toContain('(executing)')
       expect(awaitingText(screen)).toBe('true')
@@ -174,6 +179,7 @@ describe('aIChatContainer tool paths (plan §5 rows 23–24)', () => {
     await screen.getByRole('button', { name: 'Yes' }).click()
 
     await expect.element(screen.getByText(HITL_REPLY)).toBeVisible()
+
     await vi.waitFor(() => {
       expect(awaitingText(screen)).toBe('false')
     })

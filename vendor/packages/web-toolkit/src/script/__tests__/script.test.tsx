@@ -48,6 +48,7 @@ describe('script', () => {
         return onReady.mock.calls.length
       })
       .toBe(1)
+
     expect(onLoad).toHaveBeenCalledOnce()
 
     const element = document.getElementById('remote-attrs')!
@@ -74,6 +75,7 @@ describe('script', () => {
         return second.mock.calls.length
       })
       .toBe(1)
+
     expect(first).toHaveBeenCalledOnce()
     expect(secondLoad).toHaveBeenCalledOnce()
     expect(scriptsWith(src)).toHaveLength(1)
@@ -98,6 +100,7 @@ describe('script', () => {
         return secondError.mock.calls.length
       })
       .toBe(1)
+
     expect(firstError).toHaveBeenCalledOnce()
     expect(onLoad).not.toHaveBeenCalled()
   })
@@ -114,17 +117,20 @@ describe('script', () => {
         return firstError.mock.calls.length
       })
       .toBe(1)
+
     expect(scriptsWith(src)).toHaveLength(0)
 
     await screen.unmount()
     await render(<Script src={src} onError={retryError} />)
 
     expect(scriptsWith(src)).toHaveLength(1)
+
     await expect
       .poll(() => {
         return retryError.mock.calls.length
       })
       .toBe(1)
+
     expect(scriptsWith(src)).toHaveLength(0)
   })
 
@@ -170,6 +176,7 @@ describe('script', () => {
         return onReady.mock.calls.length
       })
       .toBe(1)
+
     await screen.unmount()
 
     expect(scriptsWith(src)).toHaveLength(0)
@@ -211,6 +218,7 @@ describe('script', () => {
     expect(scriptsWith(src)).toHaveLength(0)
 
     window.dispatchEvent(new Event('load'))
+
     await expect
       .poll(() => {
         return scriptsWith(src)

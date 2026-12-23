@@ -64,6 +64,7 @@ describe('parseTraceparent', () => {
 
   it('parseTraceparent rejects a version-00 header with trailing garbage (exactly 4 parts required)', () => {
     expect(parseTraceparent(`00-${TRACE_ID}-${SPAN_ID}-01-garbage`)).toBeUndefined()
+
     expect(parseTraceparent(`01-${TRACE_ID}-${SPAN_ID}-01-garbage`)).toEqual({
       version: '01',
       traceId: TRACE_ID,

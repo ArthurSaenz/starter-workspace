@@ -13,6 +13,7 @@ export const E2EHydrationComp = () => {
      * @description e2e data for suites
      */
     window._app = window._app || {}
+
     window._app.e2eData = {
       isReadyAfterHydration: true,
     }

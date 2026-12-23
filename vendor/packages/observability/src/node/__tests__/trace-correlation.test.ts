@@ -125,6 +125,7 @@ const emitOtelSpan = (sink: SpanSink, traceId: string, name: string, attributes?
 
 beforeEach(() => {
   handOverMock.mockReset()
+
   handOverMock.mockImplementation(async (records: readonly unknown[]) => {
     return { accepted: records.length, rejected: 0, unreachable: false }
   })

@@ -77,6 +77,7 @@ const startReceiver = async (ack: Record<string, unknown>, port = 0, statusCode 
     req.on('data', (chunk: Buffer) => {
       return chunks.push(chunk)
     })
+
     req.on('end', () => {
       captured.push({
         method: req.method,
@@ -137,7 +138,9 @@ const receiverOn = async (
 
 beforeEach(async () => {
   requestSpy.mockClear()
+
   vi.resetModules()
+
   ;({ handOverRecords } = await import('../local-transport.js'))
 })
 
@@ -338,9 +341,11 @@ describe('wedged extension breaker', () => {
     silent.on('connection', () => {
       connections.count += 1
     })
+
     await new Promise<void>((done) => {
       silent.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(silent)
 
     const address = silent.address()
@@ -375,6 +380,7 @@ describe('wedged extension breaker', () => {
       req.on('data', (chunk: Buffer) => {
         received += chunk.length
       })
+
       req.on('end', () => {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -386,6 +392,7 @@ describe('wedged extension breaker', () => {
     await new Promise<void>((done) => {
       slow.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(slow)
 
     const address = slow.address()
@@ -421,6 +428,7 @@ describe('wedged extension breaker', () => {
     await new Promise<void>((done) => {
       trickling.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(trickling)
 
     const address = trickling.address()
@@ -441,6 +449,7 @@ describe('wedged extension breaker', () => {
     // reads the body (as the extension does before parsing) and acks past the response-path deadline
     const lateAck = createServer((req, res) => {
       req.resume()
+
       req.on('end', () => {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -452,6 +461,7 @@ describe('wedged extension breaker', () => {
     await new Promise<void>((done) => {
       lateAck.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(lateAck)
 
     const address = lateAck.address()
@@ -469,6 +479,7 @@ describe('wedged extension breaker', () => {
   it('gives a mid-invocation slice the longer deadline floor, so the same late ack is accepted', async () => {
     const lateAck = createServer((req, res) => {
       req.resume()
+
       req.on('end', () => {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -480,6 +491,7 @@ describe('wedged extension breaker', () => {
     await new Promise<void>((done) => {
       lateAck.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(lateAck)
 
     const address = lateAck.address()
@@ -503,6 +515,7 @@ describe('wedged extension breaker', () => {
     await new Promise<void>((done) => {
       silent.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(silent)
 
     const address = silent.address()
@@ -545,6 +558,7 @@ const startHandoverThenHoldLoop = async (records: StampedRecord[], holdMs: numbe
   await new Promise<void>((done) => {
     setImmediate(done)
   })
+
   holdEventLoop(holdMs)
 
   return pending
@@ -572,6 +586,7 @@ describe('handover deadline under a busy event loop', () => {
     await new Promise<void>((done) => {
       silent.listen(0, contract.defaultHost, done)
     })
+
     openServers.push(silent)
 
     const address = silent.address()

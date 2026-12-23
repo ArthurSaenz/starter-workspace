@@ -48,6 +48,7 @@ describe('createSsmSecretLoader', () => {
     await vi.waitFor(() => {
       expect(send).toHaveBeenCalledTimes(1)
     })
+
     resolve(answer(SALT))
 
     expect(await both).toEqual([SALT, SALT])

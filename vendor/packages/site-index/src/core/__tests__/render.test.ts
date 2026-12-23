@@ -17,12 +17,15 @@ describe('renderSitemap', () => {
     )
 
     expect(xml).toMatch(/^<\?xml[^>]*\?><urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/)
+
     expect(xml).toContain(
       '<url><loc>https://www.hulyo.co.il/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>',
     )
+
     expect(xml).toContain(
       '<loc>https://www.hulyo.co.il/airlines/?airline=1&amp;lang=he</loc><lastmod>2026-10-01</lastmod><changefreq>weekly</changefreq><priority>0.5</priority>',
     )
+
     expect(xml).toContain('<loc>https://www.hulyo.co.il/shows/%D7%AA%D7%9C-%D7%90%D7%91%D7%99%D7%91</loc>')
   })
 
@@ -115,6 +118,7 @@ describe('renderLlmsTxt', () => {
 
     expect(text).toContain('- [/deals/(summer](https://www.hulyo.co.il/deals/%28summer)')
     expect(text).toContain('- [A (b)](https://www.hulyo.co.il/deals/a%29b)')
+
     expect(renderSitemap(entries, config)).toContain(
       '<loc>https://www.hulyo.co.il/deals/(summer</loc><changefreq>daily</changefreq><priority>1.0</priority></url><url><loc>https://www.hulyo.co.il/deals/a)b</loc>',
     )

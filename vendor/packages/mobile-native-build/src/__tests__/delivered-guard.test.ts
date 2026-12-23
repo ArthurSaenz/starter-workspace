@@ -73,6 +73,7 @@ describe('delivered-version guard', () => {
       })
 
       expect(error.exitCode).toBe(2)
+
       expect(error.message).toBe(
         [
           'prod 10.0.0 is already delivered on origin/main (432b071dd, 2026-10-21).',
@@ -116,6 +117,7 @@ describe('delivered-version guard', () => {
       })
 
       expect(error.exitCode).toBe(2)
+
       expect(error.message).toBe(
         'this branch is behind the delivered version: HEAD is at major 9, origin/main (432b071dd, 2026-10-21) holds 10.0.0.\n' +
           'Merge the integration branch into this branch first, or pass --version.',
@@ -198,6 +200,7 @@ describe('delivered-version guard', () => {
       })
 
       expect(error.exitCode).toBe(2)
+
       expect(error.message).toMatch(
         /^cannot verify the delivered version: no origin\/main\n.*--version 11\.0\.0\n.*--version 10\.0\.0$/,
       )
@@ -228,6 +231,7 @@ describe('delivered-version guard', () => {
       })
 
       expect(error.exitCode).toBe(2)
+
       expect(error.message).toMatch(
         /^cannot verify the delivered version: origin\/main: apps\/mobile\/android\/app\/build\.gradle is missing, apps\/mobile\/ios\/App\/App\.xcodeproj\/project\.pbxproj is missing\n.*--version 11\.0\.0\n.*--version 10\.0\.0$/,
       )
@@ -248,6 +252,7 @@ describe('delivered-version guard', () => {
           return attempt('dev', delivered, { head: HEAD_9, history: [] })
         }).message,
       ).toMatch(/^this branch is behind the delivered version: HEAD is at major 9/)
+
       expect(
         refusal(() => {
           return attempt('prod', delivered, { head: HEAD_9, history: [], override: '9.5.0' })
@@ -264,6 +269,7 @@ describe('delivered-version guard', () => {
         })
 
         expect(error.exitCode).toBe(2)
+
         expect(error.message).toMatch(
           /^cannot verify the delivered version: origin\/main \(432b071dd, 2026-10-21\) holds no x\.y\.z version \(10\.0\)\./,
         )
@@ -298,6 +304,7 @@ describe('committed higher prod stamp on another branch', () => {
     })
 
     expect(error.exitCode).toBe(2)
+
     expect(error.message).toBe(
       "a committed prod 10.0.0 above HEAD's major 9 is on release/next (bbb123456).\n" +
         'Merge that line into this branch first, or pass --version.',

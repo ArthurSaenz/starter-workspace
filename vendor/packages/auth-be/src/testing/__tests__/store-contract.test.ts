@@ -121,6 +121,7 @@ describe('broken stores', () => {
         return broken
       }),
     ).rejects.toThrow('Store contract: a second consume returns null')
+
     await expect(
       caseNamed(magicTokenStoreContract, '10 concurrent consumes return the token exactly once').run(() => {
         return broken
@@ -192,6 +193,7 @@ describe('broken stores', () => {
     }
 
     expect(failed).toEqual(['findSuccessor returns a successor that has since been rotated, with revokedAt set'])
+
     await expect(
       caseNamed(
         sessionStoreContract,

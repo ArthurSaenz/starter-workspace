@@ -72,6 +72,7 @@ describe('readGitState', () => {
     const { history } = readGitState(isolatedExec, app.appDir, PATHS)
 
     expect(history).toHaveLength(2)
+
     expect(
       history.find((entry) => {
         return entry.source.startsWith('feature/no-native')
@@ -94,6 +95,7 @@ describe('readGitState', () => {
     })
 
     expect(catFiles).toHaveLength(1)
+
     expect(
       calls.find(({ args }) => {
         return args[0] === 'log' && args.includes('--source')
@@ -101,9 +103,11 @@ describe('readGitState', () => {
     ).toEqual(
       expect.arrayContaining(['--full-history', '--branches', '--remotes=origin', '--', GRADLE_PATH, PBXPROJ_PATH]),
     )
+
     expect(catFiles[0]?.input?.split('\n').filter(Boolean)).toEqual(
       expect.arrayContaining([`HEAD:apps/mobile/${GRADLE_PATH}`, `HEAD:apps/mobile/${PBXPROJ_PATH}`]),
     )
+
     expect(
       catFiles[0]?.input
         ?.split('\n')
@@ -207,6 +211,7 @@ describe('readGitState', () => {
         PATHS,
       )
     }).toThrow(expect.objectContaining({ exitCode: 1 }))
+
     expect(() => {
       return readGitState(isolatedExec, resolve(app.root, '..'), PATHS)
     }).toThrow(expect.objectContaining({ exitCode: 1 }))
@@ -240,6 +245,7 @@ describe('fetchOrigin', () => {
         log,
       )
     }).toThrow(expect.objectContaining({ exitCode: 2, message: expect.stringContaining('git fetch origin failed') }))
+
     expect(log).toHaveBeenCalledWith('$ git fetch origin --quiet')
   })
 
@@ -253,6 +259,7 @@ describe('fetchOrigin', () => {
     expect(() => {
       fetchOrigin(isolatedExec, app.appDir, vi.fn())
     }).not.toThrow()
+
     expect(git(app.root, 'rev-parse', 'refs/remotes/origin/main')).toBe(git(app.root, 'rev-parse', 'HEAD'))
   })
 })

@@ -128,12 +128,14 @@ describe('verifyGoogleIdToken', () => {
     stub.jwksCacheControl = null
     await verify(stub.signIdToken({ nonce: NONCE }), NONCE)
     vi.setSystemTime(Date.now() + 3601 * 1000)
+
     stub.jwksResponse = async () => {
       return new Response('down', { status: 503 })
     }
 
     await expect(verify(stub.signIdToken({ nonce: NONCE }), NONCE, logger)).resolves.toMatchObject({ ok: true })
     expect(stub.jwksFetches()).toBe(2)
+
     expect(logger.warn).toHaveBeenCalledWith('Google JWKS refresh failed', {
       data: { name: 'Error', cachedKeyCount: 1 },
     })
@@ -145,6 +147,7 @@ describe('verifyGoogleIdToken', () => {
     const { stub, verify } = setup()
 
     stub.jwksCacheControl = null
+
     stub.jwksResponse = async () => {
       throw new TypeError('fetch failed')
     }
@@ -161,9 +164,11 @@ describe('verifyGoogleIdToken', () => {
     expect(stub.jwksFetches()).toBe(2)
 
     vi.setSystemTime(Date.now() + 3601 * 1000)
+
     stub.jwksResponse = async () => {
       return new Response('down', { status: 500 })
     }
+
     stub.rotateKey('kid-forged', { publish: false })
 
     for (let attempt = 0; attempt < 5; attempt++) await verify(stub.signIdToken({ nonce: NONCE }), NONCE)

@@ -60,6 +60,7 @@ describe('featureCardComponent', () => {
     const screen = await render(<FeatureCardComponent feature={blockedFeature} fakeSupplies={[]} className="mt-2" />)
 
     expect(screen.getByTestId('catalogue-fake-only').elements()).toHaveLength(0)
+
     await expect
       .element(screen.getByTestId('catalogue-feature-card'))
       .toHaveAttribute('class', 'rounded-md border border-gray-200 p-4 text-sm mt-2')

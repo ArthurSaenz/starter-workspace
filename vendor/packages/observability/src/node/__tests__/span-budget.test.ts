@@ -53,6 +53,7 @@ describe('span budget', () => {
     configure(String(BUDGET), String(SLOW_MS), String(SLOW_CAP))
 
     expect(admitMany(BUDGET + 1, { durationMs: FAST_MS })).toEqual([true, true, true, false])
+
     expect(takeSpanDrops()).toEqual([
       { reason: 'budget', span: 'mongodb.find', count: 1, durationSumMs: FAST_MS, maxDurationMs: FAST_MS },
     ])
@@ -64,6 +65,7 @@ describe('span budget', () => {
     expect(admitMany(SLOW_CAP + 1, { durationMs: SLOW_MS })).toEqual([true, true, false])
     // the fast budget is untouched by slow spans
     expect(admitMany(BUDGET, { durationMs: FAST_MS })).not.toContain(false)
+
     expect(takeSpanDrops()).toEqual([
       { reason: 'slow_cap', span: 'mongodb.find', count: 1, durationSumMs: SLOW_MS, maxDurationMs: SLOW_MS },
     ])
@@ -82,6 +84,7 @@ describe('span budget', () => {
 
     expect(errors.slice(0, ERROR_SPAN_CAP)).not.toContain(false)
     expect(errors.at(-1)).toBe(false)
+
     expect(takeSpanDrops()).toEqual([
       { reason: 'error_cap', span: 'S3.HeadObject', count: 1, durationSumMs: SLOW_MS, maxDurationMs: SLOW_MS },
     ])
@@ -155,6 +158,7 @@ describe('span budget', () => {
     expect(takeSpanDrops()).toEqual([
       { reason: 'budget', span: 'mongodb.find', count: 2, durationSumMs: 2 * FAST_MS, maxDurationMs: FAST_MS },
     ])
+
     expect(takeSpanDrops()).toEqual([])
   })
 })

@@ -63,6 +63,7 @@ describe('agentProgressLine', () => {
     await expect.element(screen.getByText('Checking loyalty facts')).toBeVisible()
     await expect.element(screen.getByText('2/5')).toBeVisible()
   })
+
   it('lets a consumer word each tool before the template sees it', async () => {
     const screen = await render(
       <AgentProgressLine

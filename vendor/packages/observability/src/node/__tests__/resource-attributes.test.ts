@@ -54,6 +54,7 @@ describe('resolveRecordResource', () => {
   it('omits — never empties — a key the env does not carry', () => {
     expect(resolveRecordResource({})).toStrictEqual({})
     expect(resolveRecordResource({ [OTEL_RESOURCE_ATTRIBUTES_ENV]: 'service.name=x' })).toStrictEqual({})
+
     expect(
       resolveRecordResource({ [OTEL_RESOURCE_ATTRIBUTES_ENV]: 'service.version=,service.namespace=client-api' }),
     ).toStrictEqual({ serviceNamespace: 'client-api' })

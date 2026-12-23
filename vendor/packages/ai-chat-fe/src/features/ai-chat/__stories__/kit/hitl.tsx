@@ -21,6 +21,7 @@ export const TalkPastPrompt = () => {
 
     sentRef.current = true
     agent.addMessage({ id: 'talk-past-user', role: 'user', content: TALK_PAST_MESSAGE })
+
     copilotkit.runAgent({ agent }).catch(() => {
       // A failing scenario would show on the chat's own error line.
     })

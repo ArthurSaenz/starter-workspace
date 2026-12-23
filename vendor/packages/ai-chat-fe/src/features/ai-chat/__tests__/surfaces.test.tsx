@@ -117,6 +117,7 @@ describe('surfaces and copy', () => {
       expect(screen.getByTestId(WELCOME_SCREEN).query()).toBeNull()
       expect(runtime.runs).toHaveLength(0)
     })
+
     it('opens on a turn already sent (the stories’ in-progress states)', async () => {
       runtime = installRuntimeScenario(scenarios.default)
 
@@ -146,6 +147,7 @@ describe('surfaces and copy', () => {
 
       await expect.element(screen.getByTestId(SIDEBAR)).toHaveAttribute('aria-hidden', 'false')
       await expect.element(screen.getByTestId(TOGGLE)).toHaveAttribute('aria-label', 'Close chat')
+
       await expect.element(screen.getByRole('textbox')).toBeVisible()
 
       // The open panel covers the toggle in the narrow test iframe; the click goes to it directly.
@@ -200,6 +202,7 @@ describe('surfaces and copy', () => {
       await vi.waitFor(() => {
         expect(screen.getByTestId(POPUP).query()).toBeNull()
       })
+
       await expect.element(screen.getByTestId(TOGGLE)).toHaveAttribute('data-state', 'closed')
     })
 
@@ -229,6 +232,7 @@ describe('surfaces and copy', () => {
       await vi.waitFor(() => {
         expect(screen.getByTestId(POPUP).query()).toBeNull()
       })
+
       expect(runtime.runs).toHaveLength(0)
     })
   })
@@ -311,12 +315,15 @@ describe('surfaces and copy', () => {
       await send(screen, 'hello')
 
       await expect.element(screen.getByText(REPLY)).toBeVisible()
+
       await expect
         .element(screen.getByTestId('copilot-user-message').getByTestId('copilot-user-copy-button'))
         .toHaveAttribute('aria-label', sentinel.userMessageToolbarCopyMessageLabel)
+
       await expect
         .element(screen.getByTestId('copilot-assistant-message').getByTestId('copilot-copy-button'))
         .toHaveAttribute('aria-label', sentinel.assistantMessageToolbarCopyMessageLabel)
+
       expect(screen.getByLabelText('Copy', { exact: true }).query()).toBeNull()
     })
   })
@@ -330,6 +337,7 @@ describe('surfaces and copy', () => {
       await expect
         .element(screen.getByTestId(WELCOME_SCREEN).getByRole('heading', { level: 1 }))
         .toHaveTextContent(PRESET_WELCOME)
+
       await vi.waitFor(() => {
         expect(screen.getByTestId(WELCOME_SCREEN).getByTestId('copilot-suggestion').elements()).toHaveLength(3)
       })
@@ -348,9 +356,11 @@ describe('surfaces and copy', () => {
       )
 
       await expect.element(screen.getByRole('textbox')).toBeVisible()
+
       await vi.waitFor(() => {
         expect(screen.getByTestId('copilot-suggestion').elements()).toHaveLength(3)
       })
+
       expect(screen.getByTestId(WELCOME_SCREEN).query()).toBeNull()
       expect(screen.getByText(PRESET_WELCOME).query()).toBeNull()
     })
@@ -374,9 +384,11 @@ describe('surfaces and copy', () => {
       const welcome = screen.getByTestId('custom-welcome')
 
       await expect.element(welcome.getByRole('textbox')).toBeVisible()
+
       await vi.waitFor(() => {
         expect(welcome.getByTestId('copilot-suggestion').elements()).toHaveLength(3)
       })
+
       expect(screen.getByTestId(WELCOME_SCREEN).query()).toBeNull()
 
       await send(screen, 'hello')
@@ -419,6 +431,7 @@ describe('surfaces and copy', () => {
         },
         { timeout: 4000 },
       )
+
       expect(container.scrollTop).toBeGreaterThan(0)
     })
 
@@ -438,6 +451,7 @@ describe('surfaces and copy', () => {
       await new Promise((resolve) => {
         setTimeout(resolve, 500)
       })
+
       expect(container.scrollTop).toBe(0)
       expect(distanceFromBottom(container)).toBeGreaterThan(2)
     })

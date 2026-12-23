@@ -27,6 +27,7 @@ describe('assertRateLimits', () => {
     expect(() => {
       assertRateLimits(overrides)
     }).not.toThrow()
+
     expect(resolveRateLimits(overrides)).toEqual(DEFAULTS)
   })
 })

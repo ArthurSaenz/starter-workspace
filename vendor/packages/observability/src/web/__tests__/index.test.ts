@@ -24,6 +24,7 @@ vi.mock('../transport/queue.js', () => {
     },
   }
 })
+
 vi.mock('../capture/global-errors.js', () => {
   return {
     installGlobalErrorCapture: (...args: unknown[]) => {
@@ -31,6 +32,7 @@ vi.mock('../capture/global-errors.js', () => {
     },
   }
 })
+
 vi.mock('../capture/vitals.js', () => {
   return {
     installWebVitals: (...args: unknown[]) => {
@@ -74,17 +76,20 @@ describe('initObservability — SSR / non-browser guard', () => {
 describe('initObservability — browser path', () => {
   beforeEach(() => {
     vi.resetModules()
+
     vi.stubGlobal('window', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       location: pageLocation,
     })
+
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' })
     destroy.mockClear()
     push.mockClear()
     createQueue.mockClear()
     installGlobalErrorCapture.mockClear()
     installWebVitals.mockClear()
+
     vi.stubGlobal('sessionStorage', {
       getItem: vi.fn(() => {
         return null
@@ -207,11 +212,13 @@ const eventsOf = (signal: string): PushedEvent[] => {
 describe('startView — page-view re-mint + emit-time attribution', () => {
   beforeEach(async () => {
     vi.resetModules()
+
     vi.stubGlobal('window', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       location: checkoutLocation,
     })
+
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' })
     push.mockClear()
 
@@ -397,6 +404,7 @@ describe('trackInteraction / startView — SSR inert path', () => {
       sdk.trackInteraction('click', 'checkout.submit')
       sdk.startView()
     }).not.toThrow()
+
     expect(push).not.toHaveBeenCalled()
   })
 })
@@ -404,22 +412,26 @@ describe('trackInteraction / startView — SSR inert path', () => {
 describe('captureError — breadcrumb tail (convenience, not the reconstruction mechanism)', () => {
   beforeEach(async () => {
     vi.resetModules()
+
     vi.stubGlobal('window', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       location: pageLocation,
     })
+
     vi.stubGlobal('document', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       visibilityState: 'visible',
     })
+
     vi.stubGlobal('sessionStorage', {
       getItem: () => {
         return null
       },
       setItem: () => {},
     })
+
     push.mockClear()
   })
 
@@ -499,12 +511,14 @@ describe('captureError — context allow-list reaches the enqueued payload', () 
     vi.resetModules()
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), location: pageLocation })
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' })
+
     vi.stubGlobal('sessionStorage', {
       getItem: () => {
         return null
       },
       setItem: () => {},
     })
+
     push.mockClear()
   })
 
@@ -579,18 +593,22 @@ describe('captureError — context allow-list reaches the enqueued payload', () 
 describe('initObservability — crash-proof init', () => {
   beforeEach(() => {
     vi.resetModules()
+
     vi.stubGlobal('window', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       location: pageLocation,
     })
+
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' })
+
     vi.stubGlobal('sessionStorage', {
       getItem: () => {
         return null
       },
       setItem: () => {},
     })
+
     push.mockClear()
     createQueue.mockClear()
     installGlobalErrorCapture.mockClear()
@@ -668,6 +686,7 @@ describe('public methods — never throw after init', () => {
       sdk.captureError(new Error('boom'), { feature: BigInt(1) })
       sdk.log('INFO', 'hostile', { feature: hostile })
     }).not.toThrow()
+
     expect(push).not.toHaveBeenCalled()
 
     sdk.log('INFO', 'still alive')
@@ -696,18 +715,22 @@ describe('public methods — never throw after init', () => {
 describe('trackInteraction — attribute/metadata scrubbing', () => {
   beforeEach(async () => {
     vi.resetModules()
+
     vi.stubGlobal('window', {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       location: pageLocation,
     })
+
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' })
+
     vi.stubGlobal('sessionStorage', {
       getItem: () => {
         return null
       },
       setItem: () => {},
     })
+
     push.mockClear()
   })
 
@@ -735,6 +758,7 @@ describe('trackInteraction — attribute/metadata scrubbing', () => {
     const sdk = initObservability(config)
 
     push.mockClear()
+
     sdk.trackInteraction('custom', 'x', {
       attributes: { firstName: 'Dana', plan: 'gold' },
       metadata: { sessionToken: 'abc', note: 'ok' },

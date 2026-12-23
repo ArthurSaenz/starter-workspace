@@ -75,9 +75,11 @@ describe('commented-out and look-alike version lines', () => {
     const stamped = stampAndroid(gradle, next)
 
     expect(parseAndroid(gradle)).toEqual({ version: '10.0.0', build: 2000000040 })
+
     expect(stamped).toContain(
       '        // versionCode 1999999999\n        // versionName "9.9.9"\n        versionCode 7000',
     )
+
     expect(stamped).toContain('        versionName "10.9.14"')
   })
 

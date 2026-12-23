@@ -82,9 +82,11 @@ describe('lG-1 off-gate (no layer): every record is written through Powertools a
     expect(powertools.info).toHaveBeenCalledWith('i', { dealId: 'D-1' })
     expect(powertools.warn).toHaveBeenCalledWith('w')
     expect(powertools.error).toHaveBeenCalledTimes(1)
+
     expect(powertools.error.mock.calls[0]?.[1]).toEqual({
       error: { name: 'Error', message: 'boom', stack: expect.any(String) },
     })
+
     expect(buffer.drain()).toHaveLength(4)
   })
 
@@ -233,6 +235,7 @@ describe('lG-1 layer attached: CloudWatch output is identical to the off-gate mo
     expect(() => {
       logger.error('payment failed', hostile)
     }).not.toThrow()
+
     // `mock.calls.at(-1)` rather than a call matcher, which would itself walk the Proxy and throw.
     expect(powertools.error.mock.calls.at(-1)).toEqual(['payment failed'])
     expect(buffer.drain()).toHaveLength(0)
@@ -329,6 +332,7 @@ describe('rL-1 the logger never throws into the handler', () => {
     const [record] = buffer.drain()
 
     expect((record as StampedLog).context).toEqual({ data: { amount: '10' } })
+
     expect(() => {
       return JSON.stringify(record)
     }).not.toThrow()
@@ -354,6 +358,7 @@ describe('rL-1 the logger never throws into the handler', () => {
     expect(() => {
       logger.info('m', hostile)
     }).not.toThrow()
+
     expect(powertools.info).toHaveBeenLastCalledWith('m')
   })
 
