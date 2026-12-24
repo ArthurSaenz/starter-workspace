@@ -1,7 +1,7 @@
 import { use } from 'react'
 import type { ReactNode } from 'react'
 import { Streamdown } from 'streamdown'
-import type { StreamdownProps } from 'streamdown'
+import type { ExtraProps, StreamdownProps } from 'streamdown'
 
 import { cn } from '../lib/utils.js'
 import { TrustedHostsContext, hasHostIn, hasTrustedHost } from './trusted-hosts.js'
@@ -40,7 +40,7 @@ export const SafeMarkdown = (props: SafeMarkdownProps) => {
   return <TrustedHostsContext value={trustedHosts}>{markdown}</TrustedHostsContext>
 }
 
-interface SafeLinkProps {
+interface SafeLinkProps extends ExtraProps {
   href?: string
   title?: string
   className?: string
