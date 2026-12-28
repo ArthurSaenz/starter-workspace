@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 
 import { ls } from '../ls-slim'
 import { isSSR } from '../ssr'
+import { useIsHydrated } from '../use-is-hydrated'
 import { Experiment } from './experiment'
 import type { ExperimentNameValue, Variants } from './types'
 import { EXPERIMENT_STATE } from './types'
@@ -201,18 +202,28 @@ export const defineExperiments = <const T extends ExperimentsConfig>(config: T) 
     }, [])
   }
 
+  /**
+   * Returns the visitor's variation; the render that hydrates prerendered HTML gets the `initial` state instead.
+   *
+   * VWO can report a variation after the shell hydrates and before a page in a Suspense boundary does. That page must
+   * hydrate with the value its HTML was rendered with, or React drops the server HTML (error #418).
+   *
+   * @example
+   *     const variant = experimentsModel.useExperimentByName(ExperimentsNames.moreRoomImages_987)
+   */
   const useExperimentByName = (id: IdValue): ExperimentNameValue => {
     const values = useAtomValue($experimentsValuesMap)
+    const isHydrated = useIsHydrated()
 
-    return values[id]
+    return isHydrated ? values[id] : initialExperimentsValues[id]
   }
 
   const FeatureFlag = (props: FeatureFlagProps<IdValue>) => {
     const { variants, experimentId } = props
 
-    const values = useAtomValue($experimentsValuesMap)
+    const value = useExperimentByName(experimentId)
 
-    return <Experiment value={values[experimentId]} variants={variants} />
+    return <Experiment value={value} variants={variants} />
   }
 
   return {
