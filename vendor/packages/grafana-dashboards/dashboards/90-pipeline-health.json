@@ -200,7 +200,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -318,7 +318,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -400,7 +400,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -469,7 +469,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -538,7 +538,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -623,11 +623,12 @@
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             }
           },
-          "noValue": "No write failures in range"
+          "noValue": "No write failures in range",
+          "min": 0
         },
         "overrides": []
       },
@@ -690,7 +691,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -783,11 +784,12 @@
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             }
           },
-          "noValue": "No heartbeat in range"
+          "noValue": "No heartbeat in range",
+          "min": 0
         },
         "overrides": []
       },
@@ -866,10 +868,11 @@
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             }
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -941,11 +944,12 @@
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             }
           },
-          "displayName": "${__field.labels.series}"
+          "displayName": "${__field.labels.series}",
+          "min": 0
         },
         "overrides": []
       },
@@ -985,7 +989,7 @@
     {
       "type": "timeseries",
       "title": "Log records by level per hour",
-      "description": "Raw obs_lake.logs, records per level and hour, duplicates included on purpose: this measures ingest volume, which duplicates also cost (deliberate exception to the dedup views).",
+      "description": "Raw obs_lake.logs, records per level and hour, duplicates included on purpose: this measures ingest volume, which duplicates also cost (deliberate exception to the dedup views). INFO is a line on the right axis, so the much smaller ERROR and WARN bars stay visible.",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "__BRAND__-athena-obs"
@@ -1017,13 +1021,79 @@
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             }
           },
-          "displayName": "${__field.labels.series}"
+          "displayName": "${__field.labels.series}",
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(INFO)$/"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(ERROR|FATAL)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(WARN)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {

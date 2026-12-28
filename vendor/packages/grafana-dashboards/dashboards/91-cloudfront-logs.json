@@ -91,9 +91,56 @@
               "group": "A"
             }
           },
-          "displayName": "${__field.labels.series}"
+          "displayName": "${__field.labels.series}",
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(success|ok|approved|available|2xx)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(fault|failed|error|timeout|network_error|5xx)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/(^|\\s)(business_reject|rejected|declined|need_confirmation|unavailable|4xx)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -147,7 +194,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -229,7 +276,8 @@
               "group": "A"
             }
           },
-          "displayName": "${__field.labels.series}"
+          "displayName": "${__field.labels.series}",
+          "min": 0
         },
         "overrides": []
       },
@@ -285,7 +333,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
@@ -347,7 +395,7 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "pointSize": 4,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "mode": "none",
