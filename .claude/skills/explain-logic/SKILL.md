@@ -37,8 +37,12 @@ Take only the blocks that answer the user's question, in this order.
 
 - Each timeline step has three layers: **simple** (one or two sentences, no unexplained terms), **example** (the data
   before → after), **code** (3-12 lines copied from the real file, with `file:line`). The code is always visible.
+- The first screen is the answer: one sentence and the process drawn as a picture, with the timeline steps as its boxes.
+  Draw the mechanism, not names: every arrow has a verb ("writes", "asks again after 10 minutes").
+- Selecting a step or running a case lights up its place in the picture and the exact line in the code excerpt.
 - Player cases are grouped and coloured by how they end: passed, partly, stopped. At least one stops. The verdict gives
   the reason, the exact status from the code, and the test that covers it, or says that no test was found.
+- Before the verdict of a surprising case, the reader may guess it: two or three answers, then Run. One such case at most.
 - For a map, collect the links from imports and SQL with a search or a throwaway script, not from memory. Add queues,
   HTTP and events by reading the code. Say on the page that "nothing found" does not prove a change is safe.
 - More than 7 steps: show the main path and offer the rest as separate pages.
@@ -53,12 +57,16 @@ tool, write one self-contained HTML file and give its path.
 - One idea per sentence. One name per thing. If a sentence can go, delete it.
 - Name a rule by its consequence, not its form: "What happens to dates missing from the file", not "Full list or delta".
 - Colour carries meaning: current, passed, partly, stopped. Never by colour alone.
+- Give each step and case a link of its own (`#step-queue`), so a developer can send exactly that place to a colleague.
+- Add one "Copy question" button: it copies the current step, its `file:line` and the commit as text to paste into
+  Claude Code, so the reader can continue from there.
 - Put the commit, the date and the files the page was read from in the footer.
 - Never invent a step, number or excerpt. Mark sample data as sample. Never use real customer data or secrets.
 
 ## 5. Check and deliver
 
-1. Compare every excerpt, line number, threshold and status with its file.
+1. Check every claim against its file: excerpts, line numbers, thresholds, statuses, and each "X calls Y". Correct what
+   differs. Cut what no file supports.
 2. Open the page in a browser, also at phone width. Click every step, case, status, condition and both sides of every
    threshold. If no browser is available, say that the page was not checked visually.
 3. Reply with the link, one sentence on what the page shows, and where the code differs from the docs.
