@@ -36,10 +36,10 @@
   "dependencies": {
     "@react-email/render": "^2.3.2",
     "@wl/auth-be": "workspace:*",
-    "react-email": "^6.11.21"
+    "react-email": "^6.11.23"
   },
   "devDependencies": {
-    "@react-email/ui": "^6.11.21",
+    "@react-email/ui": "^6.11.23",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

@@ -37,9 +37,9 @@ packageExtensions:
 
 catalog:
   '@ag-ui/client': 1.0.5
-  '@aws-lambda-powertools/logger': ^2.36.0
-  '@aws-sdk/client-firehose': ^3.1196.0
-  '@aws-sdk/client-ssm': ^3.1196.0
+  '@aws-lambda-powertools/logger': ^2.38.0
+  '@aws-sdk/client-firehose': ^3.1197.0
+  '@aws-sdk/client-ssm': ^3.1197.0
   '@langchain/core': ^1.5.7
   '@langchain/langgraph': ^1.7.7
   '@playwright/test': ^1.59.1
@@ -87,7 +87,7 @@ catalog:
   tsgo-native: npm:typescript@^7.1.2
   typescript-plugin-css-modules: ^5.3.1
 
-  vite: 8.4.5
+  vite: 8.4.6
   vite-plugin-dts: ^5.1.2
   vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
