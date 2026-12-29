@@ -7,9 +7,133 @@ token / session / rate-limit stores and mailer in as small interfaces (`src/port
 counterpart: `@wl/auth-fe`.
 
 A host can run several instances side by side (e.g. one over a customers table, one over a staff
-table); each host's wiring is one `createMagicLinkAuth(...)` call. Google sign-in is optional
+table); each host's wiring is one `createAuth(...)` call. Google sign-in is optional
 (see [Google sign-in](#google-sign-in)). A sibling API can call `verifySession` to
 honour the same cookie.
+
+## Quick start
+
+Five steps from nothing to a protected endpoint. The UI and the API must share one origin
+(`https://app.example.com` and `https://app.example.com/api/v1`).
+
+**1. Describe auth in one file.** `db`, `mail` and `trips` stand for your own code.
+
+```ts
+// auth.ts
+import { createAuth } from '@wl/auth-be'
+import { createMemoryStorage } from '@wl/auth-be/testing'
+
+export const auth = createAuth({
+  appId: 'my-app',
+  baseUrl: process.env['APP_URL'],
+  secrets: { access: process.env['ACCESS_SECRET'], refresh: process.env['REFRESH_SECRET'] },
+  // Only a user with `invited: true` may sign in. Another rule: `hasAccess: (user) => …`.
+  users: { findByEmail: db.findUserByEmail, findById: db.findUserById },
+  // Local runs and tests only: each Lambda container would have its own copy. See "Storage" below.
+  storage: createMemoryStorage(),
+  sendMagicLink: async ({ email, url }) => {
+    await mail.send({ to: email, subject: 'Sign in to My App', text: `Sign in: ${url}` })
+  },
+  // 0: nothing of yours sits in front of API Gateway. Behind CloudFront, measure it: see "Client IP".
+  trustedProxyHops: 0,
+})
+```
+
+**2. Mount the routes.** One file, one line per route.
+
+```ts
+// auth-routes.ts
+import { auth } from './auth.js'
+
+export const { requestMagicLink, verifyMagicLink, refresh, logout, me } = auth.handlers
+```
+
+```yaml
+# serverless.yml: the paths under the default `basePath`, `/api/v1/auth`
+authRequestLink: { handler: auth-routes.requestMagicLink, events: [{ http: 'POST /api/v1/auth/magic-link' }] }
+authVerifyLink: { handler: auth-routes.verifyMagicLink, events: [{ http: 'GET /api/v1/auth/magic-link/verify' }] }
+authRefresh: { handler: auth-routes.refresh, events: [{ http: 'POST /api/v1/auth/refresh' }] }
+authLogout: { handler: auth-routes.logout, events: [{ http: 'POST /api/v1/auth/logout' }] }
+authMe: { handler: auth-routes.me, events: [{ http: 'GET /api/v1/auth/me' }] }
+```
+
+**3. Protect a handler.** A caller who is not signed in gets a 401 and your code does not run.
+
+```ts
+// list-trips.ts
+import { auth } from './auth.js'
+
+export const handler = auth.protect(async (_event, { session }) => {
+  return { statusCode: 200, body: JSON.stringify(await trips.list(session.user.id)) }
+})
+
+// With a rule: a signed-in user who does not pass it gets a 403.
+export const report = auth.protect({ authorize: ({ user }) => user.roles.includes('admin') }, async () => {
+  return { statusCode: 200, body: JSON.stringify(await trips.report()) }
+})
+```
+
+**4. Add the sign-in page** with `@wl/auth-fe`: see its readme. The emailed link opens
+`${baseUrl}/auth/verify?token=…`.
+
+**5. Test it** without email. `ada` must be a user that `users` finds.
+
+```ts
+// list-trips.test.ts
+import { signInAs } from '@wl/auth-be/testing'
+
+import { auth } from './auth.js'
+import { handler } from './list-trips.js'
+
+it('lists the trips of the signed-in user', async () => {
+  const { headers } = await signInAs(auth, ada)
+
+  expect(await handler({ headers }, {})).toMatchObject({ statusCode: 200 })
+})
+```
+
+### Storage
+
+`storage` is three small stores: `{ magicTokens, sessions, rateLimiter }`, described in
+[`createMagicLinkAuth` config](#createmagiclinkauth-config). Before a deploy, write them for your
+database and run the [store contract kit](#store-contract-kit) against them.
+
+### `createAuth` options
+
+| Key                                                                                                        | Required | Meaning                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId`                                                                                                    | yes      | The issuer and audience of the tokens, so another app's token never opens this one.                                                             |
+| `baseUrl`                                                                                                  | yes      | Where the SPA lives. The emailed link points here, and requests from its origin are trusted.                                                    |
+| `secrets`                                                                                                  | yes      | `{ access, refresh }`, at least 32 chars each and different.                                                                                    |
+| `users`                                                                                                    | yes      | `{ findByEmail, findById }`. The type of `session.user` comes from here. Auth never creates a user.                                             |
+| `storage`                                                                                                  | yes      | See [Storage](#storage).                                                                                                                        |
+| `sendMagicLink`                                                                                            | yes      | `({ email, url, kind, expiresInMin }) => Promise<void>`. `kind` is `'sign-in'` or `'invite'`. Throw when the email was not sent.                |
+| `trustedProxyHops`                                                                                         | yes      | See [Client IP](#client-ip).                                                                                                                    |
+| `basePath`                                                                                                 | no       | Where the routes are mounted (default `/api/v1/auth`). A wrong value makes every refresh fail: the browser sends the refresh cookie only there. |
+| `trustedOrigins`                                                                                           | no       | Other hostnames that serve this same app and API. A UI on another origin than the API stays refused.                                            |
+| `toMe`                                                                                                     | no       | What `GET me` answers with (default `{ id, email, roles }`).                                                                                    |
+| `google`                                                                                                   | no       | Turns on `handlers.googleStart` and `handlers.googleCallback`; without it both answer 404. See [Google sign-in](#google-sign-in).               |
+| `jwt`                                                                                                      | no       | `{ issuer, audience, accessTtlSec, refreshTtlSec, refreshGraceSec }`. The first two override `appId`.                                           |
+| `magicLink`                                                                                                | no       | `{ verifyPath, ttlMin, inviteTtlMin }`.                                                                                                         |
+| `cookies`                                                                                                  | no       | `{ accessName, refreshName, accessPath }`.                                                                                                      |
+| `logger`                                                                                                   | no       | Default: the console, which a Lambda writes to CloudWatch. It gets the whole errors of your stores and mailer, which can hold an email address. |
+| `onDecision`                                                                                               | no       | Every outcome of `protect`, for metrics. See [Protect a handler](#protect-a-handler).                                                           |
+| `hasAccess`, `rolesOf`, `onSignIn`, `uninvitedRequest`, `notInvitedMessage`, `minResponseMs`, `rateLimits` | no       | As in [`createMagicLinkAuth` config](#createmagiclinkauth-config).                                                                              |
+
+- `auth.api` is the engine, for server code: `await auth.api.sendInviteLink(email)`.
+  Read it inside a function: `const { api } = auth` at module level builds the engine at import.
+- Put `users` before `hasAccess`, `toMe` and the like: TypeScript takes the user type from it.
+- After a logout an access token already copied from the browser works until it expires (`jwt.accessTtlSec`, 15 minutes by default).
+- Nothing is checked at import. With a bad config every auth route answers 500 and logs what is wrong,
+  and a protected handler throws.
+- Every auth route except the two Google ones refuses a request from another origin with a 403.
+- A database that is down makes a protected handler throw. It is never reported as "signed out".
+
+### When to use `createMagicLinkAuth` instead
+
+`createAuth` is a thin layer over it. Take the engine and [`createGuard`](#protect-a-handler) directly when
+the host needs its own error class or response envelope, a request context in its stores, `validate`, a UI on
+another origin, or a service behind a gateway authorizer.
 
 ## Portability contract
 
@@ -24,12 +148,17 @@ honour the same cookie.
 
 | Export                                                                                                                                                | What it is                                                                                                                                                                                                                                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createAuth(config)`                                                                                                                                  | Auth from one config: `handlers`, `protect` and the engine as `api`. See [Quick start](#quick-start).                                                                                                                                                                                                     |
 | `createMagicLinkAuth(config)`                                                                                                                         | The engine: `requestMagicLink`, `sendInviteLink`, `verifyMagicLink`, `refreshSession`, `logout`, `requireUser`, `authenticate`, `getMe`, `issueSession`, cookie helpers, and `google` when configured.                                                                                                    |
 | `createAuthRoutes(auth, { corsHeaders, clientIp, requestMagicLinkMessage? })`                                                                         | The five endpoints as Lambda bodies (`requestMagicLink`, `verifyMagicLink`, `refresh`, `logout`, `me`), each `{ handle, fallbackResponse?, clearCookiesOn401? }`, plus the optional `googleStart` and `googleCallback` when the engine has `google`. `clientIp` is required: see [Client IP](#client-ip). |
 | `extractSourceIp(event, trustedProxyHops = 0)`                                                                                                        | The rate-limit client IP: `sourceIp`, or the X-Forwarded-For entry `trustedProxyHops` from the right.                                                                                                                                                                                                     |
 | `createAuthHandlers(auth, { corsHeaders, clientIp, requestMagicLinkMessage?, context?, toErrorResponse?, onError? })`                                 | `createAuthRoutes` + `toLambdaHandler` in one call: the five endpoints as ready Lambda handlers, plus `googleStart` and `googleCallback` when the engine has `google`.                                                                                                                                    |
 | `toLambdaHandler(route, options)`                                                                                                                     | A complete handler for hosts without their own controller envelope (maps `AuthError`, honours fallback / clear-cookies).                                                                                                                                                                                  |
 | `verifySession(headers, { issuer, audience, accessSecret })`                                                                                          | For another service behind the same origin: the access-token payload or `null`. Fails closed.                                                                                                                                                                                                             |
+| `createGuard({ source, authorize?, onDenied, onDecision? })`                                                                                          | Wraps a Lambda handler so that it refuses a caller by itself. See [Protect a handler](#protect-a-handler).                                                                                                                                                                                                |
+| `fromEngine(getEngine, { trustedOrigins })`, `fromGateway({ localSession? })`                                                                         | Where a guard gets the caller from: the engine with a fresh user row, or the context of a gateway authorizer.                                                                                                                                                                                             |
+| `createGatewayAuthorizer(options)`                                                                                                                    | A REST API `REQUEST` authorizer, the optional first layer. See [Add the gateway layer](#add-the-gateway-layer).                                                                                                                                                                                           |
+| `checkRequestOrigin({ headers, trustedOrigins, allowLocalhost? })`                                                                                    | The CSRF rule for a cookie request: `ok`, `cross_site` or `bad_origin`.                                                                                                                                                                                                                                   |
 | `signAccessToken` / `verifyAccessToken` / `signRefreshToken` / `verifyRefreshToken`                                                                   | HS256 with issuer + audience pinning. A signed token is `{ token, ttlSec }`, `ttlSec` being its lifetime in seconds.                                                                                                                                                                                      |
 | `sanitizeRedirectUrl`, `extractAccessToken`, `extractRefreshToken`, `buildClearCookies`, …                                                            | The pure helpers the engine is built from.                                                                                                                                                                                                                                                                |
 | Types `GoogleSignInConfig`, `GoogleIdentity`, `GoogleSignInError`, `GoogleSignIn`, `GoogleStartResult`, `GoogleCallbackInput`, `GoogleCallbackResult` | The Google config, the identity `resolveUser` receives, the `auth_error` reasons, and the shape of `auth.google`.                                                                                                                                                                                         |
@@ -142,6 +271,85 @@ honouring `fallbackResponse` and `clearCookiesOn401`:
 ```ts
 const routes = createAuthRoutes(auth, { corsHeaders, clientIp: { trustedProxyHops: 0 } })
 ```
+
+### Protect a handler
+
+Every protected handler gets a guard. The guard refuses a request with no identity, whatever sits in front
+of the Lambda. Inside the handler `session` is never `null`.
+
+**One service, roles from the database** (a demotion or a revoke applies on the next request):
+
+```ts
+const adminGuard = createGuard({
+  // A function: the engine throws on a missing secret, and a module must survive its import.
+  source: fromEngine(() => auth, { trustedOrigins: [ADMIN_ORIGIN] }),
+  authorize: ({ user }) => user.roles.includes('admin'),
+  onDenied: (error) => json(error.status, { type: error.code }),
+})
+
+export const handler = adminGuard(async (event, { session, context }) => {
+  return json(200, await orders.list(session.user.id))
+})
+```
+
+**Behind a gateway authorizer** (needs no secret; roles are as old as the token):
+
+```ts
+const staffGuard = createGuard({ source: fromGateway(), onDenied })
+
+export const list = staffGuard(async (event, { session }) => …)
+export const pay = staffGuard({ authorize: ({ roles }) => roles.includes('billing') }, async (event, { session }) => …)
+// Also started by an EventBridge schedule, which has no caller: `session` is nullable here.
+export const report = staffGuard({ allowSchedule: true }, async (event, { session }) => …)
+```
+
+- A route rule adds to the base `authorize`. It never replaces it.
+- `onDenied` is required: only the host knows its envelope and CORS headers. It returns the response or
+  throws the host's error. Return it when nothing outside the guard maps a throw to a response.
+- 401 means "not signed in", 403 means "signed in but not allowed". `fromGateway` answers a missing context
+  with a **403**. A deploy probe that expects the gateway's own 401 then still notices a lost authorizer.
+- `fromEngine` checks the origin of a cookie request before it calls the engine. `trustedOrigins` is
+  required; an empty list refuses every request that has an `Origin`. A bearer request skips the check.
+- A store that is down throws. It is never reported as "signed out". A host that sets `createError` gets its
+  own error thrown, not a call of `onDenied`.
+- `onDecision` sees every outcome (`allow`, `schedule`, `deny`, `error`) with a reason, for logs and metrics.
+  Its `event` holds the session cookie: do not log it whole.
+- Local dev has no gateway: pass `fromGateway({ localSession })`, and return `null` from it on any deployed
+  function.
+
+`@wl/auth-be/testing` helps to keep it that way. `gatewayEvent({ sub, roles })` is the event a handler gets
+behind the authorizer. `findUnprotectedRoutes(manifest, publicRoutes)` lists the routes of a parsed
+`serverless.yml` that are neither protected nor on an explicit public list.
+
+### Add the gateway layer
+
+Use it when several services share one REST API and one session, or when much anonymous traffic hits
+protected routes. It refuses early, before the business Lambda starts. It does not replace the guard: a
+deploy or a hand edit can detach it, and then only the guard is left.
+
+```ts
+export const handler = async (event: APIGatewayRequestAuthorizerEvent) => authorizer(event)
+
+const authorizer = createGatewayAuthorizer({
+  issuer,
+  audience,
+  accessSecret: process.env.ACCESS_SECRET,
+  accessCookieName: 'access_token',
+  trustedOrigins: [ADMIN_ORIGIN],
+  // `roles` are the ones the handlers will see.
+  authorize: ({ session }) =>
+    session.roles.includes('operator')
+      ? { effect: 'allow', roles: session.roles }
+      : { effect: 'unauthorized', reason: 'not_allowed' },
+})
+```
+
+- Set `AuthorizerResultTtlInSeconds: 0` and no `IdentitySource`. The policy names one method, and a cached
+  policy answers for every method of the API.
+- The checks run in this order: token (401), `authorize` → `unauthorized` (401), origin (403), `authorize` →
+  `deny` (403).
+- A missing or short secret refuses every request and reports `not_configured`. Put an alarm on it.
+- API Gateway answers a refusal itself, so CORS headers for 401 and 403 belong in its `GatewayResponse`s.
 
 ### Google sign-in
 
@@ -289,6 +497,12 @@ The `no-store` the engine sets is defence in depth, not the control.
 A host with its own controller envelope (bare `createAuthRoutes`, no `toLambdaHandler`) gets
 `no-store` on every route response, and adds `Cache-Control: no-store` to its own error responses.
 
+### Test a protected handler
+
+`@wl/auth-be/testing` has `signInAs(auth, user)`: it opens a real session and returns `{ headers }` for the
+event. With an engine, pass `{ api: engine }`. The user must be in the `users` store, because the guard loads
+the row again. `createMemoryStorage()` gives a test its own empty stores.
+
 ### Store contract kit
 
 The types cannot say that a consume is single-use or a rotation atomic, and an in-memory fake cannot
@@ -341,19 +555,19 @@ Accepted on purpose; each has what a host does about it.
 One folder per concern; `src/index.ts` is the only public entry (plus `src/testing/index.ts` for the
 store contract kit), so files can move without touching a host.
 
-| Path                               | Owns                                                                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `create-auth.ts`, `auth-config.ts` | The composition root: the host config and `createMagicLinkAuth`, which wires `session/` and the sign-in method from it.                                                                                |
-| `ports.ts`                         | What the host implements: user / token / session stores, rate limiter, mailer, logger.                                                                                                                 |
-| `errors.ts`, `tokens.ts`           | `AuthError` and its codes; JWT signing and verifying, raw link tokens.                                                                                                                                 |
-| `rate-limit.ts`                    | Budgets, their defaults, and the gate every flow counts against.                                                                                                                                       |
-| `http/`                            | Framework-free request helpers: `headers.ts`, `cookies.ts`, `redirect.ts`.                                                                                                                             |
-| `session/`                         | What a session does whichever way it was opened: `session-issuer.ts` (mint, rotate), `session-service.ts` (refresh, logout, request readers), `verify-session.ts` (for a sibling API).                 |
-| `google/`                          | The Google sign-in method: `config.ts` (the config and its checks), `google-sign-in.ts` (start, callback, user resolution), `id-token.ts` (JWKS, ID-token verification), `state-cookie.ts`, `pkce.ts`. |
-| `magic-link/`                      | The sign-in method: `config.ts`, `validation.ts`, `email.ts` (built-in template), `sender.ts` (mint + mail), `magic-link-flows.ts` (request, invite, verify).                                          |
-| `lambda/`                          | The API Gateway adapter: `client-ip.ts`, `cors-headers.ts`, `routes.ts`, `handler.ts`. Nothing outside it knows about Lambda.                                                                          |
-| `testing/`                         | The store contract kit (`@wl/auth-be/testing`): no runner, no dependency.                                                                                                                              |
-| `e2e-login.ts`                     | The test-only sign-in, built on `issueSession`.                                                                                                                                                        |
+| Path                               | Owns                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create-auth.ts`, `auth-config.ts` | The composition root: the host config and `createMagicLinkAuth`, which wires `session/` and the sign-in method from it.                                                                                                                                                                                                                                  |
+| `ports.ts`                         | What the host implements: user / token / session stores, rate limiter, mailer, logger.                                                                                                                                                                                                                                                                   |
+| `errors.ts`, `tokens.ts`           | `AuthError` and its codes; JWT signing and verifying, raw link tokens.                                                                                                                                                                                                                                                                                   |
+| `rate-limit.ts`                    | Budgets, their defaults, and the gate every flow counts against.                                                                                                                                                                                                                                                                                         |
+| `http/`                            | Framework-free request helpers: `headers.ts`, `cookies.ts`, `redirect.ts`, `request-origin.ts`.                                                                                                                                                                                                                                                          |
+| `session/`                         | What a session does whichever way it was opened: `session-issuer.ts` (mint, rotate), `session-service.ts` (refresh, logout, request readers), `verify-session.ts` (for a sibling API).                                                                                                                                                                   |
+| `google/`                          | The Google sign-in method: `config.ts` (the config and its checks), `google-sign-in.ts` (start, callback, user resolution), `id-token.ts` (JWKS, ID-token verification), `state-cookie.ts`, `pkce.ts`.                                                                                                                                                   |
+| `magic-link/`                      | The sign-in method: `config.ts`, `validation.ts`, `email.ts` (built-in template), `sender.ts` (mint + mail), `magic-link-flows.ts` (request, invite, verify).                                                                                                                                                                                            |
+| `lambda/`                          | `auth.ts`: `createAuth`, the one-config entry over everything below. The API Gateway adapter: `client-ip.ts`, `cors-headers.ts`, `routes.ts`, `handler.ts`; the handler guard: `guard.ts`, its sources `engine-source.ts` and `gateway-context.ts`, `session-source.ts`; the authorizer: `gateway-authorizer.ts`. Nothing outside it knows about Lambda. |
+| `testing/`                         | `@wl/auth-be/testing`: the store contract kit, `memory-storage.ts`, `sign-in-as.ts`, `route-coverage.ts`, `gateway-event.ts`. No runner, no dependency.                                                                                                                                                                                                  |
+| `e2e-login.ts`                     | The test-only sign-in, built on `issueSession`.                                                                                                                                                                                                                                                                                                          |
 
 Tests sit in the `__tests__/` beside the code they cover; the in-memory stores and the sign-in round
 trip they share are in `src/__tests__/helpers/`. `pnpm run test-report` enforces 100% coverage.

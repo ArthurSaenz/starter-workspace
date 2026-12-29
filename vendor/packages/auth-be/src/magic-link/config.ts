@@ -47,21 +47,38 @@ export const defaultRolesOf = (user: AuthUser): string[] => {
   return user.roles ?? []
 }
 
+/** The names are the config keys the host wrote, so the message points at its own code. */
+export const assertSecretPair = (
+  names: { access: string; refresh: string },
+  access?: string,
+  refresh?: string,
+): void => {
+  assertSecret(names.access, access)
+  assertSecret(names.refresh, refresh)
+
+  if (access === refresh) {
+    throw new Error(`auth: ${names.access} and ${names.refresh} must differ`)
+  }
+}
+
+export const assertBaseUrl = (name: string, baseUrl: string | undefined): void => {
+  if (!baseUrl) {
+    throw new Error(`auth: ${name} is required`)
+  }
+
+  if (!/^https?:\/\/[^/]/i.test(baseUrl) || !URL.canParse(baseUrl)) {
+    throw new Error(`auth: ${name} must be an absolute http(s) URL`)
+  }
+}
+
 export const assertMagicLinkConfig = <TCtx extends AuthContext>(config: MagicLinkConfigShape<TCtx>): void => {
-  assertSecret('jwt.accessSecret', config.jwt.accessSecret)
-  assertSecret('jwt.refreshSecret', config.jwt.refreshSecret)
+  assertSecretPair(
+    { access: 'jwt.accessSecret', refresh: 'jwt.refreshSecret' },
+    config.jwt.accessSecret,
+    config.jwt.refreshSecret,
+  )
 
-  if (config.jwt.accessSecret === config.jwt.refreshSecret) {
-    throw new Error('auth: jwt.accessSecret and jwt.refreshSecret must differ')
-  }
-
-  if (!config.magicLink.baseUrl) {
-    throw new Error('auth: magicLink.baseUrl is required')
-  }
-
-  if (!/^https?:\/\/[^/]/i.test(config.magicLink.baseUrl)) {
-    throw new Error('auth: magicLink.baseUrl must be an absolute http(s) URL')
-  }
+  assertBaseUrl('magicLink.baseUrl', config.magicLink.baseUrl)
 
   // A bad TTL would otherwise surface only after verify has spent the link (jwt.sign throws on NaN).
   const ttls = {
