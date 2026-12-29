@@ -4,52 +4,105 @@ export type AuthStatus = 'unknown' | 'authenticated' | 'unauthenticated'
 /** The API's `auth_error` reason after a Google sign-in redirect. */
 export type AuthRedirectError = 'cancelled' | 'invalid_state' | 'not_allowed' | 'rate_limited' | 'failed'
 
-export interface MagicLinkRequest {
-  email: string
-  redirectUrl?: string
+/** The `type` values the API answers with. Source: `vendor/packages/auth-be/src/errors.ts`. */
+export type AuthErrorCode =
+  | 'INVALID_ACCESS_TOKEN'
+  | 'INVALID_REFRESH_TOKEN'
+  | 'INVALID_OR_EXPIRED_TOKEN'
+  | 'INVALID_REQUEST'
+  | 'UNAUTHENTICATED'
+  | 'USER_NOT_FOUND'
+  | 'NOT_INVITED'
+  | 'RATE_LIMITED'
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+
+export interface AuthClientError {
+  /** The error body's `type`, or the client's own code when no usable answer came. */
+  code:
+    | AuthErrorCode
+    /** The link was accepted, but the user could not be loaded. The link is spent; the session may exist. */
+    | 'SESSION_UNAVAILABLE'
+    | 'NETWORK_ERROR'
+    | 'TIMEOUT'
+    | 'INVALID_RESPONSE'
+    | 'UNKNOWN'
+    // Keeps the suggestions above while a host's own `type` still fits.
+    | (string & {})
+  /** For logs. Choose the text on screen by `code`. */
+  message: string
+  /** Absent when no answer came. */
+  status?: number
 }
 
-export interface MagicLinkResult {
-  ok: boolean
-  email: string
-}
+export type AuthResult<T> = { data: T; error: null } | { data: null; error: AuthClientError }
 
-export interface VerifyMagicLinkResult {
-  ok: boolean
-  redirect?: string
-  /** The error body's `type` (e.g. `INVALID_OR_EXPIRED_TOKEN`); absent on a network failure. */
-  errorCode?: string
-}
-
-export interface AuthState<TUser> {
-  status: AuthStatus
+/** What `useSession` returns. */
+export interface AuthSession<TUser> {
   user: TUser | null
-  /** A magic-link request is in flight. */
-  requestLoading: boolean
-  /** Where the last link went; the form shows its "check your inbox" state while set. */
-  sentToEmail: string | null
-  requestError: string | null
-  /** A `fetchMe` is in flight. */
-  isSessionLoading: boolean
+  status: AuthStatus
+  /** Why the session could not be loaded; `null` for a plain signed-out visitor. */
+  error: AuthClientError | null
 }
 
-export interface AuthStore<TUser> {
-  getState: () => AuthState<TUser>
+export interface MagicLinkInput {
+  email: string
+  /** The in-app path to land on after the link is opened. */
+  redirectTo?: string
+}
+
+/** The sign-in form's state. Kept next to the session so "check your inbox" survives a closed prompt. */
+export interface AuthFormState {
+  loading: boolean
+  sentToEmail: string | null
+  error: AuthClientError | null
+}
+
+/** Internal: what the hooks and the containers read. Hosts use the {@link AuthClient}. */
+export interface SessionStore<TUser> {
+  getSession: () => AuthSession<TUser>
+  getForm: () => AuthFormState
   subscribe: (listener: () => void) => () => void
-  /** Trims and lower-cases the email before sending it. */
-  submitEmail: (request: MagicLinkRequest) => Promise<MagicLinkResult>
+  loadSession: () => Promise<AuthResult<{ user: TUser } | null>>
   resetSentEmail: () => void
-  /** Concurrent callers share one in-flight request; a 401 gets one silent refresh and one retry. */
-  fetchMe: () => Promise<TUser | null>
+}
+
+export interface AuthClient<TUser> {
+  signIn: {
+    /**
+     * Emails a sign-in link. Trims and lower-cases the email. Overlapping calls for one address share
+     * a request, because a second link would invalidate the first.
+     */
+    magicLink: (input: MagicLinkInput) => Promise<AuthResult<{ email: string }>>
+    /** Leaves the page for Google, so it returns nothing. Throws unless the client has `google: true`. */
+    google: (input?: { redirectTo?: string }) => void
+  }
   /**
-   * Exchanges the token for the session cookies, then loads the user before resolving, so
-   * `authenticated` never appears without a user. A logout during `verify` skips the load.
-   * Concurrent calls with the same token share one request: the token is single-use.
+   * Exchanges the emailed token for a session and loads the user. Concurrent calls with one token
+   * share a request, because the token is single-use. `redirectTo` is what the server sent, if anything.
    */
-  verify: (token: string) => Promise<VerifyMagicLinkResult>
-  /** Clears the local session even when the request fails; a `/me` still in flight is discarded. */
-  logout: () => Promise<void>
-  refresh: () => Promise<boolean>
-  /** Present only when the client has it (`paths.googleStart` set). */
-  startGoogleSignIn?: (redirect?: string) => void
+  verifyMagicLink: (input: { token: string }) => Promise<AuthResult<{ user: TUser; redirectTo?: string }>>
+  /** Loads the user. Signed out is `{ data: null, error: null }`; `error` means it could not find out. */
+  getSession: () => Promise<AuthResult<{ user: TUser } | null>>
+  /** Ends the session. The browser is signed out even when `error` is set. */
+  signOut: () => Promise<AuthResult<null>>
+  /** Rotates the cookies. No `{ data, error }`: all three answers are normal outcomes. */
+  refreshSession: () => Promise<RefreshOutcome>
+  /** Signs out on screen only, with no request, so it returns nothing. */
+  expireSession: () => void
+  /** The session, typed. Loads it when nobody has yet. */
+  useSession: () => AuthSession<TUser>
+}
+
+/** `expired`: the server ended the session. `unreachable`: offline, 429, 5xx; the session may be fine. */
+export type RefreshOutcome = 'refreshed' | 'expired' | 'unreachable'
+
+/** The auth endpoints as calls that never reject. */
+export interface AuthApi<TUser> {
+  requestMagicLink: (input: MagicLinkInput) => Promise<AuthResult<null>>
+  verifyMagicLink: (token: string) => Promise<AuthResult<{ redirectTo?: string }>>
+  me: () => Promise<AuthResult<TUser>>
+  refresh: () => Promise<AuthResult<null>>
+  logout: () => Promise<AuthResult<null>>
+  googleStartUrl: string
 }

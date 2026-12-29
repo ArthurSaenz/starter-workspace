@@ -1,138 +1,116 @@
-import type { AuthClient, AuthClientOptions, MagicLinkRequest, VerifyMagicLinkResult } from '../types.js'
-import { safeRedirect } from './libs.js'
+import { fail, ok } from '../../../lib/auth-result.js'
+import type { AuthApi, AuthResult } from '../../../lib/auth-types.js'
+import type { AuthClientOptions, AuthPaths } from '../types.js'
 
-/** A non-2xx response; `type` is the error body's `type`, when it has one. */
-export class AuthHttpError extends Error {
-  readonly status: number
-  readonly type?: string
+const DEFAULT_BASE_PATH = '/api/v1/auth'
 
-  constructor(status: number, url: string, type?: string) {
-    super(`Auth API: ${status} - ${url}`)
-    this.name = 'AuthHttpError'
-    this.status = status
-    this.type = type
-  }
+const DEFAULT_PATHS: AuthPaths = {
+  requestMagicLink: '/magic-link',
+  verifyMagicLink: '/magic-link/verify',
+  me: '/me',
+  refresh: '/refresh',
+  logout: '/logout',
+  googleStart: '/google/start',
 }
 
-// Duck-typed rather than `instanceof` so a host's own `AuthClient` only has to throw something
-// carrying `status`.
-export const hasUnauthorizedStatus = (error: unknown): boolean => {
-  return (error as { status?: unknown } | null)?.status === 401
-}
-
-const readJson = async (response: Response): Promise<unknown> => {
-  if (!response.headers?.get('content-type')?.includes('application/json')) return undefined
+const readJson = async (response: Response): Promise<Record<string, unknown> | null> => {
+  if (!response.headers?.get('content-type')?.includes('application/json')) return null
 
   try {
-    return await response.json()
+    const body: unknown = await response.json()
+
+    return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null
   } catch {
-    return undefined
+    return null
   }
 }
 
-const errorType = (body: unknown): string | undefined => {
-  const type = (body as { type?: unknown } | undefined)?.type
-
-  return typeof type === 'string' ? type : undefined
+const textOf = (value: unknown): string | undefined => {
+  return typeof value === 'string' && value ? value : undefined
 }
 
-/**
- * The plain-`fetch` client for a cookie-session magic-link API. JSON in and out; every non-2xx
- * rejects with an `AuthHttpError`, except where the `AuthClient` contract says otherwise.
- *
- * @example
- *     const client = createAuthClient<User>({ paths: { requestMagicLink: '/auth/magic-link', … } })
- */
-export const createAuthClient = <TUser>(options: AuthClientOptions): AuthClient<TUser> => {
-  const { paths, baseUrl = '', credentials = 'same-origin' } = options
+export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch: typeof fetch): AuthApi<TUser> => {
+  const { basePath = DEFAULT_BASE_PATH, baseUrl = '', credentials = 'same-origin' } = options
+  const paths = { ...DEFAULT_PATHS, ...options.paths }
 
-  // Wrapped (not captured) so a global `fetch` stubbed after creation is still the one called.
-  const doFetch =
-    options.fetch ??
-    ((input: RequestInfo | URL, init?: RequestInit) => {
-      // eslint-disable-next-line no-restricted-globals -- auth-fe is the transport itself; apps inject theirs via `options.fetch`
-      return fetch(input, init)
-    })
-
-  const navigate =
-    options.navigate ??
-    ((url: string) => {
-      // eslint-disable-next-line no-restricted-syntax -- full-page redirect to the API's OAuth start
-      window.location.assign(url)
-    })
-
-  const { googleStart } = paths
-
-  const send = async (path: string, init: { method: string; body?: unknown }): Promise<Response> => {
-    const url = `${baseUrl}${path}`
-
-    const response = await doFetch(url, {
-      method: init.method,
-      credentials,
-      // Off GETs to spare the preflight; kept on POSTs so a body-less one is never CORS-simple.
-      ...(init.method === 'GET' ? {} : { headers: { 'content-type': 'application/json' } }),
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    })
-
-    if (!response.ok) {
-      throw new AuthHttpError(response.status, url, errorType(await readJson(response)))
-    }
-
-    return response
+  const urlOf = (name: keyof AuthPaths): string => {
+    return `${baseUrl}${basePath}${paths[name]}`
   }
 
-  const ownRefresh = async (): Promise<boolean> => {
+  const send = async (url: string, method: 'GET' | 'POST', body?: unknown): Promise<AuthResult<Response>> => {
+    let response: Response
+
     try {
-      await send(paths.refresh, { method: 'POST' })
-
-      return true
-    } catch {
-      return false
+      response = await doFetch(url, {
+        method,
+        credentials,
+        // Off GETs to spare the preflight; kept on POSTs so a body-less one is never CORS-simple.
+        ...(method === 'GET' ? {} : { headers: { 'content-type': 'application/json' } }),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+    } catch (error) {
+      return fail({ code: 'NETWORK_ERROR', message: `Auth API: no answer from ${url} (${String(error)})` })
     }
+
+    if (response.ok) return ok(response)
+
+    const errorBody = await readJson(response)
+
+    return fail({
+      code: textOf(errorBody?.type) ?? 'UNKNOWN',
+      message: textOf(errorBody?.message) ?? `Auth API: ${response.status} from ${url}`,
+      status: response.status,
+    })
+  }
+
+  const invalidResponse = (response: Response, url: string) => {
+    return fail({
+      code: 'INVALID_RESPONSE',
+      message: `Auth API: unexpected body from ${url}`,
+      status: response.status,
+    })
+  }
+
+  const post = async (name: keyof AuthPaths, body?: unknown): Promise<AuthResult<null>> => {
+    const { error } = await send(urlOf(name), 'POST', body)
+
+    return error ? fail(error) : ok(null)
   }
 
   return {
-    requestMagicLink: async (request: MagicLinkRequest) => {
-      await send(paths.requestMagicLink, {
-        method: 'POST',
-        body: { email: request.email, ...(request.redirectUrl ? { redirectUrl: request.redirectUrl } : {}) },
-      })
+    requestMagicLink: ({ email, redirectTo }) => {
+      return post('requestMagicLink', { email, ...(redirectTo ? { redirectTo } : {}) })
     },
-    verifyMagicLink: async (token: string): Promise<VerifyMagicLinkResult> => {
-      try {
-        const response = await send(`${paths.verifyMagicLink}?token=${encodeURIComponent(token)}`, { method: 'GET' })
-        const body = (await readJson(response)) as { ok?: boolean; redirect?: string } | undefined
+    verifyMagicLink: async (token) => {
+      const url = urlOf('verifyMagicLink')
+      const { data: response, error } = await send(`${url}?token=${encodeURIComponent(token)}`, 'GET')
 
-        if (!body?.ok) return { ok: false, errorCode: errorType(body) }
+      if (error) return fail(error)
 
-        return { ok: true, redirect: body.redirect }
-      } catch (error) {
-        return { ok: false, errorCode: error instanceof AuthHttpError ? error.type : undefined }
-      }
-    },
-    me: async () => {
-      const response = await send(paths.me, { method: 'GET' })
       const body = await readJson(response)
 
-      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-        throw new AuthHttpError(response.status, `${baseUrl}${paths.me}`, 'INVALID_RESPONSE')
-      }
+      if (body?.ok !== true) return invalidResponse(response, url)
 
-      return body as TUser
-    },
-    refresh: options.refresh ?? ownRefresh,
-    logout: async () => {
-      await send(paths.logout, { method: 'POST' })
-    },
-    ...(googleStart
-      ? {
-          startGoogleSignIn: (redirect?: string) => {
-            const target = safeRedirect(redirect)
-            const query = target === '/' ? '' : `?redirect=${encodeURIComponent(target)}`
+      const redirectTo = textOf(body.redirectTo)
 
-            navigate(`${baseUrl}${googleStart}${query}`)
-          },
-        }
-      : {}),
+      return ok(redirectTo ? { redirectTo } : {})
+    },
+    me: async () => {
+      const url = urlOf('me')
+      const { data: response, error } = await send(url, 'GET')
+
+      if (error) return fail(error)
+
+      const body = await readJson(response)
+
+      return body ? ok(body as TUser) : invalidResponse(response, url)
+    },
+    refresh: () => {
+      return post('refresh')
+    },
+    logout: () => {
+      return post('logout')
+    },
+    googleStartUrl: urlOf('googleStart'),
   }
 }

@@ -1,30 +1,28 @@
-export { useAuth, useAuthStore } from '../../lib/auth-context.js'
 export { AuthFormContainer } from './containers/auth-form-container.js'
-export { AuthProvider, AuthProviderContainer } from './containers/auth-provider-container.js'
+export { AuthProviderContainer as AuthProvider } from './containers/auth-provider-container.js'
 export { AuthVerifyContainer } from './containers/auth-verify-container.js'
 export { RequireAuthContainer } from './containers/require-auth-container.js'
 export { UserMenuContainer } from './containers/user-menu-container.js'
-export { AuthHttpError, createAuthClient, hasUnauthorizedStatus } from './services/api.js'
 export { parseAuthRedirectError, safeRedirect } from './services/libs.js'
-export { createAuthStore, DEFAULT_REQUEST_ERROR_TEXT } from './services/main.js'
+export { createAuthClient } from './services/main.js'
 export type {
   AuthClient,
+  AuthClientError,
   AuthClientOptions,
+  AuthErrorCode,
   AuthFormContainerProps,
   AuthFormRenderProps,
   AuthPaths,
-  AuthProviderProps,
+  AuthProviderContainerProps as AuthProviderProps,
   AuthRedirectError,
-  AuthState,
+  AuthResult,
+  AuthSession,
   AuthStatus,
-  AuthStore,
-  AuthStoreOptions,
   AuthVerifyContainerProps,
-  AuthVerifyState,
-  MagicLinkRequest,
-  MagicLinkResult,
+  AuthVerifyRenderProps,
+  MagicLinkInput,
+  RefreshOutcome,
   RequireAuthContainerProps,
   SessionRenderProps,
   UserMenuContainerProps,
-  VerifyMagicLinkResult,
 } from './types.js'

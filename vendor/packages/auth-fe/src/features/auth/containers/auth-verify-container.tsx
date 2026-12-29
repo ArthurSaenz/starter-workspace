@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 
-import { useAuthStore } from '../../../lib/auth-context.js'
+import { useAuthClient } from '../../../lib/auth-context.js'
 import { useLatest } from '../../../lib/use-latest.js'
 import { safeRedirect } from '../services/libs.js'
-import type { AuthVerifyContainerProps, AuthVerifyState } from '../types.js'
+import type { AuthVerifyContainerProps, AuthVerifyRenderProps } from '../types.js'
 
 export const AuthVerifyContainer = (props: AuthVerifyContainerProps) => {
-  const { token, redirect, onVerified, render } = props
+  const { token, redirectTo, onVerified, render } = props
 
-  const store = useAuthStore<unknown>()
+  const { client } = useAuthClient()
 
-  const [state, setState] = useState<AuthVerifyState>('idle')
+  const [state, setState] = useState<AuthVerifyRenderProps>({ status: 'idle', error: null })
 
   const onVerifiedRef = useLatest(onVerified)
 
@@ -19,24 +19,24 @@ export const AuthVerifyContainer = (props: AuthVerifyContainerProps) => {
 
     const run = async () => {
       if (!token) {
-        setState('error')
+        setState({ status: 'error', error: null })
 
         return
       }
 
-      setState('loading')
+      setState({ status: 'loading', error: null })
 
-      const result = await store.verify(token)
+      const { data, error } = await client.verifyMagicLink({ token })
 
       if (cancelled) return
 
-      if (!result.ok || !store.getState().user) {
-        setState('error')
+      if (error) {
+        setState({ status: 'error', error })
 
         return
       }
 
-      onVerifiedRef.current(safeRedirect(result.redirect ?? redirect))
+      onVerifiedRef.current(safeRedirect(data.redirectTo ?? redirectTo))
     }
 
     void run()
@@ -44,7 +44,7 @@ export const AuthVerifyContainer = (props: AuthVerifyContainerProps) => {
     return () => {
       cancelled = true
     }
-  }, [token, redirect, store, onVerifiedRef])
+  }, [token, redirectTo, client, onVerifiedRef])
 
   return render(state)
 }

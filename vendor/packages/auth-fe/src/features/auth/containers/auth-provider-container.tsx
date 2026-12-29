@@ -1,11 +1,9 @@
 import { AuthContext } from '../../../lib/auth-context.js'
-import type { AuthProviderContainerProps } from '../types.js'
+import type { AuthClient, AuthProviderContainerProps } from '../types.js'
 
+/** Gives the auth containers their client. `auth.useSession` works without it. */
 export const AuthProviderContainer = <TUser,>(props: AuthProviderContainerProps<TUser>) => {
-  const { store, children } = props
+  const { client, children } = props
 
-  return <AuthContext value={store as AuthProviderContainerProps<unknown>['store']}>{children}</AuthContext>
+  return <AuthContext value={client as AuthClient<unknown>}>{children}</AuthContext>
 }
-
-// The original name; consumers still import it.
-export const AuthProvider = AuthProviderContainer

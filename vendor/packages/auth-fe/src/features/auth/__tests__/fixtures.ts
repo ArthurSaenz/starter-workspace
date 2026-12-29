@@ -1,12 +1,17 @@
-import type { AuthPaths } from '../types.js'
+import { vi } from 'vitest'
 
-export const PATHS: AuthPaths = {
+import { createAuthClient } from '../services/main.js'
+import type { AuthClientOptions } from '../types.js'
+
+export const URLS = {
   requestMagicLink: '/api/v1/auth/magic-link',
   verifyMagicLink: '/api/v1/auth/magic-link/verify',
   me: '/api/v1/auth/me',
   refresh: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
 }
+
+type RouteName = keyof typeof URLS
 
 export interface TestUser {
   id: string
@@ -15,18 +20,97 @@ export interface TestUser {
 
 export const USER: TestUser = { id: '1', email: 'a@b.com' }
 
+export const OTHER_USER: TestUser = { id: '2', email: 'y@b.com' }
+
 const jsonHeaders = { 'content-type': 'application/json' }
 
 export const okResponse = (body: unknown) => {
   return new Response(JSON.stringify(body), { status: 200, headers: jsonHeaders })
 }
 
-export const errorResponse = (status: number, body: unknown) => {
+export const errorResponse = (status: number, body: unknown = {}) => {
   return new Response(JSON.stringify(body), { status, headers: jsonHeaders })
 }
 
-export const callsTo = (fetchMock: { mock: { calls: unknown[][] } }, path: string) => {
-  return fetchMock.mock.calls.filter((call) => {
-    return String(call[0]).includes(path)
+export const unauthorized = () => {
+  return errorResponse(401, { type: 'UNAUTHENTICATED', message: 'Missing access token' })
+}
+
+type Handler = () => Response | Promise<Response>
+
+/** The auth API behind `fetch`: a signed-in user whose refresh cookie is dead, unless overridden. */
+export const createApi = (overrides: Partial<Record<RouteName, Handler>> = {}) => {
+  const handlers: Record<RouteName, Handler> = {
+    requestMagicLink: () => {
+      return okResponse({ message: 'ok' })
+    },
+    verifyMagicLink: () => {
+      return okResponse({ ok: true, redirectTo: '/chat' })
+    },
+    me: () => {
+      return okResponse(USER)
+    },
+    refresh: unauthorized,
+    logout: () => {
+      return new Response(null, { status: 204 })
+    },
+    ...overrides,
+  }
+
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    const path = String(input).split('?')[0]
+
+    const route = (Object.keys(URLS) as RouteName[]).find((name) => {
+      return URLS[name] === path
+    })
+
+    if (!route) throw new Error(`unexpected request: ${String(input)}`)
+
+    return handlers[route]()
+  })
+
+  const countOf = (route: RouteName) => {
+    return fetchMock.mock.calls.filter((call) => {
+      return String(call[0]).split('?')[0] === URLS[route]
+    }).length
+  }
+
+  const bodyOf = (route: RouteName): unknown => {
+    const call = fetchMock.mock.calls.find((candidate) => {
+      return candidate[0] === URLS[route]
+    })
+
+    return JSON.parse(String(call?.[1]?.body))
+  }
+
+  return { fetch: fetchMock as typeof fetch, fetchMock, countOf, bodyOf }
+}
+
+export const createTestClient = (
+  overrides: Parameters<typeof createApi>[0] = {},
+  options: AuthClientOptions<TestUser> = {},
+) => {
+  const api = createApi(overrides)
+
+  return { api, auth: createAuthClient<TestUser>({ fetch: api.fetch, ...options }) }
+}
+
+/** A handler that answers when the test says so. */
+export const deferred = () => {
+  const { promise, resolve, reject } = Promise.withResolvers<Response>()
+
+  return {
+    handler: () => {
+      return promise
+    },
+    resolve,
+    reject,
+  }
+}
+
+/** Drains every microtask. */
+export const flush = async () => {
+  await new Promise((resolve) => {
+    setTimeout(resolve)
   })
 }

@@ -1,43 +1,53 @@
-import { createContext, useContext, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 
-import type { AuthState, AuthStore } from './auth-types.js'
+import type { AuthClient, AuthFormState, AuthSession, SessionStore } from './auth-types.js'
 
-export const AuthContext = createContext<AuthStore<unknown> | null>(null)
+export const AuthContext = createContext<AuthClient<unknown> | null>(null)
 
-/**
- * The store `AuthProviderContainer` was given — for its actions (`fetchMe`, `logout`, `refresh`, …).
- *
- * @example
- *     const { fetchMe } = useAuthStore<User>()
- */
-export const useAuthStore = <TUser>(): AuthStore<TUser> => {
-  const store = useContext(AuthContext)
-
-  if (!store) throw new Error('useAuthStore must be used inside <AuthProvider>')
-
-  return store as AuthStore<TUser>
+// Beside the client and not on it, so a host's editor suggests only the public methods.
+interface ClientInternals {
+  store: SessionStore<unknown>
+  hasGoogle: boolean
 }
 
-const identity = <T>(value: T): T => {
-  return value
+const internalsByClient = new WeakMap<object, ClientInternals>()
+
+export const setClientInternals = <TUser>(
+  client: AuthClient<TUser>,
+  internals: { store: SessionStore<TUser>; hasGoogle: boolean },
+): void => {
+  internalsByClient.set(client, internals as ClientInternals)
 }
 
-/**
- * Subscribes to the auth state, or to the slice `selector` picks. Return a primitive or a stored
- * reference from `selector` — a fresh object each call re-renders forever.
- *
- * @example
- *     const status = useAuth((state: AuthState<User>) => state.status)
- */
-export const useAuth = <TUser, TSelected = AuthState<TUser>>(
-  selector: (state: AuthState<TUser>) => TSelected = identity as (state: AuthState<TUser>) => TSelected,
-): TSelected => {
-  const store = useAuthStore<TUser>()
+/** The client `AuthProvider` was given, with the parts only the containers use. */
+export const useAuthClient = <TUser>() => {
+  const client = useContext(AuthContext)
 
-  const getSnapshot = () => {
-    return selector(store.getState())
+  if (!client) throw new Error('auth containers must be used inside <AuthProvider client={auth}>')
+
+  const internals = internalsByClient.get(client)
+
+  if (!internals) throw new Error('<AuthProvider client> must come from createAuthClient')
+
+  return {
+    client: client as AuthClient<TUser>,
+    store: internals.store as SessionStore<TUser>,
+    hasGoogle: internals.hasGoogle,
   }
+}
 
-  // The server snapshot is the same store read: during SSR / prerender it is the initial state.
-  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot)
+/** The session of `store`; the first reader of an unresolved one loads it. */
+export const useStoreSession = <TUser>(store: SessionStore<TUser>): AuthSession<TUser> => {
+  // The server snapshot is the same read: during SSR it is the initial session.
+  const session = useSyncExternalStore(store.subscribe, store.getSession, store.getSession)
+
+  useEffect(() => {
+    if (session.status === 'unknown') void store.loadSession()
+  }, [session.status, store])
+
+  return session
+}
+
+export const useStoreForm = (store: SessionStore<unknown>): AuthFormState => {
+  return useSyncExternalStore(store.subscribe, store.getForm, store.getForm)
 }

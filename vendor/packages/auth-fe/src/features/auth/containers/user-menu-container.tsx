@@ -1,21 +1,17 @@
-import { useAuth } from '../../../lib/auth-context.js'
-import { useLogout } from '../../../lib/use-logout.js'
-import type { AuthState, UserMenuContainerProps } from '../types.js'
+import { useAuthClient, useStoreSession } from '../../../lib/auth-context.js'
+import { useSignOut } from '../../../lib/use-sign-out.js'
+import type { UserMenuContainerProps } from '../types.js'
 
 export const UserMenuContainer = <TUser,>(props: UserMenuContainerProps<TUser>) => {
-  const { onLoggedOut, render } = props
+  const { onSignedOut, render } = props
 
-  const onLogout = useLogout(onLoggedOut)
+  const { store } = useAuthClient<TUser>()
 
-  const status = useAuth((state: AuthState<TUser>) => {
-    return state.status
-  })
+  const { status, user } = useStoreSession(store)
 
-  const user = useAuth((state: AuthState<TUser>) => {
-    return state.user
-  })
+  const onSignOut = useSignOut(onSignedOut)
 
   if (status !== 'authenticated' || !user) return null
 
-  return render({ user, onLogout })
+  return render({ user, onSignOut })
 }

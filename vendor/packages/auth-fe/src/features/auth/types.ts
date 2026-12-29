@@ -1,103 +1,80 @@
 import type { ReactNode } from 'react'
 
 import type {
+  AuthClient,
+  AuthClientError,
   AuthRedirectError,
-  AuthState,
+  AuthResult,
   AuthStatus,
-  AuthStore,
-  MagicLinkRequest,
-  MagicLinkResult,
-  VerifyMagicLinkResult,
 } from '../../lib/auth-types.js'
 
 export type {
+  AuthClient,
+  AuthClientError,
+  AuthErrorCode,
   AuthRedirectError,
-  AuthState,
+  AuthResult,
+  AuthSession,
   AuthStatus,
-  AuthStore,
-  MagicLinkRequest,
-  MagicLinkResult,
-  VerifyMagicLinkResult,
+  MagicLinkInput,
+  RefreshOutcome,
 } from '../../lib/auth-types.js'
 
+/** Each is relative to `basePath`. */
 export interface AuthPaths {
-  /** POST `{ email, redirectUrl? }` — emails the sign-in link. */
+  /** POST `{ email, redirectTo? }`: emails the sign-in link. */
   requestMagicLink: string
-  /** GET `?token=` — exchanges the link's token for the session cookies. */
+  /** GET `?token=`: exchanges the link's token for the session cookies. */
   verifyMagicLink: string
-  /** GET — the signed-in user. */
+  /** GET: the signed-in user. */
   me: string
-  /** POST — rotates the session from the refresh-token cookie. */
+  /** POST: rotates the session from the refresh-token cookie. */
   refresh: string
-  /** POST — ends the session. */
+  /** POST: ends the session. */
   logout: string
-  /** GET `?redirect=` — the API's Google OAuth start; Google sign-in is off when unset. */
-  googleStart?: string
+  /** GET `?redirectTo=`: the API's Google OAuth start. */
+  googleStart: string
 }
 
-export interface AuthClientOptions {
-  paths: AuthPaths
-  /** Prefix for every path; `''` (same-origin) by default. */
+export interface AuthClientOptions<TUser> {
+  /** Where the API mounts its auth routes; `/api/v1/auth` by default. */
+  basePath?: string
+  /** Prefix for every request; `''` (same origin) by default. */
   baseUrl?: string
+  /** For an API that mounts some routes elsewhere under `basePath`. */
+  paths?: Partial<AuthPaths>
+  /** Turns on `signIn.google`. The API must have Google configured too. */
+  google?: boolean
   /** Defaults to the global `fetch`, looked up at call time. */
   fetch?: typeof fetch
   credentials?: RequestCredentials
-  /**
-   * Replaces the client's own `POST paths.refresh`. A host that refreshes from more than one place
-   * passes its single-flight refresh here: two concurrent refreshes present the same refresh token
-   * twice, and a backend with reuse detection revokes the session.
-   */
-  refresh?: () => Promise<boolean>
   /** Performs the full-page Google redirect; defaults to `location.assign`, looked up at call time. */
   navigate?: (url: string) => void
+  /** For tests and SSR. Omitted: not known yet. `null`: signed out. */
+  initialSession?: { user: TUser } | null
 }
 
-export interface AuthClient<TUser> {
-  /** Rejects on any non-2xx or network failure. */
-  requestMagicLink: (request: MagicLinkRequest) => Promise<void>
-  /** Never rejects. */
-  verifyMagicLink: (token: string) => Promise<VerifyMagicLinkResult>
-  /**
-   * Rejects with an `AuthHttpError` on a non-2xx, so a 401 can be told apart, and with
-   * `type: 'INVALID_RESPONSE'` when the body is not a JSON object.
-   */
-  me: () => Promise<TUser>
-  /** Resolves `true` when a fresh access cookie was issued; never rejects. */
-  refresh: () => Promise<boolean>
-  /** Rejects on any non-2xx or network failure. */
-  logout: () => Promise<void>
-  /** Defined only when `paths.googleStart` is set. Navigates away; `redirect` goes through `safeRedirect`. */
-  startGoogleSignIn?: (redirect?: string) => void
-}
-
-export interface AuthStoreOptions<TUser> {
-  /** The text `requestError` takes when a magic-link request fails. */
-  requestErrorText?: string
-  initialState?: Partial<AuthState<TUser>>
-}
-
-export interface AuthProviderProps<TUser> {
-  store: AuthStore<TUser>
+export interface AuthProviderContainerProps<TUser> {
+  client: AuthClient<TUser>
   children?: ReactNode
 }
-
-export type AuthProviderContainerProps<TUser> = AuthProviderProps<TUser>
 
 export interface AuthFormRenderProps {
   status: AuthStatus
   loading: boolean
   sentToEmail: string | null
-  error: string | null
-  onSubmit: (values: { email: string }) => Promise<MagicLinkResult>
+  /** Choose the text by `error.code`. */
+  error: AuthClientError | null
+  onSubmit: (values: { email: string }) => Promise<AuthResult<{ email: string }>>
   onUseDifferentEmail: () => void
-  /** `null` unless the client has `startGoogleSignIn`. */
+  /** `null` unless the client has `google: true`. */
   google: { onStart: () => void } | null
   authError: AuthRedirectError | null
 }
 
 export interface AuthFormContainerProps {
   /** Where to land after sign-in; passed through `safeRedirect`. */
-  redirect?: string
+  redirectTo?: string
   /** Fired when the session is (or becomes) authenticated, with the safe redirect target. */
   onAuthenticated: (target: string) => void
   /** The router's `auth_error` search param; an unknown value renders as `null`. */
@@ -105,32 +82,39 @@ export interface AuthFormContainerProps {
   render: (props: AuthFormRenderProps) => ReactNode
 }
 
-export type AuthVerifyState = 'idle' | 'loading' | 'error'
+export interface AuthVerifyRenderProps {
+  status: 'idle' | 'loading' | 'error'
+  /**
+   * `null` for a page opened without a token. `SESSION_UNAVAILABLE` means the link worked: offer to
+   * open the app (`getSession`, then navigate), not to send a new link.
+   */
+  error: AuthClientError | null
+}
 
 export interface AuthVerifyContainerProps {
   token?: string
-  /** Fallback target when the verify response carries no `redirect`. */
-  redirect?: string
+  /** Fallback target when the verify response carries no `redirectTo`. */
+  redirectTo?: string
   /** Fired once the token is verified and the user is loaded, with the safe redirect target. */
   onVerified: (target: string) => void
-  render: (state: AuthVerifyState) => ReactNode
+  render: (props: AuthVerifyRenderProps) => ReactNode
 }
 
 export interface SessionRenderProps<TUser> {
   user: TUser
-  /** Logs out, then calls `onLoggedOut`. */
-  onLogout: () => Promise<void>
+  /** Signs out, then calls `onSignedOut`. */
+  onSignOut: () => Promise<void>
 }
 
 export interface UserMenuContainerProps<TUser> {
-  onLoggedOut: () => void | Promise<void>
+  onSignedOut: () => void | Promise<void>
   render: (props: SessionRenderProps<TUser>) => ReactNode
 }
 
 export interface RequireAuthContainerProps<TUser> {
   /** Fired when the session resolves unauthenticated — typically a redirect to the sign-in page. */
   onUnauthenticated: () => void
-  onLoggedOut: () => void | Promise<void>
+  onSignedOut: () => void | Promise<void>
   /** Shown while the session is unknown, loading, or unauthenticated (redirect in flight). */
   fallback: ReactNode
   /** Authorization on top of authentication; every signed-in user passes when omitted. */

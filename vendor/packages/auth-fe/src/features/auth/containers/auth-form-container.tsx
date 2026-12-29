@@ -1,41 +1,39 @@
 import { useEffect } from 'react'
 
-import { useAuth, useAuthStore } from '../../../lib/auth-context.js'
+import { useAuthClient, useStoreForm, useStoreSession } from '../../../lib/auth-context.js'
 import { useLatest } from '../../../lib/use-latest.js'
 import { parseAuthRedirectError, safeRedirect } from '../services/libs.js'
 import type { AuthFormContainerProps } from '../types.js'
 
 export const AuthFormContainer = (props: AuthFormContainerProps) => {
-  const { redirect, onAuthenticated, authError, render } = props
+  const { redirectTo, onAuthenticated, authError, render } = props
 
-  const store = useAuthStore<unknown>()
+  const { client, store, hasGoogle } = useAuthClient()
 
-  const state = useAuth<unknown>()
+  const { status } = useStoreSession(store)
+
+  const form = useStoreForm(store)
 
   const onAuthenticatedRef = useLatest(onAuthenticated)
 
-  // Resolve an undetermined session, and hand an already-authenticated visitor back to the host.
+  // Hand an already-authenticated visitor back to the host.
   useEffect(() => {
-    if (state.status === 'unknown') {
-      void store.fetchMe()
-    } else if (state.status === 'authenticated') {
-      onAuthenticatedRef.current(safeRedirect(redirect))
-    }
-  }, [state.status, store, redirect, onAuthenticatedRef])
+    if (status === 'authenticated') onAuthenticatedRef.current(safeRedirect(redirectTo))
+  }, [status, redirectTo, onAuthenticatedRef])
 
   return render({
-    status: state.status,
-    loading: state.requestLoading,
-    sentToEmail: state.sentToEmail,
-    error: state.requestError,
+    status,
+    loading: form.loading,
+    sentToEmail: form.sentToEmail,
+    error: form.error,
     onSubmit: (values) => {
-      return store.submitEmail({ email: values.email, redirectUrl: safeRedirect(redirect) })
+      return client.signIn.magicLink({ email: values.email, redirectTo: safeRedirect(redirectTo) })
     },
     onUseDifferentEmail: store.resetSentEmail,
-    google: store.startGoogleSignIn
+    google: hasGoogle
       ? {
           onStart: () => {
-            store.startGoogleSignIn!(safeRedirect(redirect))
+            client.signIn.google({ redirectTo })
           },
         }
       : null,

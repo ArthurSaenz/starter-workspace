@@ -1,39 +1,29 @@
 import { useEffect } from 'react'
 
-import { useAuth, useAuthStore } from '../../../lib/auth-context.js'
+import { useAuthClient, useStoreSession } from '../../../lib/auth-context.js'
 import { useLatest } from '../../../lib/use-latest.js'
-import { useLogout } from '../../../lib/use-logout.js'
-import type { AuthState, RequireAuthContainerProps } from '../types.js'
+import { useSignOut } from '../../../lib/use-sign-out.js'
+import type { RequireAuthContainerProps } from '../types.js'
 
 export const RequireAuthContainer = <TUser,>(props: RequireAuthContainerProps<TUser>) => {
-  const { onUnauthenticated, onLoggedOut, fallback, hasAccess, renderDenied, children } = props
+  const { onUnauthenticated, onSignedOut, fallback, hasAccess, renderDenied, children } = props
 
-  const store = useAuthStore<TUser>()
+  const { store } = useAuthClient<TUser>()
 
-  const status = useAuth((state: AuthState<TUser>) => {
-    return state.status
-  })
-
-  const user = useAuth((state: AuthState<TUser>) => {
-    return state.user
-  })
+  const { status, user } = useStoreSession(store)
 
   const onUnauthenticatedRef = useLatest(onUnauthenticated)
 
-  const onLogout = useLogout(onLoggedOut)
+  const onSignOut = useSignOut(onSignedOut)
 
   useEffect(() => {
-    if (status === 'unknown') {
-      void store.fetchMe()
-    } else if (status === 'unauthenticated') {
-      onUnauthenticatedRef.current()
-    }
-  }, [status, store, onUnauthenticatedRef])
+    if (status === 'unauthenticated') onUnauthenticatedRef.current()
+  }, [status, onUnauthenticatedRef])
 
   if (status === 'authenticated' && user) {
     // A signed-in user the host does not allow never mounts the protected tree.
     if (hasAccess && !hasAccess(user)) {
-      return <>{renderDenied?.({ user, onLogout })}</>
+      return <>{renderDenied?.({ user, onSignOut })}</>
     }
 
     return <>{children}</>
