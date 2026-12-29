@@ -376,6 +376,52 @@ describe('taking turns', () => {
     expect(sessionOf(auth)).toMatchObject({ status: 'unauthenticated' })
   })
 
+  it('a refresh that undoes a sign-out is logged out before another tab can use its cookies', async () => {
+    const slow = deferred()
+    const order: string[] = []
+
+    const signingOut = createTestClient(
+      {
+        refresh: slow.handler,
+        logout: () => {
+          order.push('logout')
+
+          return noContent()
+        },
+      },
+      SIGNED_IN,
+    )
+
+    const other = createTestClient(
+      {
+        refresh: () => {
+          order.push('refresh of the other tab')
+
+          return unauthorized()
+        },
+      },
+      SIGNED_IN,
+    )
+
+    void signingOut.auth.refreshSession()
+
+    await vi.waitFor(() => {
+      expect(signingOut.api.countOf('refresh')).toBe(1)
+    })
+
+    void signingOut.auth.signOut()
+    // Sends the logout now, as the 10 s limit would.
+    window.dispatchEvent(new Event('pagehide'))
+
+    const refreshing = other.auth.refreshSession()
+
+    await flush()
+    slow.resolve(refreshed())
+
+    expect(await refreshing).toBe('expired')
+    expect(order).toEqual(['logout', 'logout', 'refresh of the other tab'])
+  })
+
   it('closing the page sends a queued logout at once, and only once', async () => {
     const rotation = deferred()
     const { auth, api } = createTestClient({ refresh: rotation.handler }, SIGNED_IN)
@@ -574,35 +620,7 @@ describe('time limits', () => {
     expect(api.countOf('logout')).toBe(1)
   })
 
-  it('nor when a link was accepted in this tab before its turn, even with storage blocked', async () => {
-    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('blocked', 'SecurityError')
-    })
-
-    const slow = deferred()
-    const link = deferred()
-    const { auth, api } = createTestClient({ refresh: slow.handler, verifyMagicLink: link.handler }, SIGNED_IN)
-
-    void auth.refreshSession()
-    await vi.advanceTimersByTimeAsync(0)
-    void auth.signOut()
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect([api.countOf('refresh'), api.countOf('logout')]).toEqual([1, 1])
-
-    const verifying = auth.verifyMagicLink({ token: 't' })
-
-    slow.resolve(refreshed())
-    await vi.advanceTimersByTimeAsync(0)
-    link.resolve(okResponse({ ok: true }))
-
-    expect((await verifying).data?.user).toEqual(USER)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.countOf('logout')).toBe(1)
-
-    getItem.mockRestore()
-  })
-
-  it('nor when another tab signed in just before its turn', async () => {
+  it('goes out before a queued link, so it cannot end the session that link opens', async () => {
     const slow = deferred()
     const { auth, api } = createTestClient({ refresh: slow.handler }, SIGNED_IN)
 
@@ -610,12 +628,38 @@ describe('time limits', () => {
     await vi.advanceTimersByTimeAsync(0)
     void auth.signOut()
     await vi.advanceTimersByTimeAsync(10_000)
-    expect([api.countOf('refresh'), api.countOf('logout')]).toEqual([1, 1])
 
-    // What a link accepted in another tab leaves behind.
-    localStorage.setItem(STAMP_KEY, String(Date.now()))
+    const verifying = auth.verifyMagicLink({ token: 't' })
+
     slow.resolve(refreshed())
+
+    expect((await verifying).data?.user).toEqual(USER)
+
+    expect(api.routes()).toEqual(['refresh', 'logout', 'logout', 'verifyMagicLink', 'me'])
+  })
+
+  it('a link that answers after a newer one makes the screen ask who it is', async () => {
+    const old = deferred()
+
+    const { auth, api } = createTestClient(
+      { verifyMagicLink: inTurn(old.handler, refreshed), me: inTurn(userAnswer(OTHER_USER), userAnswer(USER)) },
+      SIGNED_IN,
+    )
+
+    void auth.verifyMagicLink({ token: 'old' })
     await vi.advanceTimersByTimeAsync(0)
+    void auth.signOut()
+
+    const verifying = auth.verifyMagicLink({ token: 'new' })
+
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect((await verifying).data?.user).toEqual(OTHER_USER)
+
+    old.resolve(refreshed())
+
+    await vi.waitFor(() => {
+      expect(sessionOf(auth)).toMatchObject({ user: USER })
+    })
 
     expect(api.countOf('logout')).toBe(1)
   })

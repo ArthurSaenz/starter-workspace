@@ -81,6 +81,15 @@ export const createApi = (overrides: Partial<Record<RouteName, Handler>> = {}) =
     }).length
   }
 
+  /** The routes called, in order. */
+  const routes = () => {
+    return fetchMock.mock.calls.map((call) => {
+      return (Object.keys(URLS) as RouteName[]).find((name) => {
+        return URLS[name] === String(call[0]).split('?')[0]
+      })
+    })
+  }
+
   const bodyOf = (route: RouteName): unknown => {
     const call = fetchMock.mock.calls.find((candidate) => {
       return candidate[0] === URLS[route]
@@ -89,7 +98,7 @@ export const createApi = (overrides: Partial<Record<RouteName, Handler>> = {}) =
     return JSON.parse(String(call?.[1]?.body))
   }
 
-  return { fetch: fetchMock as typeof fetch, fetchMock, countOf, bodyOf }
+  return { fetch: fetchMock as typeof fetch, fetchMock, countOf, routes, bodyOf }
 }
 
 export const createTestClient = (

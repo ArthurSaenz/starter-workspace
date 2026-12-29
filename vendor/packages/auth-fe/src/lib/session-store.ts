@@ -113,11 +113,6 @@ export const createSessionStore = <TUser>(
     setSession({ ...SIGNED_OUT, error })
   }
 
-  /** Checks in its turn: a link accepted since, here or in another tab, owns the cookies now. */
-  const repeatLogout = async () => {
-    if (lastChange === 'end' && !clock.hasRecentRefresh()) await api.logout()
-  }
-
   const settleRefresh = (error: AuthClientError | null, startedIn: number): RefreshAnswer => {
     if (error && !hasEndedSession(error)) return { outcome: 'unreachable', error }
 
@@ -133,9 +128,8 @@ export const createSessionStore = <TUser>(
       return { outcome: 'refreshed' }
     }
 
-    // Too late, but its cookies have landed: over those of a new user, or after the sign-out.
+    // Too late, but its cookies have landed over those of a new user.
     if (lastChange === 'start') void reloadSession()
-    else if (!error && hasSentLogout) void enterQueue(repeatLogout)
 
     return { outcome: 'expired' }
   }
@@ -158,6 +152,9 @@ export const createSessionStore = <TUser>(
         const { error } = await api.refresh()
 
         answer(settleRefresh(error, startedIn))
+
+        // It has undone a sign-out. Still in this turn, so no other tab can use or replace the cookies first.
+        if (!error && generation !== startedIn && hasSentLogout) await api.logout()
       })
 
       // A request that never settles must not be the one everybody waits for.
@@ -292,6 +289,9 @@ export const createSessionStore = <TUser>(
       } else if (hasSentLogout) {
         // The logout went ahead of this answer, so it could not end the session the link has opened.
         await api.logout()
+      } else if (lastChange === 'start') {
+        // Another link was accepted since, and this one has replaced its cookies.
+        void reloadSession()
       }
 
       return result
