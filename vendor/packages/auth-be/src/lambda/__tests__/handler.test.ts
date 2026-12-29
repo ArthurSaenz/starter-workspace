@@ -63,7 +63,7 @@ describe('createAuthHandlers', () => {
     expect(refresh.statusCode).toBe(401)
 
     expect(refresh.multiValueHeaders!['Set-Cookie']).toEqual([
-      '__Secure-access_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
+      '__Host-access_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
       '__Secure-refresh_token=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=0',
     ])
   })
@@ -163,7 +163,7 @@ describe('createAuthHandlers', () => {
           return { ...CORS, 'Cache-Control': 'public, max-age=600' }
         },
         clearCookies: () => {
-          return ['__Secure-access_token=; Max-Age=0']
+          return ['__Host-access_token=; Max-Age=0']
         },
         ...(toErrorResponse ? { toErrorResponse } : {}),
       })
@@ -177,6 +177,6 @@ describe('createAuthHandlers', () => {
 
     expect(unknown).toMatchObject({ statusCode: 500, headers: { ...CORS, ...NO_STORE } })
     expect(unauthenticated).toMatchObject({ statusCode: 401, headers: { ...CORS, ...NO_STORE } })
-    expect(unauthenticated.multiValueHeaders!['Set-Cookie']).toEqual(['__Secure-access_token=; Max-Age=0'])
+    expect(unauthenticated.multiValueHeaders!['Set-Cookie']).toEqual(['__Host-access_token=; Max-Age=0'])
   })
 })

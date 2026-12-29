@@ -42,7 +42,7 @@ describe('refreshSession', () => {
 
     expect(second).toEqual({
       accessToken: expect.any(String),
-      accessCookie: expect.stringMatching(/^__Secure-access_token=/),
+      accessCookie: expect.stringMatching(/^__Host-access_token=/),
     })
 
     expect(jwt.verify(second.accessToken, ACCESS_SECRET, IDENTITY)).toMatchObject({ sub: 'u1' })
@@ -63,7 +63,7 @@ describe('refreshSession', () => {
     const late = await auth.refreshSession({ refreshToken: result.refreshToken })
 
     expect(late.refreshCookie).toBeUndefined()
-    expect(late.accessCookie).toMatch(/^__Secure-access_token=/)
+    expect(late.accessCookie).toMatch(/^__Host-access_token=/)
     expect(fakes.sessionStore.revokeAllForUser).not.toHaveBeenCalled()
     await expect(auth.refreshSession({ refreshToken: next.refreshToken! })).resolves.toHaveProperty('refreshCookie')
   })
@@ -407,7 +407,7 @@ describe('session reads', () => {
     const fakes = createFakes([invitedUser()])
     const { auth, result } = await signIn(fakes)
 
-    expect(auth.requireUser({ Cookie: `x=1; __Secure-access_token=${result.accessToken}` }).sub).toBe('u1')
+    expect(auth.requireUser({ Cookie: `x=1; __Host-access_token=${result.accessToken}` }).sub).toBe('u1')
     expect(auth.requireUser({ authorization: `Bearer ${result.accessToken}` }).sub).toBe('u1')
 
     expect(() => {
@@ -415,14 +415,14 @@ describe('session reads', () => {
     }).toThrow(AuthError)
 
     expect(() => {
-      return auth.requireUser({ cookie: '__Secure-access_token=forged' })
+      return auth.requireUser({ cookie: '__Host-access_token=forged' })
     }).toThrow('Invalid access token')
   })
 
   it('authenticate and getMe load the current row', async () => {
     const fakes = createFakes([invitedUser()])
     const { auth, result } = await signIn(fakes)
-    const headers = { cookie: `__Secure-access_token=${result.accessToken}` }
+    const headers = { cookie: `__Host-access_token=${result.accessToken}` }
 
     expect((await auth.authenticate(headers)).user.name).toBe('Ada')
     expect(await auth.getMe(auth.requireUser(headers))).toEqual({ id: 'u1', email: 'ada@example.com' })
@@ -452,7 +452,7 @@ describe('session reads', () => {
     fakes.users.get('u1')!.invited = false
 
     await expectAuthError(
-      read(first.auth, { cookie: `__Secure-access_token=${first.result.accessToken}` }),
+      read(first.auth, { cookie: `__Host-access_token=${first.result.accessToken}` }),
       'NOT_INVITED',
       403,
     )
@@ -479,7 +479,7 @@ describe('session reads', () => {
     fakes.sessionStore.revokeAllForUser.mockRejectedValueOnce(new Error('db down'))
 
     await expectAuthError(
-      auth.authenticate({ cookie: `__Secure-access_token=${result.accessToken}` }, { logger }),
+      auth.authenticate({ cookie: `__Host-access_token=${result.accessToken}` }, { logger }),
       'NOT_INVITED',
       403,
     )

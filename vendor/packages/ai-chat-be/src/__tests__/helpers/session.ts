@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
 
 // Mirrors `signAccessToken` in apps/client/api/src/services/auth/auth.service.ts — the token
-// the browser carries in the `__Secure-access_token` cookie.
+// the browser carries in the `__Host-access_token` cookie.
 export const TEST_JWT_SECRET = 'test-customer-jwt-secret-at-least-32-chars-long'
 export const TEST_CUSTOMER_ID = 'cust-42'
 
@@ -28,5 +28,5 @@ export const signAccessToken = (overrides: SignOverrides = {}): string => {
 
 /** The `cookie` header a signed-in browser sends on a same-origin runtime request. */
 export const sessionCookie = (token = signAccessToken()): string => {
-  return `__Secure-access_token=${token}`
+  return `__Host-access_token=${token}`
 }

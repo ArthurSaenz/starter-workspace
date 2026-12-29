@@ -369,7 +369,7 @@ describe('google sign-in: state and provider', () => {
 
     const cases: [GoogleFailureStep, CallbackOptions][] = [
       ['missing-cookie', { cookie: '' }],
-      ['missing-cookie', { cookie: '__Secure-access_token=abc' }],
+      ['missing-cookie', { cookie: '__Host-access_token=abc' }],
       ['bad-signature', { cookie: `__Secure-google_oauth=${forgedState}` }],
       ['bad-signature', { cookie: '__Secure-google_oauth=not-a-jwt' }],
       ['expired', { elapseMs: 601 * 1000 }],

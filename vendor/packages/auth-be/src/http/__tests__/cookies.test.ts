@@ -13,7 +13,7 @@ import {
 describe('resolveCookieOptions', () => {
   it('defaults every name and path', () => {
     expect(resolveCookieOptions()).toEqual({
-      accessName: '__Secure-access_token',
+      accessName: '__Host-access_token',
       refreshName: '__Secure-refresh_token',
       accessPath: '/',
       refreshPath: '/api/v1/auth',
@@ -25,6 +25,19 @@ describe('resolveCookieOptions', () => {
       refreshName: '__Secure-refresh_token',
       refreshPath: '/auth',
     })
+  })
+
+  it.each([
+    ['access', { accessPath: '/api' }],
+    ['refresh', { refreshName: '__Host-refresh' }],
+  ])('refuses a __Host- %s cookie on a narrower path, which the browser would silently drop', (_label, options) => {
+    expect(() => {
+      return resolveCookieOptions(options)
+    }).toThrow('needs the path "/"')
+  })
+
+  it('takes a __Host- refresh cookie on the whole host', () => {
+    expect(resolveCookieOptions({ refreshName: '__Host-refresh', refreshPath: '/' }).refreshPath).toBe('/')
   })
 })
 
@@ -66,7 +79,7 @@ describe('parseCookieHeader', () => {
 
 describe('extracting tokens', () => {
   it('prefers the access cookie over a bearer header', () => {
-    expect(extractAccessToken({ cookie: '__Secure-access_token=fromCookie', authorization: 'Bearer fromHeader' })).toBe(
+    expect(extractAccessToken({ cookie: '__Host-access_token=fromCookie', authorization: 'Bearer fromHeader' })).toBe(
       'fromCookie',
     )
 
@@ -77,7 +90,7 @@ describe('extracting tokens', () => {
     ['no headers', undefined],
     ['an empty bearer', { authorization: 'Bearer ' }],
     ['another scheme', { authorization: 'Basic abc' }],
-    ['an empty cookie', { cookie: '__Secure-access_token=' }],
+    ['an empty cookie', { cookie: '__Host-access_token=' }],
   ])('finds no access token in %s', (_label, headers) => {
     expect(extractAccessToken(headers)).toBeNull()
   })

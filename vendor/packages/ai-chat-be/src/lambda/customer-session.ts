@@ -3,7 +3,7 @@ import type { HeaderBag } from '@wl/auth-be'
 import { extractAccessToken as extractToken, verifySession } from '@wl/auth-be'
 
 // The chat runtime answers only a signed-in traveller: the endpoint is otherwise anonymous,
-// unrate-limited and backed by a paid model key. The session is the `__Secure-access_token` cookie the host's
+// unrate-limited and backed by a paid model key. The session is the `__Host-access_token` cookie the host's
 // sign-in mints; the host passes that sign-in's issuer and audience, and a drift between the two
 // rejects every chat request with a 401.
 

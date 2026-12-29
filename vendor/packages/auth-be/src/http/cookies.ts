@@ -1,8 +1,11 @@
 import type { HeaderBag } from './headers.js'
 import { readHeader } from './headers.js'
 
-// `__Secure-`: the browser refuses such a name without `Secure`, so a page on plain http cannot plant one.
-export const ACCESS_COOKIE_NAME = '__Secure-access_token'
+const HOST_PREFIX = '__Host-'
+
+// The browser enforces what the prefixes promise. `__Host-`: https, this host only, `Path=/`, so a sibling
+// subdomain cannot plant one. The refresh cookie keeps its narrow path, which allows only `__Secure-` (https).
+export const ACCESS_COOKIE_NAME = '__Host-access_token'
 export const REFRESH_COOKIE_NAME = '__Secure-refresh_token'
 
 export interface CookieOptions {
@@ -21,13 +24,27 @@ export type ResolvedCookieOptions = Required<CookieOptions>
 
 const BEARER_PREFIX = 'Bearer '
 
+const assertHostPrefix = (name: string, path: string): void => {
+  // The browser drops such a cookie without a word, and nobody could sign in.
+  if (name.startsWith(HOST_PREFIX) && path !== '/') {
+    throw new Error(
+      `auth: cookie ${name} needs the path "/", not "${path}"; name it without ${HOST_PREFIX} or drop the path`,
+    )
+  }
+}
+
 export const resolveCookieOptions = (options: CookieOptions = {}): ResolvedCookieOptions => {
-  return {
+  const cookies = {
     accessName: options.accessName ?? ACCESS_COOKIE_NAME,
     refreshName: options.refreshName ?? REFRESH_COOKIE_NAME,
     accessPath: options.accessPath ?? '/',
     refreshPath: options.refreshPath ?? '/api/v1/auth',
   }
+
+  assertHostPrefix(cookies.accessName, cookies.accessPath)
+  assertHostPrefix(cookies.refreshName, cookies.refreshPath)
+
+  return cookies
 }
 
 const buildCookie = (name: string, value: string, path: string, maxAgeSec: number): string => {

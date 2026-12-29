@@ -569,7 +569,7 @@ describe('verifyMagicLink', () => {
     expect(result.redirectUrl).toBe('/trips')
 
     expect(result.accessCookie).toMatch(
-      /^__Secure-access_token=.+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=900$/,
+      /^__Host-access_token=.+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=900$/,
     )
 
     expect(result.refreshCookie).toMatch(/; Path=\/api\/v1\/auth; Max-Age=604800$/)

@@ -168,7 +168,7 @@ describe('auth routes', () => {
     const late = await wrap(routes.refresh)({ headers: { cookie } })
 
     expect(late.statusCode).toBe(200)
-    expect(late.multiValueHeaders!['Set-Cookie']).toEqual([expect.stringMatching(/^__Secure-access_token=/)])
+    expect(late.multiValueHeaders!['Set-Cookie']).toEqual([expect.stringMatching(/^__Host-access_token=/)])
 
     fakes.sessions[0]!.revokedAt = new Date(Date.now() - 31_000)
 

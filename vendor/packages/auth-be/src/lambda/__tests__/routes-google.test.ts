@@ -132,7 +132,7 @@ describe('google routes', () => {
       body: '',
     })
 
-    expect(access).toMatch(/^__Secure-access_token=.+; Path=\/; Max-Age=900$/)
+    expect(access).toMatch(/^__Host-access_token=.+; Path=\/; Max-Age=900$/)
     expect(refresh).toMatch(/^__Secure-refresh_token=.+; Path=\/api\/v1\/auth; Max-Age=604800$/)
     expect(clearState).toBe(auth.google!.clearStateCookie())
     expect(fakes.sessions[0]).toMatchObject({ userId: 'u1', ipAddress: IP, userAgent: 'vitest' })
