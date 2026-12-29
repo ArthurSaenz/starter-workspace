@@ -1,3 +1,5 @@
+import { isIPv4, isIPv6 } from 'node:net'
+
 import type { AuthContext, RateLimiter } from './ports.js'
 
 export interface RateLimitConfig {
@@ -49,9 +51,42 @@ export const assertRateLimits = (overrides: Partial<RateLimitConfig> = {}): void
   }
 }
 
-/** A missing IP shares one bucket rather than skipping the per-IP limit. */
+/** The eight groups of an IPv6 address, whatever way it was written. */
+const ipv6Groups = (address: string): string[] => {
+  // The URL parser knows every spelling and answers the shortest one.
+  const [head, tail] = new URL(`http://[${address}]`).hostname.slice(1, -1).split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+
+  return [...left, ...'0'.repeat(8 - left.length - right.length), ...right]
+}
+
+const toIPv4 = (groups: string[]): string => {
+  return groups
+    .flatMap((group) => {
+      const value = Number.parseInt(group, 16)
+
+      return [value >> 8, value & 255]
+    })
+    .join('.')
+}
+
+/**
+ * What the per-IP limits count. One customer gets a whole IPv6 `/64`, so counting single addresses would
+ * give a caller endless budgets. A missing IP shares one bucket rather than skipping the limit.
+ */
 export const ipBucket = (ipAddress: string | undefined): string => {
-  return ipAddress || 'unknown'
+  if (!ipAddress) return 'unknown'
+
+  // Brackets and a zone id are spelling, not address.
+  const address = ipAddress.replaceAll(/[[\]]/g, '').split('%', 1).join('')
+
+  if (isIPv4(address) || !isIPv6(address)) return ipAddress
+
+  const groups = ipv6Groups(address)
+  const isMappedIPv4 = groups.slice(0, 6).join(':') === '0:0:0:0:0:ffff'
+
+  return isMappedIPv4 ? toIPv4(groups.slice(6)) : `${groups.slice(0, 4).join(':')}::/64`
 }
 
 /** Counts one hit against `key`; `false` once it is over `limit` for the window. */
