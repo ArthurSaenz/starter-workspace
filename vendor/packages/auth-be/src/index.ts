@@ -25,12 +25,32 @@ export type { CookieOptions, ResolvedCookieOptions } from './http/cookies.js'
 export { readHeader } from './http/headers.js'
 export type { HeaderBag } from './http/headers.js'
 export { sanitizeRedirectUrl } from './http/redirect.js'
+export { checkRequestOrigin } from './http/request-origin.js'
+export type { OriginPolicy, RequestOriginInput, RequestOriginOutcome } from './http/request-origin.js'
+export { createAuth } from './lambda/auth.js'
+export type { Auth, AuthConfig, AuthStorage, DefaultMe, SendMagicLinkInput } from './lambda/auth.js'
 export { extractSourceIp, extractUserAgent } from './lambda/client-ip.js'
 export type { ClientIpOptions } from './lambda/client-ip.js'
+export { fromEngine } from './lambda/engine-source.js'
+export type { EngineSession, FromEngineOptions, SessionEngine } from './lambda/engine-source.js'
+export { createGatewayAuthorizer, GATEWAY_UNAUTHORIZED_MESSAGE } from './lambda/gateway-authorizer.js'
+export type {
+  GatewayAuthorizerDecision,
+  GatewayAuthorizerEvent,
+  GatewayAuthorizerOptions,
+  GatewayAuthorizerResult,
+  GatewayRequest,
+  GatewayVerdict,
+} from './lambda/gateway-authorizer.js'
+export { fromGateway } from './lambda/gateway-context.js'
+export type { FromGatewayOptions, GatewaySession } from './lambda/gateway-context.js'
+export { createGuard } from './lambda/guard.js'
+export type { Guard, GuardDecision, GuardedHandler, GuardOptions, GuardRules } from './lambda/guard.js'
 export { createAuthHandlers, toLambdaHandler } from './lambda/handler.js'
 export type { AuthHandlersOptions, ToLambdaHandlerOptions } from './lambda/handler.js'
 export { createAuthRoutes } from './lambda/routes.js'
 export type { AuthRoutesOptions } from './lambda/routes.js'
+export type { GuardEvent, SessionRead, SessionSource } from './lambda/session-source.js'
 export type { AuthRoute, LambdaEvent, LambdaResult } from './lambda/types.js'
 export { DEFAULT_INVITE_TOKEN_TTL_MIN, DEFAULT_MAGIC_TOKEN_TTL_MIN } from './magic-link/config.js'
 export type { RequestMagicLinkInput, VerifyMagicLinkInput, VerifyMagicLinkResult } from './magic-link/config.js'

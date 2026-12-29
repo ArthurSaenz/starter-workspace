@@ -16,7 +16,7 @@ export interface ToLambdaHandlerOptions<TCtx> {
   onError?: (error: unknown) => void | Promise<void>
 }
 
-const defaultErrorResponse = (error: unknown): { statusCode: number; body: unknown } => {
+export const defaultErrorResponse = (error: unknown): { statusCode: number; body: unknown } => {
   if (error instanceof AuthError) {
     return { statusCode: error.status, body: { type: error.code, message: error.message } }
   }
