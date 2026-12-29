@@ -120,7 +120,7 @@ describe('buffered copilotkit handler', () => {
     const anonymous = await handler({ ...event, headers: { host: 'arthur.example.com' } }, contextWith(28000))
 
     const forged = await handler(
-      { ...event, headers: { ...event.headers, cookie: 'access_token=not-a-jwt' } },
+      { ...event, headers: { ...event.headers, cookie: '__Secure-access_token=not-a-jwt' } },
       contextWith(28000),
     )
 

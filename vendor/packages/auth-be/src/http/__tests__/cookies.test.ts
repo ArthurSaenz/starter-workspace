@@ -13,8 +13,8 @@ import {
 describe('resolveCookieOptions', () => {
   it('defaults every name and path', () => {
     expect(resolveCookieOptions()).toEqual({
-      accessName: 'access_token',
-      refreshName: 'refresh_token',
+      accessName: '__Secure-access_token',
+      refreshName: '__Secure-refresh_token',
       accessPath: '/',
       refreshPath: '/api/v1/auth',
     })
@@ -22,7 +22,7 @@ describe('resolveCookieOptions', () => {
 
   it('keeps the defaults a partial override leaves out', () => {
     expect(resolveCookieOptions({ refreshPath: '/auth' })).toMatchObject({
-      refreshName: 'refresh_token',
+      refreshName: '__Secure-refresh_token',
       refreshPath: '/auth',
     })
   })
@@ -66,7 +66,7 @@ describe('parseCookieHeader', () => {
 
 describe('extracting tokens', () => {
   it('prefers the access cookie over a bearer header', () => {
-    expect(extractAccessToken({ cookie: 'access_token=fromCookie', authorization: 'Bearer fromHeader' })).toBe(
+    expect(extractAccessToken({ cookie: '__Secure-access_token=fromCookie', authorization: 'Bearer fromHeader' })).toBe(
       'fromCookie',
     )
 
@@ -77,13 +77,13 @@ describe('extracting tokens', () => {
     ['no headers', undefined],
     ['an empty bearer', { authorization: 'Bearer ' }],
     ['another scheme', { authorization: 'Basic abc' }],
-    ['an empty cookie', { cookie: 'access_token=' }],
+    ['an empty cookie', { cookie: '__Secure-access_token=' }],
   ])('finds no access token in %s', (_label, headers) => {
     expect(extractAccessToken(headers)).toBeNull()
   })
 
   it('reads the refresh token from its cookie only', () => {
-    expect(extractRefreshToken({ cookie: 'refresh_token=r1' })).toBe('r1')
+    expect(extractRefreshToken({ cookie: '__Secure-refresh_token=r1' })).toBe('r1')
     expect(extractRefreshToken({ cookie: 'rid=r2' }, 'rid')).toBe('r2')
     expect(extractRefreshToken({ authorization: 'Bearer r3' })).toBeNull()
   })

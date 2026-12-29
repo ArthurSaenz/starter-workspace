@@ -567,7 +567,11 @@ describe('verifyMagicLink', () => {
 
     expect(access).toMatchObject({ sub: 'u1', roles: ['user'], authMethod: 'magic' })
     expect(result.redirectUrl).toBe('/trips')
-    expect(result.accessCookie).toMatch(/^access_token=.+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=900$/)
+
+    expect(result.accessCookie).toMatch(
+      /^__Secure-access_token=.+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=900$/,
+    )
+
     expect(result.refreshCookie).toMatch(/; Path=\/api\/v1\/auth; Max-Age=604800$/)
     expect(fakes.sessions[0]).toMatchObject({ userId: 'u1', tokenHash: hashToken(result.refreshToken) })
     expect(onSignIn).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), undefined)

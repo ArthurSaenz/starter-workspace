@@ -141,7 +141,7 @@ describe('google sign-in: happy path', () => {
 
     expect(result.cookies).toHaveLength(3)
     expect(access).toMatchObject({ sub: 'u1', authMethod: 'google' })
-    expect(refreshCookie).toMatch(/^refresh_token=.+; Path=\/api\/v1\/auth; Max-Age=604800$/)
+    expect(refreshCookie).toMatch(/^__Secure-refresh_token=.+; Path=\/api\/v1\/auth; Max-Age=604800$/)
     expect(clearCookie).toBe(engine.clearStateCookie())
     expect(fakes.userStore.findByEmail).toHaveBeenCalledWith('ada@example.com', expect.anything())
     expect(fakes.sessions[0]).toMatchObject({ userId: 'u1', ipAddress: IP, userAgent: 'vitest' })
@@ -369,7 +369,7 @@ describe('google sign-in: state and provider', () => {
 
     const cases: [GoogleFailureStep, CallbackOptions][] = [
       ['missing-cookie', { cookie: '' }],
-      ['missing-cookie', { cookie: 'access_token=abc' }],
+      ['missing-cookie', { cookie: '__Secure-access_token=abc' }],
       ['bad-signature', { cookie: `__Secure-google_oauth=${forgedState}` }],
       ['bad-signature', { cookie: '__Secure-google_oauth=not-a-jwt' }],
       ['expired', { elapseMs: 601 * 1000 }],

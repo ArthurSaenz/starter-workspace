@@ -9,12 +9,12 @@ import type { LambdaResult } from '../../index.js'
 const CORS = { 'Access-Control-Allow-Origin': 'https://app.test', 'Access-Control-Allow-Credentials': 'true' }
 const HEADERS = { ...CORS, 'Cache-Control': 'no-store' }
 
-const ACCESS_COOKIE = 'access_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900'
-const REFRESH_COOKIE = 'refresh_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=604800'
+const ACCESS_COOKIE = '__Secure-access_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900'
+const REFRESH_COOKIE = '__Secure-refresh_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=604800'
 
 const CLEAR_COOKIES = [
-  'access_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
-  'refresh_token=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=0',
+  '__Secure-access_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
+  '__Secure-refresh_token=; HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth; Max-Age=0',
 ]
 
 const normalise = (result: LambdaResult) => {

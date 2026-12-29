@@ -5,9 +5,9 @@ import { TEST_SESSION } from './helpers/handler-options.js'
 import { TEST_CUSTOMER_ID, TEST_JWT_SECRET, sessionCookie, signAccessToken } from './helpers/session.js'
 
 describe('extractAccessToken', () => {
-  it('reads the access_token cookie regardless of header casing and cookie order', () => {
-    expect(extractAccessToken({ Cookie: 'refresh_token=r; access_token=abc; other=1' })).toBe('abc')
-    expect(extractAccessToken({ cookie: 'access_token=abc' })).toBe('abc')
+  it('reads the session cookie regardless of header casing and cookie order', () => {
+    expect(extractAccessToken({ Cookie: '__Secure-refresh_token=r; __Secure-access_token=abc; other=1' })).toBe('abc')
+    expect(extractAccessToken({ cookie: '__Secure-access_token=abc' })).toBe('abc')
   })
 
   it('falls back to a bearer Authorization header', () => {
@@ -16,7 +16,7 @@ describe('extractAccessToken', () => {
   })
 
   it('treats a malformed percent-escape in the cookie as no token instead of throwing', () => {
-    expect(extractAccessToken({ cookie: 'access_token=%E0%A4%A' })).toBeUndefined()
+    expect(extractAccessToken({ cookie: '__Secure-access_token=%E0%A4%A' })).toBeUndefined()
   })
 
   it('returns undefined with no headers, no cookie and no bearer', () => {

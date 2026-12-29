@@ -1,6 +1,10 @@
 import type { HeaderBag } from './headers.js'
 import { readHeader } from './headers.js'
 
+// `__Secure-`: the browser refuses such a name without `Secure`, so a page on plain http cannot plant one.
+export const ACCESS_COOKIE_NAME = '__Secure-access_token'
+export const REFRESH_COOKIE_NAME = '__Secure-refresh_token'
+
 export interface CookieOptions {
   accessName?: string
   refreshName?: string
@@ -19,8 +23,8 @@ const BEARER_PREFIX = 'Bearer '
 
 export const resolveCookieOptions = (options: CookieOptions = {}): ResolvedCookieOptions => {
   return {
-    accessName: options.accessName ?? 'access_token',
-    refreshName: options.refreshName ?? 'refresh_token',
+    accessName: options.accessName ?? ACCESS_COOKIE_NAME,
+    refreshName: options.refreshName ?? REFRESH_COOKIE_NAME,
     accessPath: options.accessPath ?? '/',
     refreshPath: options.refreshPath ?? '/api/v1/auth',
   }
@@ -71,7 +75,7 @@ export const parseCookieHeader = (header: string | undefined): Record<string, st
 }
 
 /** Cookie first (the browser path); a bearer header serves server-side callers and tests. */
-export const extractAccessToken = (headers: HeaderBag, cookieName = 'access_token'): string | null => {
+export const extractAccessToken = (headers: HeaderBag, cookieName = ACCESS_COOKIE_NAME): string | null => {
   const fromCookie = parseCookieHeader(readHeader(headers, 'cookie'))[cookieName]
 
   if (fromCookie) return fromCookie
@@ -85,6 +89,6 @@ export const extractAccessToken = (headers: HeaderBag, cookieName = 'access_toke
   return null
 }
 
-export const extractRefreshToken = (headers: HeaderBag, cookieName = 'refresh_token'): string | null => {
+export const extractRefreshToken = (headers: HeaderBag, cookieName = REFRESH_COOKIE_NAME): string | null => {
   return parseCookieHeader(readHeader(headers, 'cookie'))[cookieName] || null
 }
