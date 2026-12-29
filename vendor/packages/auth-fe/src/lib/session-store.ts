@@ -136,6 +136,7 @@ export const createSessionStore = <TUser>(
 
   const requestRefresh = (): Promise<RefreshAnswer> => {
     const startedIn = generation
+    const signOutsBefore = signOutCount
 
     const request = new Promise<RefreshAnswer>((resolve) => {
       const answer = (value: RefreshAnswer) => {
@@ -154,7 +155,7 @@ export const createSessionStore = <TUser>(
         answer(settleRefresh(error, startedIn))
 
         // It has undone a sign-out. Still in this turn, so no other tab can use or replace the cookies first.
-        if (!error && generation !== startedIn && hasSentLogout) await api.logout()
+        if (!error && signOutCount !== signOutsBefore && hasSentLogout) await api.logout()
       })
 
       // A request that never settles must not be the one everybody waits for.

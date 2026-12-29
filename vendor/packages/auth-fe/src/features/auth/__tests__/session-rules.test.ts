@@ -620,6 +620,28 @@ describe('time limits', () => {
     expect(api.countOf('logout')).toBe(1)
   })
 
+  it.each([
+    ['', false],
+    [' that is then expired on screen', true],
+  ])('is never sent for a user who signed in through another tab%s', async (_label, isExpired) => {
+    const rotation = deferred()
+    const { auth, api } = createTestClient({ refresh: rotation.handler }, SIGNED_IN)
+
+    await auth.signOut()
+    // The other tab has set new cookies, and this one finds the user by asking.
+    await auth.getSession()
+
+    void auth.refreshSession()
+    await vi.advanceTimersByTimeAsync(0)
+
+    if (isExpired) auth.expireSession()
+
+    rotation.resolve(refreshed())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.routes()).toEqual(['logout', 'me', 'refresh'])
+  })
+
   it('goes out before a queued link, so it cannot end the session that link opens', async () => {
     const slow = deferred()
     const { auth, api } = createTestClient({ refresh: slow.handler }, SIGNED_IN)
