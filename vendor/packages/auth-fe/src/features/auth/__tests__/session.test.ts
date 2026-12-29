@@ -18,9 +18,9 @@ import type { TestUser } from './fixtures.js'
 const SIGNED_IN = { user: USER, status: 'authenticated', error: null }
 const SIGNED_OUT = { user: null, status: 'unauthenticated', error: null }
 
-const createStore = (overrides: Parameters<typeof createApi>[0] = {}, initial?: { user: TestUser } | null) => {
+const createStore = (overrides: Parameters<typeof createApi>[0] = {}, initialSession?: { user: TestUser } | null) => {
   const api = createApi(overrides)
-  const store = createSessionStore(createAuthApi<TestUser>({}, api.fetch), initial)
+  const store = createSessionStore(createAuthApi<TestUser>({}, api.fetch), { scope: '/api/v1/auth', initialSession })
 
   return { api, store }
 }

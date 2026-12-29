@@ -19,13 +19,17 @@ export const setClientInternals = <TUser>(
   internalsByClient.set(client, internals as ClientInternals)
 }
 
+export const getClientInternals = (client: object): ClientInternals | undefined => {
+  return internalsByClient.get(client)
+}
+
 /** The client `AuthProvider` was given, with the parts only the containers use. */
 export const useAuthClient = <TUser>() => {
   const client = useContext(AuthContext)
 
   if (!client) throw new Error('auth containers must be used inside <AuthProvider client={auth}>')
 
-  const internals = internalsByClient.get(client)
+  const internals = getClientInternals(client)
 
   if (!internals) throw new Error('<AuthProvider client> must come from createAuthClient')
 

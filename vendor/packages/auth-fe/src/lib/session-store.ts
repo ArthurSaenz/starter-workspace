@@ -9,9 +9,19 @@ import type {
   RefreshOutcome,
   SessionStore,
 } from './auth-types.js'
+import { createCookieQueue } from './cookie-queue.js'
+import { createRefreshClock } from './refresh-clock.js'
+import { CALLER_LIMIT_MS, withTimeout } from './timing.js'
 
 type SessionResult<TUser> = AuthResult<{ user: TUser } | null>
 type VerifyResult<TUser> = AuthResult<{ user: TUser; redirectTo?: string }>
+type RefreshAnswer = { outcome: 'refreshed' | 'expired' } | { outcome: 'unreachable'; error: AuthClientError }
+
+export interface SessionStoreOptions<TUser> {
+  /** Names the lock and the storage key; clients of one API share them across tabs. */
+  scope: string
+  initialSession?: { user: TUser } | null
+}
 
 export interface SessionActions<TUser> extends SessionStore<TUser> {
   sendMagicLink: (input: MagicLinkInput) => Promise<AuthResult<{ email: string }>>
@@ -19,12 +29,15 @@ export interface SessionActions<TUser> extends SessionStore<TUser> {
   signOut: () => Promise<AuthResult<null>>
   refreshSession: () => Promise<RefreshOutcome>
   expireSession: () => void
+  /** Changes whenever the session starts or ends, so late answers can tell that they are late. */
+  getGeneration: () => number
 }
 
 const SIGNED_OUT = { user: null, status: 'unauthenticated', error: null } as const
+const UNKNOWN = { user: null, status: 'unknown', error: null } as const
 
 const toInitialSession = <TUser>(initial: { user: TUser } | null | undefined): AuthSession<TUser> => {
-  if (initial === undefined) return { user: null, status: 'unknown', error: null }
+  if (initial === undefined) return UNKNOWN
 
   return initial ? { user: initial.user, status: 'authenticated', error: null } : SIGNED_OUT
 }
@@ -34,13 +47,20 @@ const hasEndedSession = (error: AuthClientError): boolean => {
   return error.status === 401 || (error.status === 403 && error.code === 'NOT_INVITED')
 }
 
+const timeoutError = (action: string): AuthClientError => {
+  return { code: 'TIMEOUT', message: `Auth API: no answer to ${action} in ${CALLER_LIMIT_MS / 1000} s` }
+}
+
 /** The session and the sign-in form's state, with the actions that change them. */
 export const createSessionStore = <TUser>(
   api: AuthApi<TUser>,
-  initialSession?: { user: TUser } | null,
+  options: SessionStoreOptions<TUser>,
 ): SessionActions<TUser> => {
+  const enterQueue = createCookieQueue(`auth:${options.scope}`)
+  const clock = createRefreshClock(`auth:session-refreshed-at:${options.scope}`)
+
   // Two objects, so a change of the form never re-renders a reader of the session.
-  let session = toInitialSession(initialSession)
+  let session = toInitialSession(options.initialSession)
   let form: AuthFormState = { loading: false, sentToEmail: null, error: null }
 
   const listeners = new Set<() => void>()
@@ -61,11 +81,17 @@ export const createSessionStore = <TUser>(
     notify()
   }
 
+  // An answer that began in an older generation is about a session that is gone: it publishes nothing.
+  let generation = 0
+  let lastChange: 'start' | 'end' = 'end'
+  let signOutCount = 0
+  let hasSentLogout = false
+
   // Concurrent callers (a layout, the sign-in form, a StrictMode double-invoke) share one /me.
-  let inFlightLoad: Promise<SessionResult<TUser>> | null = null
+  let inFlightLoad: { generation: number; result: Promise<SessionResult<TUser>> } | null = null
 
   // Two refreshes with one token look like theft to the API, which then revokes every session.
-  let inFlightRefresh: Promise<AuthResult<null>> | null = null
+  let inFlightRefresh: Promise<RefreshAnswer> | null = null
 
   // A token is single-use: StrictMode's double effect would spend it on the first request.
   let inFlightVerify: { token: string; result: Promise<VerifyResult<TUser>> } | null = null
@@ -73,52 +99,148 @@ export const createSessionStore = <TUser>(
   // A double click on "send link" would mail two links, the second invalidating the first.
   let inFlightSend: { email: string; result: Promise<AuthResult<{ email: string }>> } | null = null
 
-  // Bumped by a sign-out, so a /me sent before it can never publish over the cleared session.
-  let sessionEpoch = 0
+  let inFlightSignOut: Promise<AuthResult<null>> | null = null
 
-  const refresh = (): Promise<AuthResult<null>> => {
-    inFlightRefresh ??= api.refresh().finally(() => {
-      inFlightRefresh = null
-    })
-
-    return inFlightRefresh
+  const startGeneration = (change: 'start' | 'end') => {
+    generation += 1
+    lastChange = change
   }
 
-  const load = async (): Promise<SessionResult<TUser>> => {
-    const epoch = sessionEpoch
-    let result = await api.me()
+  const endSession = (error: AuthClientError | null) => {
+    startGeneration('end')
+    setSession({ ...SIGNED_OUT, error })
+  }
 
-    if (result.error?.status === 401 && !(await refresh()).error) result = await api.me()
+  const settleRefresh = (error: AuthClientError | null, startedIn: number): RefreshAnswer => {
+    if (error && !hasEndedSession(error)) return { outcome: 'unreachable', error }
 
-    if (epoch !== sessionEpoch) return ok(null)
+    if (generation === startedIn) {
+      if (error) {
+        endSession(null)
 
+        return { outcome: 'expired' }
+      }
+
+      clock.mark()
+
+      return { outcome: 'refreshed' }
+    }
+
+    // Too late, but its cookies have landed: over those of a new user, or after the sign-out.
+    if (lastChange === 'start') void reloadSession()
+    else if (!error && hasSentLogout) void enterQueue(api.logout)
+
+    return { outcome: 'expired' }
+  }
+
+  const requestRefresh = (): Promise<RefreshAnswer> => {
+    const startedIn = generation
+
+    const request = new Promise<RefreshAnswer>((resolve) => {
+      const answer = (value: RefreshAnswer) => {
+        if (inFlightRefresh === request) inFlightRefresh = null
+
+        resolve(value)
+      }
+
+      const turn = enterQueue(async () => {
+        if (generation !== startedIn) return answer({ outcome: lastChange === 'start' ? 'refreshed' : 'expired' })
+
+        if (clock.hasRecentRefresh()) return answer({ outcome: 'refreshed' })
+
+        const { error } = await api.refresh()
+
+        answer(settleRefresh(error, startedIn))
+      })
+
+      // A request that never settles must not be the one everybody waits for.
+      void turn.then(() => {
+        if (inFlightRefresh === request) inFlightRefresh = null
+      })
+    })
+
+    return request
+  }
+
+  // Never aborted: a rotated cookie lost on the way makes the next refresh look like theft.
+  const refresh = async (): Promise<RefreshAnswer> => {
+    // The session is about to end, and a rotation now would outlive the logout.
+    if (inFlightSignOut) return { outcome: 'expired' }
+
+    inFlightRefresh ??= requestRefresh()
+
+    return withTimeout(inFlightRefresh, CALLER_LIMIT_MS, { outcome: 'unreachable', error: timeoutError('refresh') })
+  }
+
+  /** `null`: there is no answer to publish, because the session has ended or changed meanwhile. */
+  const askWhoIsSignedIn = async (startedIn: number): Promise<AuthResult<TUser> | null> => {
+    const first = await api.me()
+
+    if (first.error?.status !== 401 || generation !== startedIn) return first
+
+    const answer = await refresh()
+
+    if (answer.outcome === 'expired') return null
+
+    if (answer.outcome === 'unreachable') return fail(answer.error)
+
+    return generation === startedIn ? api.me() : null
+  }
+
+  const publish = (result: AuthResult<TUser>): SessionResult<TUser> => {
     if (!result.error) {
       setSession({ user: result.data, status: 'authenticated', error: null })
 
       return ok({ user: result.data })
     }
 
-    // A 401 is an answer ("signed out"), everything else is a failure to find out.
-    const error = result.error.status === 401 ? null : result.error
+    const { error } = result
 
-    setSession({ ...SIGNED_OUT, error })
+    if (error.status === 401) {
+      endSession(null)
 
-    return error ? fail(error) : ok(null)
+      return ok(null)
+    }
+
+    if (hasEndedSession(error)) endSession(error)
+    // An outage says nothing about the session, so a signed-in user stays on the page.
+    else setSession(session.user ? { ...session, error } : { ...SIGNED_OUT, error })
+
+    return fail(error)
+  }
+
+  const load = async (startedIn: number): Promise<SessionResult<TUser>> => {
+    const result = await askWhoIsSignedIn(startedIn)
+
+    if (result && generation === startedIn) return publish(result)
+
+    return lastChange === 'start' ? loadSession() : ok(null)
   }
 
   const loadSession = (): Promise<SessionResult<TUser>> => {
-    if (inFlightLoad) return inFlightLoad
+    if (inFlightLoad?.generation === generation) return inFlightLoad.result
 
-    const request = load().finally(() => {
-      if (inFlightLoad === request) inFlightLoad = null
-    })
+    const request = {
+      generation,
+      result: load(generation).finally(() => {
+        if (inFlightLoad === request) inFlightLoad = null
+      }),
+    }
 
     inFlightLoad = request
 
-    return request
+    return request.result
+  }
+
+  /** Asks again even if a /me is on its way: that one may have used the cookies from before. */
+  const reloadSession = async () => {
+    await inFlightLoad?.result
+    await loadSession()
   }
 
   const sendAndTrack = async (email: string, redirectTo?: string): Promise<AuthResult<{ email: string }>> => {
+    if (session.error) setSession({ ...session, error: null })
+
     setForm({ loading: true, error: null })
 
     const { error } = await api.requestMagicLink({ email, redirectTo })
@@ -135,15 +257,27 @@ export const createSessionStore = <TUser>(
   }
 
   const verifyAndLoad = async (token: string): Promise<VerifyResult<TUser>> => {
-    const epoch = sessionEpoch
-    const verified = await api.verifyMagicLink(token)
+    const signOutsBefore = signOutCount
+
+    const verified = await new Promise<AuthResult<{ redirectTo?: string }>>((resolve) => {
+      void enterQueue(async () => {
+        const result = await api.verifyMagicLink(token)
+
+        if (!result.error && signOutCount === signOutsBefore) {
+          clock.mark()
+          startGeneration('start')
+          // Never the previous user, not even while the new one loads. `unknown`, because
+          // `unauthenticated` would start the host's redirect to the sign-in page.
+          setSession(UNKNOWN)
+        }
+
+        resolve(result)
+      })
+    })
 
     if (verified.error) return fail(verified.error)
 
-    // An in-flight /me used the cookies from before the link, so wait it out and load again.
-    await inFlightLoad
-
-    const loaded = epoch === sessionEpoch ? await loadSession() : ok(null)
+    const loaded = signOutCount === signOutsBefore ? await loadSession() : ok(null)
 
     if (loaded.data) return ok({ user: loaded.data.user, ...verified.data })
 
@@ -154,10 +288,48 @@ export const createSessionStore = <TUser>(
     })
   }
 
-  const expireSession = () => {
-    sessionEpoch += 1
-    inFlightLoad = null
-    setSession(SIGNED_OUT)
+  /** Sends the logout in its turn, but never later than the caller limit or the end of the page. */
+  const startLogout = (): Promise<{ answer: Promise<AuthResult<null>> }> => {
+    return new Promise((resolve) => {
+      let answer: Promise<AuthResult<null>> | null = null
+
+      const start = () => {
+        if (answer) return answer
+
+        clearTimeout(timer)
+        window.removeEventListener('pagehide', start)
+        hasSentLogout = true
+        answer = api.logout()
+        resolve({ answer })
+
+        return answer
+      }
+
+      const timer = setTimeout(start, CALLER_LIMIT_MS)
+
+      window.addEventListener('pagehide', start)
+      void enterQueue(start)
+    })
+  }
+
+  const signOutOnce = async (): Promise<AuthResult<null>> => {
+    signOutCount += 1
+    hasSentLogout = false
+    startGeneration('end')
+
+    const { answer } = await startLogout()
+    const result = await withTimeout(answer, CALLER_LIMIT_MS, fail(timeoutError('sign-out')))
+
+    clock.clear()
+    // A second generation: a /me sent while the logout was on its way must not sign the user back in.
+    endSession(null)
+
+    // A late logout clears the cookies of whoever has signed in since.
+    void answer.then(() => {
+      if (lastChange === 'start') void reloadSession()
+    })
+
+    return result
   }
 
   return {
@@ -166,6 +338,9 @@ export const createSessionStore = <TUser>(
     },
     getForm: () => {
       return form
+    },
+    getGeneration: () => {
+      return generation
     },
     subscribe: (listener) => {
       listeners.add(listener)
@@ -202,23 +377,18 @@ export const createSessionStore = <TUser>(
 
       return result
     },
-    signOut: async () => {
-      sessionEpoch += 1
-      inFlightLoad = null
+    signOut: () => {
+      inFlightSignOut ??= signOutOnce().finally(() => {
+        inFlightSignOut = null
+      })
 
-      const result = await api.logout()
-
-      expireSession()
-
-      return result
+      return inFlightSignOut
     },
     refreshSession: async () => {
-      const { error } = await refresh()
-
-      if (!error) return 'refreshed'
-
-      return hasEndedSession(error) ? 'expired' : 'unreachable'
+      return (await refresh()).outcome
     },
-    expireSession,
+    expireSession: () => {
+      endSession(null)
+    },
   }
 }

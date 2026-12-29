@@ -95,15 +95,15 @@ describe('requests', () => {
     })
 
     await auth.signIn.magicLink({ email: 'a@b.com' })
-    await auth.verifyMagicLink({ token: 'a b&c' })
     await auth.refreshSession()
+    await auth.verifyMagicLink({ token: 'a b&c' })
     await auth.signOut()
 
     expect(urls).toEqual([
       'POST include https://api.example.com/v2/auth/magic-link/request',
+      'POST include https://api.example.com/v2/auth/refresh',
       'GET include https://api.example.com/v2/auth/magic-link/verify?token=a%20b%26c',
       'GET include https://api.example.com/v2/auth/me',
-      'POST include https://api.example.com/v2/auth/refresh',
       'POST include https://api.example.com/v2/auth/logout',
     ])
   })

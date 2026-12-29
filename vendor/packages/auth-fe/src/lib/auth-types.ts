@@ -88,6 +88,11 @@ export interface AuthClient<TUser> {
   signOut: () => Promise<AuthResult<null>>
   /** Rotates the cookies. No `{ data, error }`: all three answers are normal outcomes. */
   refreshSession: () => Promise<RefreshOutcome>
+  /**
+   * `fetch` for your own API: a 401 gets one refresh and one repeat. Other origins pass through, and
+   * nothing is repeated once another user has signed in.
+   */
+  fetch: typeof fetch
   /** Signs out on screen only, with no request, so it returns nothing. */
   expireSession: () => void
   /** The session, typed. Loads it when nobody has yet. */
@@ -105,4 +110,6 @@ export interface AuthApi<TUser> {
   refresh: () => Promise<AuthResult<null>>
   logout: () => Promise<AuthResult<null>>
   googleStartUrl: string
+  /** The routes that write cookies or send a link; {@link AuthClient.fetch} leaves their 401 alone. */
+  authUrls: string[]
 }

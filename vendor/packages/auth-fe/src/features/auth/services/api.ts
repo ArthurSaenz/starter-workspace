@@ -2,7 +2,7 @@ import { fail, ok } from '../../../lib/auth-result.js'
 import type { AuthApi, AuthResult } from '../../../lib/auth-types.js'
 import type { AuthClientOptions, AuthPaths } from '../types.js'
 
-const DEFAULT_BASE_PATH = '/api/v1/auth'
+export const DEFAULT_BASE_PATH = '/api/v1/auth'
 
 const DEFAULT_PATHS: AuthPaths = {
   requestMagicLink: '/magic-link',
@@ -37,7 +37,7 @@ export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch:
     return `${baseUrl}${basePath}${paths[name]}`
   }
 
-  const send = async (url: string, method: 'GET' | 'POST', body?: unknown): Promise<AuthResult<Response>> => {
+  const send = async (url: string, method: 'GET' | 'POST', init: RequestInit = {}): Promise<AuthResult<Response>> => {
     let response: Response
 
     try {
@@ -46,7 +46,7 @@ export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch:
         credentials,
         // Off GETs to spare the preflight; kept on POSTs so a body-less one is never CORS-simple.
         ...(method === 'GET' ? {} : { headers: { 'content-type': 'application/json' } }),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...init,
       })
     } catch (error) {
       return fail({ code: 'NETWORK_ERROR', message: `Auth API: no answer from ${url} (${String(error)})` })
@@ -71,15 +71,15 @@ export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch:
     })
   }
 
-  const post = async (name: keyof AuthPaths, body?: unknown): Promise<AuthResult<null>> => {
-    const { error } = await send(urlOf(name), 'POST', body)
+  const post = async (name: keyof AuthPaths, init?: RequestInit): Promise<AuthResult<null>> => {
+    const { error } = await send(urlOf(name), 'POST', init)
 
     return error ? fail(error) : ok(null)
   }
 
   return {
     requestMagicLink: ({ email, redirectTo }) => {
-      return post('requestMagicLink', { email, ...(redirectTo ? { redirectTo } : {}) })
+      return post('requestMagicLink', { body: JSON.stringify({ email, ...(redirectTo ? { redirectTo } : {}) }) })
     },
     verifyMagicLink: async (token) => {
       const url = urlOf('verifyMagicLink')
@@ -109,8 +109,10 @@ export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch:
       return post('refresh')
     },
     logout: () => {
-      return post('logout')
+      // Outlives the page, so closing the tab right after a click still ends the session.
+      return post('logout', { keepalive: true })
     },
     googleStartUrl: urlOf('googleStart'),
+    authUrls: [urlOf('requestMagicLink'), urlOf('verifyMagicLink'), urlOf('refresh'), urlOf('logout')],
   }
 }

@@ -1,7 +1,8 @@
 import { setClientInternals, useStoreSession } from '../../../lib/auth-context.js'
+import { createAuthFetch } from '../../../lib/auth-fetch.js'
 import { createSessionStore } from '../../../lib/session-store.js'
 import type { AuthClient, AuthClientOptions } from '../types.js'
-import { createAuthApi } from './api.js'
+import { DEFAULT_BASE_PATH, createAuthApi } from './api.js'
 import { safeRedirect } from './libs.js'
 
 /**
@@ -12,7 +13,7 @@ import { safeRedirect } from './libs.js'
  *     export const { useSession } = auth
  */
 export const createAuthClient = <TUser>(options: AuthClientOptions<TUser> = {}): AuthClient<TUser> => {
-  const { google: hasGoogle = false } = options
+  const { google: hasGoogle = false, baseUrl = '', basePath = DEFAULT_BASE_PATH } = options
 
   // Wrapped (not captured) so a global `fetch` stubbed after creation is still the one called.
   const doFetch: typeof fetch =
@@ -30,7 +31,7 @@ export const createAuthClient = <TUser>(options: AuthClientOptions<TUser> = {}):
     })
 
   const api = createAuthApi(options, doFetch)
-  const store = createSessionStore(api, options.initialSession)
+  const store = createSessionStore(api, { scope: `${baseUrl}${basePath}`, initialSession: options.initialSession })
 
   const client: AuthClient<TUser> = {
     signIn: {
@@ -50,6 +51,7 @@ export const createAuthClient = <TUser>(options: AuthClientOptions<TUser> = {}):
     getSession: store.loadSession,
     signOut: store.signOut,
     refreshSession: store.refreshSession,
+    fetch: createAuthFetch({ doFetch, baseUrl, authUrls: api.authUrls, session: store }),
     expireSession: store.expireSession,
     useSession: () => {
       return useStoreSession(store)

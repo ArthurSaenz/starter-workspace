@@ -1,7 +1,8 @@
-import { vi } from 'vitest'
+import { beforeEach, vi } from 'vitest'
 
+import { getClientInternals } from '../../../lib/auth-context.js'
 import { createAuthClient } from '../services/main.js'
-import type { AuthClientOptions } from '../types.js'
+import type { AuthClient, AuthClientOptions } from '../types.js'
 
 export const URLS = {
   requestMagicLink: '/api/v1/auth/magic-link',
@@ -12,6 +13,11 @@ export const URLS = {
 }
 
 type RouteName = keyof typeof URLS
+
+// A refresh of the test before would otherwise count as a recent one.
+beforeEach(() => {
+  localStorage.clear()
+})
 
 export interface TestUser {
   id: string
@@ -95,6 +101,13 @@ export const createTestClient = (
   return { api, auth: createAuthClient<TestUser>({ fetch: api.fetch, ...options }) }
 }
 
+/** What `useSession` would return now, read without React and without starting a load. */
+export const sessionOf = (auth: AuthClient<TestUser>) => {
+  const { user, status, error } = getClientInternals(auth)!.store.getSession()
+
+  return { user, status, code: error?.code ?? null }
+}
+
 /** A handler that answers when the test says so. */
 export const deferred = () => {
   const { promise, resolve, reject } = Promise.withResolvers<Response>()
@@ -105,6 +118,18 @@ export const deferred = () => {
     },
     resolve,
     reject,
+  }
+}
+
+/**
+ * Turns Web Locks off until the returned function is called. Their callbacks arrive in real time,
+ * which fake timers cannot move.
+ */
+export const disableLocks = () => {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined })
+
+  return () => {
+    Reflect.deleteProperty(navigator, 'locks')
   }
 }
 
