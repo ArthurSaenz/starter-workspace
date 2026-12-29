@@ -84,6 +84,8 @@ export interface AuthClient<TUser> {
   verifyMagicLink: (input: { token: string }) => Promise<AuthResult<{ user: TUser; redirectTo?: string }>>
   /** Loads the user. Signed out is `{ data: null, error: null }`; `error` means it could not find out. */
   getSession: () => Promise<AuthResult<{ user: TUser } | null>>
+  /** The session as last known, with no request. For code outside React, such as a route guard. */
+  peekSession: () => AuthSession<TUser>
   /** Ends the session. The browser is signed out even when `error` is set. */
   signOut: () => Promise<AuthResult<null>>
   /** Rotates the cookies. No `{ data, error }`: all three answers are normal outcomes. */

@@ -49,6 +49,7 @@ export const createAuthClient = <TUser>(options: AuthClientOptions<TUser> = {}):
       return store.verifyMagicLink(token)
     },
     getSession: store.loadSession,
+    peekSession: store.getSession,
     signOut: store.signOut,
     refreshSession: store.refreshSession,
     fetch: createAuthFetch({ doFetch, baseUrl, authUrls: api.authUrls, session: store }),

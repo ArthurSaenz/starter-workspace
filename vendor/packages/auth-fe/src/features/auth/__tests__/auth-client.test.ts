@@ -225,6 +225,18 @@ describe('results', () => {
     expect(await auth.signOut()).toEqual({ data: null, error: { message: expect.any(String), ...error } })
   })
 
+  it('peekSession tells what is known and asks nothing', async () => {
+    const { api, auth } = createTestClient()
+
+    expect(auth.peekSession()).toEqual({ user: null, status: 'unknown', error: null })
+    expect(api.countOf('me')).toBe(0)
+
+    await auth.getSession()
+
+    expect(auth.peekSession()).toEqual({ user: USER, status: 'authenticated', error: null })
+    expect(api.countOf('me')).toBe(1)
+  })
+
   it('takes the message from the error body, for logs', async () => {
     const { auth } = createTestClient({ requestMagicLink: unauthorized })
 

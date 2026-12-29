@@ -56,6 +56,7 @@ const response = await auth.fetch('/api/v1/trips')
 | `getSession()`                             | `{ user }`, or `null` when signed out                                      |
 | `signOut()`                                | `null`. The browser is signed out even when `error` is set                 |
 | `useSession()`                             | returns `{ user, status, error }`                                          |
+| `peekSession()`                            | returns `{ user, status, error }` as last known, with no request           |
 | `fetch(input, init?)`                      | returns the `Response`                                                     |
 | `refreshSession()`                         | returns `'refreshed'`, `'expired'` or `'unreachable'`. For a keepalive     |
 | `expireSession()`                          | returns nothing. Signs out on screen, with no request                      |
