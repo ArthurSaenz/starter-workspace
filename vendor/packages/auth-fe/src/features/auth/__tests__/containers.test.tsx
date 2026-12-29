@@ -2,17 +2,15 @@ import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { AuthFormContainer, AuthProvider, AuthVerifyContainer, RequireAuthContainer, UserMenuContainer } from '../index.js'
-import type { AuthClient, AuthFormContainerProps, AuthFormRenderProps } from '../types.js'
 import {
-  USER,
-  createTestClient,
-  deferred,
-  errorResponse,
-  flush,
-  okResponse,
-  unauthorized,
-} from './fixtures.js'
+  AuthFormContainer,
+  AuthProvider,
+  AuthVerifyContainer,
+  RequireAuthContainer,
+  UserMenuContainer,
+} from '../index.js'
+import type { AuthClient, AuthFormContainerProps, AuthFormRenderProps } from '../types.js'
+import { USER, createTestClient, deferred, errorResponse, flush, okResponse, unauthorized } from './fixtures.js'
 import type { TestUser } from './fixtures.js'
 
 const SIGNED_IN = { initialSession: { user: USER } }

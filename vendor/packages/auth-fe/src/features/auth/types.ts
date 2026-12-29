@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type {
-  AuthClient,
-  AuthClientError,
-  AuthRedirectError,
-  AuthResult,
-  AuthStatus,
-} from '../../lib/auth-types.js'
+import type { AuthClient, AuthClientError, AuthRedirectError, AuthResult, AuthStatus } from '../../lib/auth-types.js'
 
 export type {
   AuthClient,
