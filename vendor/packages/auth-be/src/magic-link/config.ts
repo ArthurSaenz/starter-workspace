@@ -12,18 +12,18 @@ export const DEFAULT_INVITE_TOKEN_TTL_MIN = 72 * 60
 
 export interface RequestMagicLinkInput extends RequestMeta {
   email: string
-  redirectUrl?: string
+  redirectTo?: string
 }
 
 export interface VerifyMagicLinkInput extends RequestMeta {
-  rawToken: string
+  token: string
 }
 
 export interface VerifyMagicLinkResult extends TokenPair {
-  redirectUrl: string
+  redirectTo: string
 }
 
-/** The keys `assertMagicLinkConfig` reads; `MagicLinkAuthConfig` is assignable to it. */
+/** The keys `assertMagicLinkConfig` reads; `AuthEngineConfig` is assignable to it. */
 export interface MagicLinkConfigShape<TCtx extends AuthContext> {
   jwt: {
     accessSecret: string

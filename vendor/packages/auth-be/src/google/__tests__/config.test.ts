@@ -9,17 +9,17 @@ import {
   createGoogleStub,
   googleConfig,
 } from '../../__tests__/helpers/google-stub.js'
-import type { MagicLinkAuth } from '../../create-auth.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import type { AuthEngine } from '../../auth-engine.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import type { GoogleFailureStep, GoogleSignInConfig, GoogleSignInError } from '../config.js'
 import type { GoogleSignIn } from '../google-sign-in.js'
 
-type Auth = MagicLinkAuth<TestUser, { id: string; email: string }, object>
+type Auth = AuthEngine<TestUser, { id: string; email: string }, object>
 
 const build = (google: Partial<GoogleSignInConfig<TestUser, object>>, baseUrl = 'https://app.test') => {
   const fakes = createFakes([invitedUser()])
 
-  return createMagicLinkAuth({
+  return createAuthEngine({
     ...fakes.config,
     magicLink: { baseUrl },
     google: googleConfig(createGoogleStub(), google),
@@ -75,8 +75,8 @@ describe('google.fetch', () => {
     const stub = createGoogleStub()
     const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(stub.fetch)
     const google = { clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI }
-    const auth = createMagicLinkAuth({ ...createFakes([invitedUser()]).config, google })
-    const started = auth.google!.start({ redirectUrl: undefined })
+    const auth = createAuthEngine({ ...createFakes([invitedUser()]).config, google })
+    const started = auth.google!.start({ redirectTo: undefined })
 
     const result = await auth.google!.complete({
       query: {
@@ -141,7 +141,7 @@ describe('google sign-in shape', () => {
     const fakes = createFakes([invitedUser()])
     const stub = createGoogleStub()
 
-    const auth = createMagicLinkAuth({
+    const auth = createAuthEngine({
       ...fakes.config,
       magicLink: { baseUrl: 'https://app.test/' },
       google: googleConfig(stub),
@@ -150,7 +150,7 @@ describe('google sign-in shape', () => {
     const google = auth.google!
 
     const complete = async (query: { code?: string; error?: string }) => {
-      const started = google.start({ redirectUrl: undefined })
+      const started = google.start({ redirectTo: undefined })
       const params = new URL(started.location).searchParams
 
       return google.complete({
@@ -198,14 +198,14 @@ describe('google sign-in shape', () => {
 })
 
 describe('google on the engine type', () => {
-  it("'google' is an optional key of MagicLinkAuth", () => {
+  it("'google' is an optional key of AuthEngine", () => {
     expectTypeOf<Auth>().toHaveProperty('google')
     expectTypeOf<Auth['google']>().toEqualTypeOf<GoogleSignIn<object> | undefined>()
     expectTypeOf<Pick<Auth, 'google'>>().toEqualTypeOf<{ google?: GoogleSignIn<object> }>()
   })
 
-  it('createMagicLinkAuth without google has no google key', () => {
-    const auth = createMagicLinkAuth(createFakes().config)
+  it('createAuthEngine without google has no google key', () => {
+    const auth = createAuthEngine(createFakes().config)
 
     expect('google' in auth).toBe(false)
     expect(Object.keys(auth)).not.toContain('google')

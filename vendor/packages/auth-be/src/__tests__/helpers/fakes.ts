@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-import type { MagicLinkAuthConfig } from '../../auth-config.js'
+import type { AuthEngineConfig } from '../../auth-config.js'
 import type {
   AuthUser,
   MagicLinkEmail,
@@ -147,7 +147,7 @@ export const createFakes = (seed: TestUser[] = []) => {
     }),
   }
 
-  const config: MagicLinkAuthConfig<TestUser, { id: string; email: string }, object> = {
+  const config: AuthEngineConfig<TestUser, { id: string; email: string }, object> = {
     users: userStore,
     magicTokens,
     sessions: sessionStore,

@@ -11,7 +11,7 @@ import {
   invitedUser,
   tokenFromEmail,
 } from '../../__tests__/helpers/fakes.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { AuthError } from '../../errors.js'
 import type { HeaderBag } from '../../http/headers.js'
 import type { SessionStore } from '../../ports.js'
@@ -131,11 +131,11 @@ describe('refreshSession', () => {
 
   it('has no grace window when refreshGraceSec is 0', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth({ ...fakes.config, jwt: { ...fakes.config.jwt, refreshGraceSec: 0 } })
+    const auth = createAuthEngine({ ...fakes.config, jwt: { ...fakes.config.jwt, refreshGraceSec: 0 } })
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
-    const { refreshToken } = await auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) })
+    const { refreshToken } = await auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[0]!) })
 
     const outcomes = await Promise.allSettled([
       auth.refreshSession({ refreshToken }),
@@ -365,7 +365,7 @@ describe('refreshSession', () => {
   ])('refuses an %s refresh token', async (_label, token, code) => {
     const fakes = createFakes([invitedUser()])
 
-    await expectAuthError(createMagicLinkAuth(fakes.config).refreshSession({ refreshToken: token }), code, 401)
+    await expectAuthError(createAuthEngine(fakes.config).refreshSession({ refreshToken: token }), code, 401)
   })
 
   it('refuses an expired session row and a deleted user', async () => {
@@ -403,19 +403,19 @@ describe('refreshSession', () => {
 })
 
 describe('session reads', () => {
-  it('requireUser reads the cookie first, then a bearer header', async () => {
+  it('requireAccessToken reads the cookie first, then a bearer header', async () => {
     const fakes = createFakes([invitedUser()])
     const { auth, result } = await signIn(fakes)
 
-    expect(auth.requireUser({ Cookie: `x=1; __Host-access_token=${result.accessToken}` }).sub).toBe('u1')
-    expect(auth.requireUser({ authorization: `Bearer ${result.accessToken}` }).sub).toBe('u1')
+    expect(auth.requireAccessToken({ Cookie: `x=1; __Host-access_token=${result.accessToken}` }).sub).toBe('u1')
+    expect(auth.requireAccessToken({ authorization: `Bearer ${result.accessToken}` }).sub).toBe('u1')
 
     expect(() => {
-      return auth.requireUser({})
+      return auth.requireAccessToken({})
     }).toThrow(AuthError)
 
     expect(() => {
-      return auth.requireUser({ cookie: '__Host-access_token=forged' })
+      return auth.requireAccessToken({ cookie: '__Host-access_token=forged' })
     }).toThrow('Invalid access token')
   })
 
@@ -425,7 +425,7 @@ describe('session reads', () => {
     const headers = { cookie: `__Host-access_token=${result.accessToken}` }
 
     expect((await auth.authenticate(headers)).user.name).toBe('Ada')
-    expect(await auth.getMe(auth.requireUser(headers))).toEqual({ id: 'u1', email: 'ada@example.com' })
+    expect(await auth.getMe(auth.requireAccessToken(headers))).toEqual({ id: 'u1', email: 'ada@example.com' })
 
     fakes.users.delete('u1')
     await expectAuthError(auth.authenticate(headers), 'USER_NOT_FOUND', 401)
@@ -441,7 +441,7 @@ describe('session reads', () => {
     [
       'getMe',
       (auth, headers) => {
-        return auth.getMe(auth.requireUser(headers))
+        return auth.getMe(auth.requireAccessToken(headers))
       },
     ],
   ])('%s refuses a signed-in user whose invite was revoked and ends their sessions', async (_label, read) => {
@@ -537,7 +537,7 @@ describe('sign-in method', () => {
 
   const googleSession = async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
     const pair = await auth.issueSession(invitedUser(), {}, undefined, { authMethod: 'google' })
 
     return { fakes, auth, pair }
@@ -587,7 +587,7 @@ describe('sign-in method', () => {
       expiresAt: new Date(Date.now() + 60_000),
     })
 
-    return createMagicLinkAuth(fakes.config).refreshSession({ refreshToken })
+    return createAuthEngine(fakes.config).refreshSession({ refreshToken })
   }
 
   it('a refresh token without the claim rotates as magic', async () => {

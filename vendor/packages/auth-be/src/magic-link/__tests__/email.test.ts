@@ -9,8 +9,8 @@ describe('buildMagicLinkUrl', () => {
     [undefined, 'https://app.test/auth/verify?token=abc'],
     ['/', 'https://app.test/auth/verify?token=abc'],
     ['/x', 'https://app.test/auth/verify?token=abc&redirect=%2Fx'],
-  ])('redirect %j → %s', (redirectUrl, expected) => {
-    expect(buildMagicLinkUrl('https://app.test', 'abc', redirectUrl)).toBe(expected)
+  ])('redirect %j → %s', (redirectTo, expected) => {
+    expect(buildMagicLinkUrl('https://app.test', 'abc', redirectTo)).toBe(expected)
   })
 })
 

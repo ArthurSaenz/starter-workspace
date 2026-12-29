@@ -2,16 +2,16 @@
 
 [React Email](https://react.email) templates for the `@wl/auth-be` magic-link and invite emails: one
 branded, Tailwind-styled layout rendered to table-based HTML plus a plain-text part. Plugs into
-`createMagicLinkAuth` through its `renderEmail` option, so `@wl/auth-be` itself stays
+`createAuthEngine` through its `renderEmail` option, so `@wl/auth-be` itself stays
 React-free.
 
 ## Host wiring
 
 ```ts
-import { createMagicLinkAuth } from '@wl/auth-be'
+import { createAuthEngine } from '@wl/auth-be'
 import { createAuthEmailRenderer } from '@wl/auth-emails'
 
-const auth = createMagicLinkAuth<Customer, Me, Options>({
+const auth = createAuthEngine<Customer, Me, Options>({
   // …stores, mailer, jwt, magicLink as before; drop `email`
   renderEmail: createAuthEmailRenderer({
     brand: { name: 'Acme', logoUrl: 'https://cdn.acme.com/logo.png', primaryColor: '#ff5a00' },
@@ -26,12 +26,12 @@ A template that throws is treated like a failed send: the undelivered token is i
 
 ## Public API
 
-| Export                               | What it is                                                                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createAuthEmailRenderer(options)`   | `{ brand, copy?, lang? }` → the `renderEmail` function for `createMagicLinkAuth`; `lang` (default `'en'`) is set on `<html>` and `<body>`. |
-| `DEFAULT_AUTH_EMAIL_COPY`            | The English copy for each kind.                                                                                                            |
-| `MagicLinkEmail`                     | The React component, for a host that renders it inside its own layout or pipeline.                                                         |
-| `AuthEmailBrand`, `AuthEmailCopy`, … | Option types.                                                                                                                              |
+| Export                               | What it is                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `createAuthEmailRenderer(options)`   | `{ brand, copy?, lang? }` → the `renderEmail` function for `createAuthEngine`; `lang` (default `'en'`) is set on `<html>` and `<body>`. |
+| `DEFAULT_AUTH_EMAIL_COPY`            | The English copy for each kind.                                                                                                         |
+| `MagicLinkEmail`                     | The React component, for a host that renders it inside its own layout or pipeline.                                                      |
+| `AuthEmailBrand`, `AuthEmailCopy`, … | Option types.                                                                                                                           |
 
 ## Preview
 

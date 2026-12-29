@@ -1,4 +1,4 @@
-import type { MagicLinkAuthConfig } from './auth-config.js'
+import type { AuthEngineConfig } from './auth-config.js'
 import { defaultCreateAuthError } from './errors.js'
 import { assertGoogleConfig } from './google/config.js'
 import { createGoogleSignIn } from './google/google-sign-in.js'
@@ -10,16 +10,16 @@ import { createRateGate, resolveRateLimits } from './rate-limit.js'
 import { createSessionService } from './session/session-service.js'
 import { DEFAULT_ACCESS_TTL_SEC, DEFAULT_REFRESH_GRACE_SEC, DEFAULT_REFRESH_TTL_SEC } from './tokens.js'
 
-export type MagicLinkAuth<TUser extends AuthUser, TMe, TCtx extends AuthContext> = ReturnType<
-  typeof createMagicLinkAuth<TUser, TMe, TCtx>
+export type AuthEngine<TUser extends AuthUser, TMe, TCtx extends AuthContext> = ReturnType<
+  typeof createAuthEngine<TUser, TMe, TCtx>
 >
 
 /**
  * The engine: the magic-link sign-in (request, invite, verify) and, when configured, Google, on
  * top of the session service (refresh, logout, the request readers), wired from one host config.
  */
-export const createMagicLinkAuth = <TUser extends AuthUser, TMe, TCtx extends AuthContext = AuthContext>(
-  config: MagicLinkAuthConfig<TUser, TMe, TCtx>,
+export const createAuthEngine = <TUser extends AuthUser, TMe, TCtx extends AuthContext = AuthContext>(
+  config: AuthEngineConfig<TUser, TMe, TCtx>,
 ) => {
   assertMagicLinkConfig(config)
 

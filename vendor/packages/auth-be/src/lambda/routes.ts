@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 
-import type { MagicLinkAuth } from '../create-auth.js'
+import type { AuthEngine } from '../auth-engine.js'
 import type { AuthContext, AuthUser } from '../ports.js'
 import type { RequestMeta } from '../session/types.js'
 import type { ClientIpOptions } from './client-ip.js'
@@ -22,13 +22,13 @@ export interface AuthRoutesOptions {
 
 /**
  * The five auth endpoints as Lambda bodies: `POST magic-link`, `GET magic-link/verify?token=`,
- * `POST refresh`, `POST logout`, `GET me`, plus `GET google/start?redirect=` and
+ * `POST refresh`, `POST logout`, `GET me`, plus `GET google/start?redirectTo=` and
  * `GET google/callback` only when the engine has `google`. Each `handle` throws the engine's
  * errors; wrap it with the host's error envelope, honouring `fallbackResponse` /
  * `clearCookiesOn401`, or use {@link toLambdaHandler}.
  */
 export const createAuthRoutes = <TUser extends AuthUser, TMe, TCtx extends AuthContext>(
-  auth: MagicLinkAuth<TUser, TMe, TCtx>,
+  auth: AuthEngine<TUser, TMe, TCtx>,
   options: AuthRoutesOptions,
 ) => {
   const responseHeaders = createResponseHeaders(options.corsHeaders)
@@ -75,13 +75,13 @@ export const createAuthRoutes = <TUser extends AuthUser, TMe, TCtx extends AuthC
       }
 
       // Any other JSON (null, a number, an array, a non-string field) falls through to validation as ''.
-      const body: { email?: unknown; redirectUrl?: unknown } =
+      const body: { email?: unknown; redirectTo?: unknown } =
         typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : {}
 
       await auth.requestMagicLink(
         {
           email: typeof body.email === 'string' ? body.email : '',
-          ...(typeof body.redirectUrl === 'string' && body.redirectUrl ? { redirectUrl: body.redirectUrl } : {}),
+          ...(typeof body.redirectTo === 'string' && body.redirectTo ? { redirectTo: body.redirectTo } : {}),
           ...requestMeta(event, ctx),
         },
         ctx,
@@ -99,10 +99,10 @@ export const createAuthRoutes = <TUser extends AuthUser, TMe, TCtx extends AuthC
   const verifyMagicLink: AuthRoute<TCtx> = {
     handle: async (event, ctx) => {
       // eslint-disable-next-line dot-notation -- `noPropertyAccessFromIndexSignature` requires brackets here
-      const rawToken = (event.queryStringParameters?.['token'] || '').toString().trim()
-      const result = await auth.verifyMagicLink({ rawToken, ...requestMeta(event, ctx) }, ctx)
+      const token = (event.queryStringParameters?.['token'] || '').toString().trim()
+      const result = await auth.verifyMagicLink({ token, ...requestMeta(event, ctx) }, ctx)
 
-      return withCookies({ ok: true, redirect: result.redirectUrl }, [result.accessCookie, result.refreshCookie])
+      return withCookies({ ok: true, redirectTo: result.redirectTo }, [result.accessCookie, result.refreshCookie])
     },
   }
 
@@ -133,7 +133,7 @@ export const createAuthRoutes = <TUser extends AuthUser, TMe, TCtx extends AuthC
 
   const me: AuthRoute<TCtx> = {
     handle: async (event, ctx) => {
-      return json(200, await auth.getMe(auth.requireUser(event.headers), ctx))
+      return json(200, await auth.getMe(auth.requireAccessToken(event.headers), ctx))
     },
   }
 
@@ -147,11 +147,11 @@ export const createAuthRoutes = <TUser extends AuthUser, TMe, TCtx extends AuthC
   }
 
   // Both are full-page navigations, so a failure must land on the SPA's error page, never an envelope.
-  const googleRoutes = (google: NonNullable<MagicLinkAuth<TUser, TMe, TCtx>['google']>) => {
+  const googleRoutes = (google: NonNullable<AuthEngine<TUser, TMe, TCtx>['google']>) => {
     const googleStart: AuthRoute<TCtx> = {
       handle: async (event) => {
-        const { redirect: redirectUrl } = event.queryStringParameters ?? {}
-        const started = google.start({ redirectUrl })
+        const { redirectTo } = event.queryStringParameters ?? {}
+        const started = google.start({ redirectTo })
 
         return redirect(started.location, [started.stateCookie])
       },

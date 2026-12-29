@@ -4,7 +4,7 @@ import { toMs } from '../time.js'
 
 export interface RequestValidationInput {
   email: string
-  redirectUrl: string | undefined
+  redirectTo: string | undefined
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/
@@ -17,9 +17,9 @@ export const defaultValidateRequest = (input: RequestValidationInput): void => {
 }
 
 export const createDefaultVerifyValidator = (createError: CreateAuthError) => {
-  return (input: { rawToken: string }): void => {
-    if (!TOKEN_REGEX.test(input.rawToken)) {
-      throw createError({ message: 'rawToken must be hex', code: 'INVALID_REQUEST', status: 400 })
+  return (input: { token: string }): void => {
+    if (!TOKEN_REGEX.test(input.token)) {
+      throw createError({ message: 'token must be hex', code: 'INVALID_REQUEST', status: 400 })
     }
   }
 }

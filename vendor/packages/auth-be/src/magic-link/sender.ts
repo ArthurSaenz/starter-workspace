@@ -29,7 +29,7 @@ export const createMagicLinkSender = <TCtx extends AuthContext>(deps: MagicLinkS
 
   return async (
     email: string,
-    redirectUrl: string,
+    redirectTo: string,
     meta: RequestMeta,
     kind: MagicLinkEmailKind,
     ctx?: TCtx,
@@ -44,14 +44,14 @@ export const createMagicLinkSender = <TCtx extends AuthContext>(deps: MagicLinkS
       {
         email,
         tokenHash: hashToken(rawToken),
-        redirectUrl,
+        redirectUrl: redirectTo,
         expiresAt: new Date(Date.now() + ttlMin * 60 * 1000),
         ...withMeta(meta),
       },
       ctx,
     )
 
-    const link = buildMagicLinkUrl(magicLink.baseUrl, rawToken, redirectUrl, magicLink.verifyPath)
+    const link = buildMagicLinkUrl(magicLink.baseUrl, rawToken, redirectTo, magicLink.verifyPath)
 
     try {
       // Rendering sits inside the try: a template that throws leaves the same undelivered token.

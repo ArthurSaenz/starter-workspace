@@ -14,13 +14,13 @@ import {
   createGoogleStub,
   googleConfig,
 } from '../../__tests__/helpers/google-stub.js'
-import type { MagicLinkAuthConfig } from '../../auth-config.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import type { AuthEngineConfig } from '../../auth-config.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import type { GoogleFailureStep, GoogleSignInConfig, GoogleSignInError } from '../config.js'
 import type { GoogleCallbackInput } from '../google-sign-in.js'
 import { pkceChallenge } from '../pkce.js'
 
-type Config = MagicLinkAuthConfig<TestUser, { id: string; email: string }, object>
+type Config = AuthEngineConfig<TestUser, { id: string; email: string }, object>
 type Level = 'info' | 'warn' | 'error'
 
 const IP = '203.0.113.7'
@@ -28,7 +28,7 @@ const SUB = '110169484474386276334'
 const ERROR_PAGE = 'https://app.test/auth/sign-in'
 
 interface CallbackOptions {
-  redirectUrl?: string
+  redirectTo?: string
   claims?: Record<string, unknown>
   sign?: SignOptions
   query?: Partial<GoogleCallbackInput['query']>
@@ -46,7 +46,7 @@ const setup = ({
 }: { google?: Partial<GoogleSignInConfig<TestUser, object>>; config?: Partial<Config>; seed?: TestUser[] } = {}) => {
   const fakes = createFakes(seed)
   const stub = createGoogleStub()
-  const auth = createMagicLinkAuth({ ...fakes.config, ...config, google: googleConfig(stub, google) })
+  const auth = createAuthEngine({ ...fakes.config, ...config, google: googleConfig(stub, google) })
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
   const ctx = { logger }
   const engine = auth.google!
@@ -54,7 +54,7 @@ const setup = ({
   const callback = async (options: CallbackOptions = {}) => {
     vi.useFakeTimers({ toFake: ['Date'] })
 
-    const started = engine.start({ redirectUrl: options.redirectUrl ?? '/trips' })
+    const started = engine.start({ redirectTo: options.redirectTo ?? '/trips' })
 
     vi.setSystemTime(Date.now() + (options.elapseMs ?? 0))
 
@@ -648,16 +648,16 @@ describe('google sign-in: limits and failures', () => {
 
 describe('google sign-in: redirects and cookies', () => {
   it('never lets a redirect leave the configured origin', async () => {
-    for (const redirectUrl of ['//evil.com', 'https://evil.com', '/\\evil.com']) {
+    for (const redirectTo of ['//evil.com', 'https://evil.com', '/\\evil.com']) {
       const { callback } = setup()
 
-      const { result } = await callback({ redirectUrl })
+      const { result } = await callback({ redirectTo })
 
       expect(result).toMatchObject({ ok: true, location: 'https://app.test/' })
     }
 
     const { callback, expectFailure, engine } = setup()
-    const started = engine.start({ redirectUrl: '/trips' })
+    const started = engine.start({ redirectTo: '/trips' })
     const [header, payload, signature] = started.stateCookie.split(';')[0]!.split('=')[1]!.split('.')
     const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString()) as Record<string, unknown>
     const tampered = `${header}.${b64({ ...claims, r: '//evil.com' })}.${signature}`
@@ -671,7 +671,7 @@ describe('google sign-in: redirects and cookies', () => {
   it('the error location keeps a non-root redirect', async () => {
     const { callback } = setup({ seed: [] })
 
-    const { result } = await callback({ redirectUrl: '/trips?tab=2' })
+    const { result } = await callback({ redirectTo: '/trips?tab=2' })
 
     expect(result.location).toBe(`${ERROR_PAGE}?auth_error=not_allowed&redirect=%2Ftrips%3Ftab%3D2`)
   })
@@ -744,10 +744,10 @@ describe('google sign-in: requests and logs', () => {
   })
 
   it('adds the hd hint only for exactly one hosted domain', () => {
-    const one = setup({ google: { hostedDomains: ['Example.com'] } }).engine.start({ redirectUrl: undefined })
+    const one = setup({ google: { hostedDomains: ['Example.com'] } }).engine.start({ redirectTo: undefined })
 
     const two = setup({ google: { hostedDomains: ['example.com', 'corp.test'] } }).engine.start({
-      redirectUrl: undefined,
+      redirectTo: undefined,
     })
 
     expect(new URL(one.location).searchParams.get('hd')).toBe('example.com')

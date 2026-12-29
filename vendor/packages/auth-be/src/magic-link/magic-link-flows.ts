@@ -33,7 +33,7 @@ export interface MagicLinkFlowsDeps<TUser extends AuthUser, TCtx extends AuthCon
   validate:
     | {
         requestMagicLink?: (input: RequestValidationInput, ctx?: TCtx) => void
-        verifyMagicLink?: (input: { rawToken: string }, ctx?: TCtx) => void
+        verifyMagicLink?: (input: { token: string }, ctx?: TCtx) => void
       }
     | undefined
 }
@@ -78,7 +78,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
     const email = (input.email || '').trim().toLowerCase()
 
     try {
-      validateRequest({ email, redirectUrl: input.redirectUrl }, ctx)
+      validateRequest({ email, redirectTo: input.redirectTo }, ctx)
     } catch (validationError) {
       ctx?.logger?.info('Magic link request rejected by validation; answering the generic OK', {
         data: { reason: errorName(validationError) },
@@ -87,7 +87,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       return
     }
 
-    const redirectUrl = sanitizeRedirectUrl(input.redirectUrl)
+    const redirectTo = sanitizeRedirectUrl(input.redirectTo)
     const emailAllowed = await checkRate(`email:${email}`, limits.perEmail, ctx)
     const ipAllowed = await checkRate(`ip:${ipBucket(input.ipAddress)}`, limits.perIp, ctx)
 
@@ -111,7 +111,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       return
     }
 
-    await sendMagicLink(email, redirectUrl, input, 'sign-in', ctx)
+    await sendMagicLink(email, redirectTo, input, 'sign-in', ctx)
   }
 
   /** Answers the same for every outcome unless the host chose `uninvitedRequest: 'reject'`. */
@@ -141,7 +141,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
   }
 
   const verifyMagicLink = async (input: VerifyMagicLinkInput, ctx?: TCtx): Promise<VerifyMagicLinkResult> => {
-    validateVerify({ rawToken: input.rawToken }, ctx)
+    validateVerify({ token: input.token }, ctx)
 
     if (!(await checkRate(`verify:ip:${ipBucket(input.ipAddress)}`, limits.perIpVerify, ctx))) {
       ctx?.logger?.warn('Magic link verify rate limit exceeded', { data: { ipAddress: input.ipAddress } })
@@ -149,7 +149,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       throw fail('Too many requests', 'RATE_LIMITED', 429)
     }
 
-    const tokenHash = hashToken(input.rawToken)
+    const tokenHash = hashToken(input.token)
     const record = await magicTokens.consumeByHash(tokenHash, ctx)
 
     if (!record || !hasLiveTokenRecord(record, maxTokenAgeMs)) {
@@ -193,7 +193,7 @@ export const createMagicLinkFlows = <TUser extends AuthUser, TCtx extends AuthCo
       return deps.issueSession(user, input, ctx)
     })
 
-    return { ...pair, redirectUrl: sanitizeRedirectUrl(record.redirectUrl) }
+    return { ...pair, redirectTo: sanitizeRedirectUrl(record.redirectUrl) }
   }
 
   return { requestMagicLink, sendInviteLink, verifyMagicLink }

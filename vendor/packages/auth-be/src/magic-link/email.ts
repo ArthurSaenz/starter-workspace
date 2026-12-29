@@ -27,13 +27,13 @@ export type RenderMagicLinkEmail<TCtx extends AuthContext = AuthContext> = (
 export const buildMagicLinkUrl = (
   baseUrl: string,
   rawToken: string,
-  redirectUrl?: string,
+  redirectTo?: string,
   verifyPath = '/auth/verify',
 ): string => {
   const base = `${baseUrl}${verifyPath}?token=${rawToken}`
 
   // Verify lands on `/` without one, so `redirect=%2F` would only lengthen the link.
-  return redirectUrl && redirectUrl !== '/' ? `${base}&redirect=${encodeURIComponent(redirectUrl)}` : base
+  return redirectTo && redirectTo !== '/' ? `${base}&redirect=${encodeURIComponent(redirectTo)}` : base
 }
 
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as const

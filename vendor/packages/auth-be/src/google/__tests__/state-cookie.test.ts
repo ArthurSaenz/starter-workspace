@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_SECRET, IDENTITY, createFakes } from '../../__tests__/helpers/fakes.js'
 import { createGoogleStub, googleConfig } from '../../__tests__/helpers/google-stub.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { signAccessToken } from '../../tokens.js'
 import { createStateKey, signState, verifyState } from '../state-cookie.js'
 
@@ -62,8 +62,8 @@ describe('state cookie', () => {
       ['https://app.test/api/v1/auth/google/callback', '/api/v1/auth/google/callback'],
       ['https://app.test/auth/google/callback?from=console', '/auth/google/callback'],
     ] as const) {
-      const auth = createMagicLinkAuth({ ...createFakes().config, google: googleConfig(stub, { redirectUri }) })
-      const { stateCookie } = auth.google!.start({ redirectUrl: '/trips' })
+      const auth = createAuthEngine({ ...createFakes().config, google: googleConfig(stub, { redirectUri }) })
+      const { stateCookie } = auth.google!.start({ redirectTo: '/trips' })
 
       expect(stateCookie).toMatch(
         new RegExp(

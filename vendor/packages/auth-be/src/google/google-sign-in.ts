@@ -44,7 +44,7 @@ export type GoogleCallbackResult =
   | { ok: false; reason: GoogleSignInError; location: string; cookies: string[] }
 
 export interface GoogleSignIn<TCtx extends AuthContext = AuthContext> {
-  start: (input: { redirectUrl: string | undefined }) => GoogleStartResult
+  start: (input: { redirectTo: string | undefined }) => GoogleStartResult
   /** Never rejects: every outcome is a 302 target plus the cookies to set. */
   complete: (input: GoogleCallbackInput, ctx?: TCtx) => Promise<GoogleCallbackResult>
   /** The `Max-Age=0` state cookie, same name and `Path` as `start` sets. */
@@ -125,14 +125,14 @@ export const createGoogleSignIn = <TUser extends AuthUser, TCtx extends AuthCont
     }
   }
 
-  const start = (input: { redirectUrl: string | undefined }): GoogleStartResult => {
+  const start = (input: { redirectTo: string | undefined }): GoogleStartResult => {
     const verifier = randomUrlToken()
 
     const state: GoogleState = {
       s: randomUrlToken(),
       n: randomUrlToken(),
       v: verifier,
-      r: sanitizeRedirectUrl(input.redirectUrl),
+      r: sanitizeRedirectUrl(input.redirectTo),
     }
 
     const hdHint = hostedDomains?.length === 1 ? hostedDomains[0] : undefined

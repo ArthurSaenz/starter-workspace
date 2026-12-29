@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createFakes, invitedUser, tokenFromEmail } from '../../__tests__/helpers/fakes.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { createAuthHandlers, toLambdaHandler } from '../handler.js'
 
 const CORS = { 'Access-Control-Allow-Origin': 'https://app.test' }
@@ -9,7 +9,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 
 const setup = (options: Partial<Parameters<typeof createAuthHandlers>[1]> = {}) => {
   const fakes = createFakes([invitedUser()])
-  const auth = createMagicLinkAuth(fakes.config)
+  const auth = createAuthEngine(fakes.config)
 
   const handlers = createAuthHandlers(auth, {
     corsHeaders: () => {
@@ -28,7 +28,7 @@ describe('createAuthHandlers', () => {
 
     expect(Object.keys(handlers).sort()).toEqual(['logout', 'me', 'refresh', 'requestMagicLink', 'verifyMagicLink'])
 
-    const requested = await handlers.requestMagicLink({ body: '{"email":"ada@example.com","redirectUrl":"/trips"}' })
+    const requested = await handlers.requestMagicLink({ body: '{"email":"ada@example.com","redirectTo":"/trips"}' })
 
     expect(requested).toMatchObject({ statusCode: 200, headers: CORS })
 
@@ -36,7 +36,7 @@ describe('createAuthHandlers', () => {
       queryStringParameters: { token: tokenFromEmail(fakes.sent[0]!) },
     })
 
-    expect(JSON.parse(verified.body)).toEqual({ ok: true, redirect: '/trips' })
+    expect(JSON.parse(verified.body)).toEqual({ ok: true, redirectTo: '/trips' })
 
     const [accessCookie, refreshCookie] = verified.multiValueHeaders!['Set-Cookie']!
     const cookie = `${accessCookie!.split(';')[0]}; ${refreshCookie!.split(';')[0]}`

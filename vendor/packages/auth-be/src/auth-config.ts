@@ -7,7 +7,7 @@ import type { AuthContext, AuthUser, MagicTokenStore, Mailer, RateLimiter, Sessi
 import type { RateLimitConfig } from './rate-limit.js'
 import type { JwtIdentity } from './tokens.js'
 
-export interface MagicLinkAuthConfig<TUser extends AuthUser, TMe, TCtx extends AuthContext> {
+export interface AuthEngineConfig<TUser extends AuthUser, TMe, TCtx extends AuthContext> {
   users: UserStore<TUser, TCtx>
   magicTokens: MagicTokenStore<TCtx>
   sessions: SessionStore<TCtx>
@@ -54,7 +54,7 @@ export interface MagicLinkAuthConfig<TUser extends AuthUser, TMe, TCtx extends A
   /** Throw to reject. A rejected link request still answers like a success (anti-enumeration). */
   validate?: {
     requestMagicLink?: (input: RequestValidationInput, ctx?: TCtx) => void
-    verifyMagicLink?: (input: { rawToken: string }, ctx?: TCtx) => void
+    verifyMagicLink?: (input: { token: string }, ctx?: TCtx) => void
   }
   createError?: CreateAuthError
   notInvitedMessage?: string

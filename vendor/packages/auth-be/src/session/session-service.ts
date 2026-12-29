@@ -153,7 +153,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
     throw invalidSession()
   }
 
-  const requireUser = (headers: HeaderBag): AccessTokenPayload => {
+  const requireAccessToken = (headers: HeaderBag): AccessTokenPayload => {
     const token = extractAccessToken(headers, cookies.accessName)
 
     if (!token) throw fail('Missing access token', 'UNAUTHENTICATED', 401)
@@ -236,12 +236,12 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
     }
   }
 
-  /** `requireUser` plus the freshly loaded row: authorise from this, so a revoke applies on the next request. */
+  /** `requireAccessToken` plus the freshly loaded row: authorise from this, so a revoke applies on the next request. */
   const authenticate = async (
     headers: HeaderBag,
     ctx?: TCtx,
   ): Promise<{ payload: AccessTokenPayload; user: TUser }> => {
-    const payload = requireUser(headers)
+    const payload = requireAccessToken(headers)
 
     return { payload, user: await loadAllowedUser(payload.sub, ctx) }
   }
@@ -260,7 +260,7 @@ export const createSessionService = <TUser extends AuthUser, TMe, TCtx extends A
      * revoke reaches it when the access token expires (`accessTtlSec`); authorise from `authenticate`
      * where that lag matters.
      */
-    requireUser,
+    requireAccessToken,
     authenticate,
     getMe,
 

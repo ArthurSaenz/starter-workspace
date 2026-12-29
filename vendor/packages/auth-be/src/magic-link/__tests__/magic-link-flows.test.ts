@@ -5,8 +5,8 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { expectAuthError, signIn } from '../../__tests__/helpers/engine.js'
 import type { TestUser } from '../../__tests__/helpers/fakes.js'
 import { ACCESS_SECRET, IDENTITY, createFakes, invitedUser, tokenFromEmail } from '../../__tests__/helpers/fakes.js'
-import type { MagicLinkAuth } from '../../create-auth.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import type { AuthEngine } from '../../auth-engine.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import type { RefreshResult, RefreshSessionInput, RequestMeta, TokenPair } from '../../session/types.js'
 import type { AuthMethod } from '../../tokens.js'
 import { hashToken } from '../../tokens.js'
@@ -25,7 +25,7 @@ const withRenderEmail = (
   return config
 }
 
-describe('createMagicLinkAuth config guards', () => {
+describe('createAuthEngine config guards', () => {
   it.each([
     ['short access secret', { accessSecret: 'short' }],
     ['short refresh secret', { refreshSecret: 'short' }],
@@ -34,7 +34,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, jwt: { ...config.jwt, ...jwtOverride } })
+      return createAuthEngine({ ...config, jwt: { ...config.jwt, ...jwtOverride } })
     }).toThrow()
   })
 
@@ -42,7 +42,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, minResponseMs })
+      return createAuthEngine({ ...config, minResponseMs })
     }).toThrow(/minResponseMs/)
   })
 
@@ -50,7 +50,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, magicLink: { baseUrl: '' } })
+      return createAuthEngine({ ...config, magicLink: { baseUrl: '' } })
     }).toThrow(/baseUrl/)
   })
 
@@ -60,7 +60,7 @@ describe('createMagicLinkAuth config guards', () => {
       const { config } = createFakes()
 
       expect(() => {
-        return createMagicLinkAuth({ ...config, magicLink: { baseUrl } })
+        return createAuthEngine({ ...config, magicLink: { baseUrl } })
       }).toThrow(/absolute/)
     },
   )
@@ -74,7 +74,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({
+      return createAuthEngine({
         ...config,
         jwt: { ...config.jwt, ...jwt },
         magicLink: { ...config.magicLink, ...magicLink },
@@ -86,7 +86,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, jwt: { ...config.jwt, refreshGraceSec } })
+      return createAuthEngine({ ...config, jwt: { ...config.jwt, refreshGraceSec } })
     }).toThrow('auth: jwt.refreshGraceSec must be a non-negative integer')
   })
 
@@ -100,7 +100,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, rateLimits: { [name]: value } })
+      return createAuthEngine({ ...config, rateLimits: { [name]: value } })
     }).toThrow(`auth: rateLimits.${name} must be a positive integer`)
   })
 
@@ -108,7 +108,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, rateLimits: { keyPrefix } })
+      return createAuthEngine({ ...config, rateLimits: { keyPrefix } })
     }).toThrow('auth: rateLimits.keyPrefix must be a non-empty string')
   })
 
@@ -116,7 +116,7 @@ describe('createMagicLinkAuth config guards', () => {
     const config = withRenderEmail(createFakes(), undefined)
 
     expect(() => {
-      return createMagicLinkAuth(config)
+      return createAuthEngine(config)
     }).toThrow(/exactly one of email or renderEmail/)
   })
 
@@ -124,7 +124,7 @@ describe('createMagicLinkAuth config guards', () => {
     const { config } = createFakes()
 
     expect(() => {
-      return createMagicLinkAuth({ ...config, renderEmail: vi.fn() })
+      return createAuthEngine({ ...config, renderEmail: vi.fn() })
     }).toThrow(/exactly one of email or renderEmail/)
   })
 })
@@ -143,7 +143,7 @@ describe('renderEmail', () => {
     })
 
     const ctx = { logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }
-    const auth = createMagicLinkAuth(withRenderEmail(fakes, renderEmail))
+    const auth = createAuthEngine(withRenderEmail(fakes, renderEmail))
 
     if (kind === 'invite') await auth.sendInviteLink('ada@example.com', ctx)
     else await auth.requestMagicLink({ email: 'ada@example.com' }, ctx)
@@ -163,7 +163,7 @@ describe('renderEmail', () => {
       throw new Error('template broke')
     })
 
-    await createMagicLinkAuth(withRenderEmail(fakes, renderEmail)).requestMagicLink({ email: 'ada@example.com' })
+    await createAuthEngine(withRenderEmail(fakes, renderEmail)).requestMagicLink({ email: 'ada@example.com' })
 
     expect(fakes.tokens[0]!.spent).toBe(true)
     expect(fakes.sent).toHaveLength(0)
@@ -173,9 +173,9 @@ describe('renderEmail', () => {
 describe('requestMagicLink', () => {
   it('emails an invited user a single-use link carrying the sanitised redirect', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
-    await auth.requestMagicLink({ email: '  ADA@example.com ', redirectUrl: '/trips?x=1', ipAddress: '1.1.1.1' })
+    await auth.requestMagicLink({ email: '  ADA@example.com ', redirectTo: '/trips?x=1', ipAddress: '1.1.1.1' })
 
     expect(fakes.sent).toHaveLength(1)
     expect(fakes.sent[0]!.to).toBe('ada@example.com')
@@ -189,7 +189,7 @@ describe('requestMagicLink', () => {
   it('leaves the redirect off a link that lands on /', async () => {
     const fakes = createFakes([invitedUser()])
 
-    await createMagicLinkAuth(fakes.config).requestMagicLink({ email: 'ada@example.com' })
+    await createAuthEngine(fakes.config).requestMagicLink({ email: 'ada@example.com' })
 
     expect(fakes.sent[0]!.text).toContain('https://app.test/auth/verify?token=')
     expect(fakes.sent[0]!.text).not.toContain('redirect=')
@@ -201,7 +201,7 @@ describe('requestMagicLink', () => {
   ])('answers silently for an %s address and creates nothing', async (_label, seed) => {
     const fakes = createFakes(seed)
 
-    await createMagicLinkAuth(fakes.config).requestMagicLink({ email: 'ada@example.com' })
+    await createAuthEngine(fakes.config).requestMagicLink({ email: 'ada@example.com' })
 
     expect(fakes.tokens).toHaveLength(0)
     expect(fakes.sent).toHaveLength(0)
@@ -209,7 +209,7 @@ describe('requestMagicLink', () => {
 
   it('throws NOT_INVITED for an uninvited address when the host chose `reject`', async () => {
     const fakes = createFakes([invitedUser({ invited: false })])
-    const auth = createMagicLinkAuth({ ...fakes.config, uninvitedRequest: 'reject', notInvitedMessage: 'No.' })
+    const auth = createAuthEngine({ ...fakes.config, uninvitedRequest: 'reject', notInvitedMessage: 'No.' })
 
     await expectAuthError(auth.requestMagicLink({ email: 'ada@example.com' }), 'NOT_INVITED', 403)
     expect(fakes.sent).toHaveLength(0)
@@ -240,7 +240,7 @@ describe('requestMagicLink', () => {
       vi.useFakeTimers()
 
       try {
-        const auth = createMagicLinkAuth({ ...createFakes(seed).config, minResponseMs: 400 })
+        const auth = createAuthEngine({ ...createFakes(seed).config, minResponseMs: 400 })
 
         expect(await settleTime(auth.requestMagicLink({ email: 'ada@example.com' }))).toBe(400)
       } finally {
@@ -253,7 +253,7 @@ describe('requestMagicLink', () => {
 
       try {
         const fakes = createFakes([invitedUser({ invited: false })])
-        const auth = createMagicLinkAuth({ ...fakes.config, uninvitedRequest: 'reject', minResponseMs: 400 })
+        const auth = createAuthEngine({ ...fakes.config, uninvitedRequest: 'reject', minResponseMs: 400 })
         const request = auth.requestMagicLink({ email: 'ada@example.com' })
         const outcome = expectAuthError(request, 'NOT_INVITED', 403)
 
@@ -279,7 +279,7 @@ describe('requestMagicLink', () => {
           return slowFind(...args)
         })
 
-        const auth = createMagicLinkAuth({ ...fakes.config, minResponseMs: 400 })
+        const auth = createAuthEngine({ ...fakes.config, minResponseMs: 400 })
 
         expect(await settleTime(auth.requestMagicLink({ email: 'ada@example.com' }))).toBe(900)
       } finally {
@@ -290,7 +290,7 @@ describe('requestMagicLink', () => {
 
   it('swallows a validation failure', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'not-an-email' })
 
@@ -299,16 +299,16 @@ describe('requestMagicLink', () => {
 
   it.each(['/a\\b', '/a\nb', 'https://evil.com', '/.//evil.com'])(
     'still sends the link for a malformed redirect %j, landing on /',
-    async (redirectUrl) => {
+    async (redirectTo) => {
       const fakes = createFakes([invitedUser()])
-      const auth = createMagicLinkAuth(fakes.config)
+      const auth = createAuthEngine(fakes.config)
 
-      await auth.requestMagicLink({ email: 'ada@example.com', redirectUrl })
+      await auth.requestMagicLink({ email: 'ada@example.com', redirectTo })
 
       expect(fakes.sent).toHaveLength(1)
 
-      await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) })).resolves.toMatchObject({
-        redirectUrl: '/',
+      await expect(auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[0]!) })).resolves.toMatchObject({
+        redirectTo: '/',
       })
     },
   )
@@ -320,11 +320,11 @@ describe('requestMagicLink', () => {
       throw new Error('nope')
     })
 
-    await createMagicLinkAuth({ ...fakes.config, validate: { requestMagicLink } }).requestMagicLink({
+    await createAuthEngine({ ...fakes.config, validate: { requestMagicLink } }).requestMagicLink({
       email: 'ada@example.com',
     })
 
-    expect(requestMagicLink).toHaveBeenCalledWith({ email: 'ada@example.com', redirectUrl: undefined }, undefined)
+    expect(requestMagicLink).toHaveBeenCalledWith({ email: 'ada@example.com', redirectTo: undefined }, undefined)
     expect(fakes.sent).toHaveLength(0)
   })
 
@@ -338,7 +338,7 @@ describe('requestMagicLink', () => {
       throw nothing
     }
 
-    const auth = createMagicLinkAuth({ ...fakes.config, uninvitedRequest: 'reject', validate: { requestMagicLink } })
+    const auth = createAuthEngine({ ...fakes.config, uninvitedRequest: 'reject', validate: { requestMagicLink } })
 
     await expect(auth.requestMagicLink({ email: 'ada@example.com' }, { logger })).resolves.toBeUndefined()
     expect(logger.info).toHaveBeenCalledWith(expect.any(String), { data: { reason: 'undefined' } })
@@ -346,7 +346,7 @@ describe('requestMagicLink', () => {
 
   it('stops quietly past the per-email and per-IP budgets, under the configured key prefix', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth({ ...fakes.config, rateLimits: { perEmail: 2, keyPrefix: 'bo' } })
+    const auth = createAuthEngine({ ...fakes.config, rateLimits: { perEmail: 2, keyPrefix: 'bo' } })
 
     for (let i = 0; i < 3; i++) await auth.requestMagicLink({ email: 'ada@example.com', ipAddress: '9.9.9.9' })
 
@@ -357,13 +357,13 @@ describe('requestMagicLink', () => {
 
   it('invalidates the previous outstanding link', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
     await expectAuthError(
-      auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) }),
+      auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[0]!) }),
       'INVALID_OR_EXPIRED_TOKEN',
       401,
     )
@@ -375,7 +375,7 @@ describe('requestMagicLink', () => {
 
     fakes.mailer.send.mockRejectedValueOnce(new Error('provider down'))
 
-    await createMagicLinkAuth(fakes.config).requestMagicLink({ email: 'ada@example.com' }, { logger })
+    await createAuthEngine(fakes.config).requestMagicLink({ email: 'ada@example.com' }, { logger })
 
     expect(fakes.tokens[0]!.spent).toBe(true)
     expect(logger.error).toHaveBeenCalled()
@@ -387,7 +387,7 @@ describe('requestMagicLink', () => {
 
     fakes.mailer.send.mockRejectedValueOnce(undefined)
 
-    await expect(createMagicLinkAuth(fakes.config).sendInviteLink('ada@example.com', { logger })).resolves.toEqual({
+    await expect(createAuthEngine(fakes.config).sendInviteLink('ada@example.com', { logger })).resolves.toEqual({
       emailSent: false,
     })
 
@@ -398,7 +398,7 @@ describe('requestMagicLink', () => {
   it('does not mail a double slash when the base URL ends in one', async () => {
     const fakes = createFakes([invitedUser()])
 
-    await createMagicLinkAuth({ ...fakes.config, magicLink: { baseUrl: 'https://app.test/' } }).requestMagicLink({
+    await createAuthEngine({ ...fakes.config, magicLink: { baseUrl: 'https://app.test/' } }).requestMagicLink({
       email: 'ada@example.com',
     })
 
@@ -412,7 +412,7 @@ describe('requestMagicLink', () => {
     fakes.mailer.send.mockRejectedValueOnce(new Error('provider down'))
     fakes.magicTokens.invalidateByEmail.mockResolvedValueOnce().mockRejectedValueOnce(new Error('db down'))
 
-    await createMagicLinkAuth(fakes.config).requestMagicLink({ email: 'ada@example.com' }, { logger })
+    await createAuthEngine(fakes.config).requestMagicLink({ email: 'ada@example.com' }, { logger })
 
     expect(logger.error).toHaveBeenCalledTimes(2)
   })
@@ -422,7 +422,7 @@ describe('sendInviteLink', () => {
   it('emails without the allowlist or rate limit, with the invite TTL', async () => {
     const fakes = createFakes()
 
-    await createMagicLinkAuth(fakes.config).sendInviteLink(' New@Example.com ')
+    await createAuthEngine(fakes.config).sendInviteLink(' New@Example.com ')
 
     expect(fakes.sent[0]!.to).toBe('new@example.com')
     expect(fakes.sent[0]!.text).toContain('This link expires in 3 days.')
@@ -433,7 +433,7 @@ describe('sendInviteLink', () => {
   it('reports a delivered email', async () => {
     const fakes = createFakes()
 
-    await expect(createMagicLinkAuth(fakes.config).sendInviteLink('new@example.com')).resolves.toEqual({
+    await expect(createAuthEngine(fakes.config).sendInviteLink('new@example.com')).resolves.toEqual({
       emailSent: true,
     })
   })
@@ -443,7 +443,7 @@ describe('sendInviteLink', () => {
 
     fakes.mailer.send.mockRejectedValueOnce(new Error('provider down'))
 
-    await expect(createMagicLinkAuth(fakes.config).sendInviteLink('new@example.com')).resolves.toEqual({
+    await expect(createAuthEngine(fakes.config).sendInviteLink('new@example.com')).resolves.toEqual({
       emailSent: false,
     })
 
@@ -463,7 +463,7 @@ describe('sendInviteLink', () => {
     fakes.mailer.send.mockRejectedValueOnce(new Error('provider down'))
     fakes.magicTokens.invalidateByEmail.mockResolvedValueOnce().mockRejectedValueOnce(new Error('db down'))
 
-    await expect(createMagicLinkAuth(fakes.config).sendInviteLink('new@example.com', { logger })).resolves.toEqual({
+    await expect(createAuthEngine(fakes.config).sendInviteLink('new@example.com', { logger })).resolves.toEqual({
       emailSent: false,
     })
 
@@ -480,7 +480,7 @@ describe('sendInviteLink', () => {
     })
 
     await expect(
-      createMagicLinkAuth(withRenderEmail(fakes, renderEmail)).sendInviteLink('new@example.com'),
+      createAuthEngine(withRenderEmail(fakes, renderEmail)).sendInviteLink('new@example.com'),
     ).resolves.toEqual({ emailSent: false })
 
     expect(fakes.tokens[0]!.spent).toBe(true)
@@ -489,7 +489,7 @@ describe('sendInviteLink', () => {
   it.each(['', '   ', undefined])('reports %j as undelivered without minting a link', async (email) => {
     const fakes = createFakes()
 
-    await expect(createMagicLinkAuth(fakes.config).sendInviteLink(email as string)).resolves.toEqual({
+    await expect(createAuthEngine(fakes.config).sendInviteLink(email as string)).resolves.toEqual({
       emailSent: false,
     })
 
@@ -502,20 +502,15 @@ describe('sendInviteLink', () => {
 
     fakes.mailer.send.mockRejectedValueOnce(new Error('provider down'))
 
-    await expect(
-      createMagicLinkAuth(fakes.config).requestMagicLink({ email: 'ada@example.com' }),
-    ).resolves.toBeUndefined()
+    await expect(createAuthEngine(fakes.config).requestMagicLink({ email: 'ada@example.com' })).resolves.toBeUndefined()
   })
 })
 
 describe('engine shape', () => {
   it('keeps its method set and return types', () => {
-    const auth = createMagicLinkAuth(createFakes().config)
+    const auth = createAuthEngine(createFakes().config)
 
-    const keys: Record<
-      Exclude<keyof MagicLinkAuth<TestUser, { id: string; email: string }, object>, 'google'>,
-      true
-    > = {
+    const keys: Record<Exclude<keyof AuthEngine<TestUser, { id: string; email: string }, object>, 'google'>, true> = {
       cookies: true,
       identity: true,
       uninvitedRequest: true,
@@ -524,7 +519,7 @@ describe('engine shape', () => {
       verifyMagicLink: true,
       refreshSession: true,
       logout: true,
-      requireUser: true,
+      requireAccessToken: true,
       authenticate: true,
       getMe: true,
       issueSession: true,
@@ -549,7 +544,7 @@ describe('engine shape', () => {
   })
 
   it('issues a session when issueSession is called unbound', async () => {
-    const { issueSession } = createMagicLinkAuth(createFakes([invitedUser()]).config)
+    const { issueSession } = createAuthEngine(createFakes([invitedUser()]).config)
 
     await expect(issueSession(invitedUser())).resolves.toMatchObject({ accessToken: expect.any(String) })
   })
@@ -566,7 +561,7 @@ describe('verifyMagicLink', () => {
     const access = jwt.verify(result.accessToken, ACCESS_SECRET, IDENTITY) as jwt.JwtPayload
 
     expect(access).toMatchObject({ sub: 'u1', roles: ['user'], authMethod: 'magic' })
-    expect(result.redirectUrl).toBe('/trips')
+    expect(result.redirectTo).toBe('/trips')
 
     expect(result.accessCookie).toMatch(
       /^__Host-access_token=.+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=900$/,
@@ -591,14 +586,14 @@ describe('verifyMagicLink', () => {
 
   it('spends the token once', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
     const rawToken = tokenFromEmail(fakes.sent[0]!)
 
-    await auth.verifyMagicLink({ rawToken })
-    await expectAuthError(auth.verifyMagicLink({ rawToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
+    await auth.verifyMagicLink({ token: rawToken })
+    await expectAuthError(auth.verifyMagicLink({ token: rawToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
   })
 
   it.each([
@@ -613,27 +608,31 @@ describe('verifyMagicLink', () => {
 
     if (failing === 'onSignIn') fakes.config.onSignIn = vi.fn().mockRejectedValueOnce(outage)
 
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
-    await auth.requestMagicLink({ email: 'ada@example.com', redirectUrl: '/trips' })
+    await auth.requestMagicLink({ email: 'ada@example.com', redirectTo: '/trips' })
 
     const rawToken = tokenFromEmail(fakes.sent[0]!)
 
     if (failing === 'users') fakes.userStore.findByEmail.mockRejectedValueOnce(outage)
 
-    await expect(auth.verifyMagicLink({ rawToken })).rejects.toBe(outage)
-    await expect(auth.verifyMagicLink({ rawToken })).resolves.toMatchObject({ redirectUrl: '/trips' })
-    await expectAuthError(auth.verifyMagicLink({ rawToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
+    await expect(auth.verifyMagicLink({ token: rawToken })).rejects.toBe(outage)
+    await expect(auth.verifyMagicLink({ token: rawToken })).resolves.toMatchObject({ redirectTo: '/trips' })
+    await expectAuthError(auth.verifyMagicLink({ token: rawToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
   })
 
   it('lets only one of two concurrent verifies of one link sign in', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
     const rawToken = tokenFromEmail(fakes.sent[0]!)
-    const outcomes = await Promise.allSettled([auth.verifyMagicLink({ rawToken }), auth.verifyMagicLink({ rawToken })])
+
+    const outcomes = await Promise.allSettled([
+      auth.verifyMagicLink({ token: rawToken }),
+      auth.verifyMagicLink({ token: rawToken }),
+    ])
 
     expect(
       outcomes.map((outcome) => {
@@ -655,12 +654,12 @@ describe('verifyMagicLink', () => {
       })
     })
 
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
     const oldToken = tokenFromEmail(fakes.sent[0]!)
-    const slowVerify = auth.verifyMagicLink({ rawToken: oldToken })
+    const slowVerify = auth.verifyMagicLink({ token: oldToken })
 
     await vi.waitFor(() => {
       expect(fakes.config.onSignIn).toHaveBeenCalledOnce()
@@ -670,10 +669,10 @@ describe('verifyMagicLink', () => {
     failSignIn(outage)
 
     await expect(slowVerify).rejects.toBe(outage)
-    await expectAuthError(auth.verifyMagicLink({ rawToken: oldToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
+    await expectAuthError(auth.verifyMagicLink({ token: oldToken }), 'INVALID_OR_EXPIRED_TOKEN', 401)
 
-    await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[1]!) })).resolves.toMatchObject({
-      redirectUrl: '/',
+    await expect(auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[1]!) })).resolves.toMatchObject({
+      redirectTo: '/',
     })
   })
 
@@ -685,11 +684,11 @@ describe('verifyMagicLink', () => {
     fakes.sessionStore.create.mockRejectedValueOnce(outage)
     fakes.magicTokens.release.mockRejectedValueOnce(new TypeError('release failed'))
 
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
 
-    await expect(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) }, { logger })).rejects.toBe(outage)
+    await expect(auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[0]!) }, { logger })).rejects.toBe(outage)
 
     expect(logger.error).toHaveBeenCalledWith('Failed to release the magic token after a failed sign-in', {
       data: { name: 'TypeError' },
@@ -707,9 +706,10 @@ describe('verifyMagicLink', () => {
         expiresAt: new Date(Date.now() + 60_000),
       })
 
-      await expect(
-        createMagicLinkAuth(fakes.config).verifyMagicLink({ rawToken: 'ab'.repeat(32) }),
-      ).resolves.toMatchObject({ redirectUrl: '/', accessToken: expect.any(String) })
+      await expect(createAuthEngine(fakes.config).verifyMagicLink({ token: 'ab'.repeat(32) })).resolves.toMatchObject({
+        redirectTo: '/',
+        accessToken: expect.any(String),
+      })
     },
   )
 
@@ -722,7 +722,7 @@ describe('verifyMagicLink', () => {
     fakes.magicTokens.consumeByHash.mockResolvedValueOnce({ email: 'ada@example.com', expiresAt })
 
     await expectAuthError(
-      createMagicLinkAuth(fakes.config).verifyMagicLink({ rawToken: 'ab'.repeat(32) }),
+      createAuthEngine(fakes.config).verifyMagicLink({ token: 'ab'.repeat(32) }),
       'INVALID_OR_EXPIRED_TOKEN',
       401,
     )
@@ -730,7 +730,7 @@ describe('verifyMagicLink', () => {
 
   it("refuses a token older than this host's longest TTL, whatever its own expiry says", async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth({ ...fakes.config, magicLink: { baseUrl: 'https://app.test', inviteTtlMin: 15 } })
+    const auth = createAuthEngine({ ...fakes.config, magicLink: { baseUrl: 'https://app.test', inviteTtlMin: 15 } })
 
     fakes.magicTokens.consumeByHash.mockResolvedValueOnce({
       email: 'ada@example.com',
@@ -738,7 +738,7 @@ describe('verifyMagicLink', () => {
       expiresAt: new Date(Date.now() + 70 * 3600 * 1000),
     })
 
-    await expectAuthError(auth.verifyMagicLink({ rawToken: 'ab'.repeat(32) }), 'INVALID_OR_EXPIRED_TOKEN', 401)
+    await expectAuthError(auth.verifyMagicLink({ token: 'ab'.repeat(32) }), 'INVALID_OR_EXPIRED_TOKEN', 401)
   })
 
   it.each([
@@ -754,7 +754,7 @@ describe('verifyMagicLink', () => {
     })
 
     await expectAuthError(
-      createMagicLinkAuth(fakes.config).verifyMagicLink({ rawToken: 'ab'.repeat(32) }),
+      createAuthEngine(fakes.config).verifyMagicLink({ token: 'ab'.repeat(32) }),
       'INVALID_OR_EXPIRED_TOKEN',
       401,
     )
@@ -763,7 +763,7 @@ describe('verifyMagicLink', () => {
   it('keeps a default rate limit when an override is undefined', async () => {
     const fakes = createFakes([invitedUser()])
 
-    await createMagicLinkAuth({
+    await createAuthEngine({
       ...fakes.config,
       rateLimits: { perEmail: undefined as unknown as number },
     }).requestMagicLink({
@@ -775,12 +775,12 @@ describe('verifyMagicLink', () => {
 
   it('re-checks the allowlist: an invite revoked after the request is refused', async () => {
     const fakes = createFakes([invitedUser()])
-    const auth = createMagicLinkAuth(fakes.config)
+    const auth = createAuthEngine(fakes.config)
 
     await auth.requestMagicLink({ email: 'ada@example.com' })
     fakes.users.get('u1')!.invited = false
 
-    await expectAuthError(auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent[0]!) }), 'NOT_INVITED', 403)
+    await expectAuthError(auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent[0]!) }), 'NOT_INVITED', 403)
     expect(fakes.sessions).toHaveLength(0)
     expect(fakes.magicTokens.release).not.toHaveBeenCalled()
   })
@@ -788,7 +788,7 @@ describe('verifyMagicLink', () => {
   it('refuses a non-hex token before touching the store', async () => {
     const fakes = createFakes([invitedUser()])
 
-    await expectAuthError(createMagicLinkAuth(fakes.config).verifyMagicLink({ rawToken: 'zz' }), 'INVALID_REQUEST', 400)
+    await expectAuthError(createAuthEngine(fakes.config).verifyMagicLink({ token: 'zz' }), 'INVALID_REQUEST', 400)
     expect(fakes.magicTokens.consumeByHash).not.toHaveBeenCalled()
   })
 
@@ -798,7 +798,7 @@ describe('verifyMagicLink', () => {
     fakes.rateLimiter.limitOverride = 0
 
     await expectAuthError(
-      createMagicLinkAuth(fakes.config).verifyMagicLink({ rawToken: 'ab'.repeat(32), ipAddress: '1.1.1.1' }),
+      createAuthEngine(fakes.config).verifyMagicLink({ token: 'ab'.repeat(32), ipAddress: '1.1.1.1' }),
       'RATE_LIMITED',
       429,
     )
@@ -812,7 +812,7 @@ describe('verifyMagicLink', () => {
     })
 
     await expect(
-      createMagicLinkAuth({ ...fakes.config, createError }).verifyMagicLink({ rawToken: 'ab'.repeat(32) }),
+      createAuthEngine({ ...fakes.config, createError }).verifyMagicLink({ token: 'ab'.repeat(32) }),
     ).rejects.toThrow('host:INVALID_OR_EXPIRED_TOKEN')
   })
 })
@@ -822,7 +822,7 @@ describe('a missing client IP', () => {
     const fakes = createFakes([invitedUser()])
     const { auth, result } = await signIn(fakes)
 
-    await auth.verifyMagicLink({ rawToken: 'ab'.repeat(32) }).catch(() => {
+    await auth.verifyMagicLink({ token: 'ab'.repeat(32) }).catch(() => {
       return undefined
     })
 

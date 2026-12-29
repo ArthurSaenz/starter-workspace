@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createFakes, invitedUser, tokenFromEmail } from '../../__tests__/helpers/fakes.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { toLambdaHandler } from '../handler.js'
 import { createAuthRoutes } from '../routes.js'
 
@@ -12,7 +12,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 
 const setup = (uninvitedRequest: 'silent' | 'reject' = 'silent') => {
   const fakes = createFakes([invitedUser()])
-  const auth = createMagicLinkAuth({ ...fakes.config, uninvitedRequest })
+  const auth = createAuthEngine({ ...fakes.config, uninvitedRequest })
 
   const routes = createAuthRoutes(auth, {
     corsHeaders: () => {
@@ -90,16 +90,16 @@ describe('auth routes', () => {
   )
 
   it.each(['silent', 'reject'] as const)(
-    'requestMagicLink drops a non-string redirectUrl on a %s host',
+    'requestMagicLink drops a non-string redirectTo on a %s host',
     async (mode) => {
       const { routes, wrap, fakes, auth } = setup(mode)
       const spy = vi.spyOn(auth, 'requestMagicLink')
 
-      const result = await wrap(routes.requestMagicLink)({ body: '{"email":"ada@example.com","redirectUrl":5}' })
+      const result = await wrap(routes.requestMagicLink)({ body: '{"email":"ada@example.com","redirectTo":5}' })
 
       expect(result.statusCode).toBe(200)
       expect(spy.mock.calls[0]![0]).toMatchObject({ email: 'ada@example.com' })
-      expect(spy.mock.calls[0]![0]).not.toHaveProperty('redirectUrl')
+      expect(spy.mock.calls[0]![0]).not.toHaveProperty('redirectTo')
       expect(fakes.mailer.send).toHaveBeenCalledTimes(1)
     },
   )
@@ -124,7 +124,7 @@ describe('auth routes', () => {
     const { verified } = await signedIn()
 
     expect(verified.statusCode).toBe(200)
-    expect(JSON.parse(verified.body)).toEqual({ ok: true, redirect: '/' })
+    expect(JSON.parse(verified.body)).toEqual({ ok: true, redirectTo: '/' })
     expect(verified.headers).toEqual({ ...CORS, ...NO_STORE })
   })
 

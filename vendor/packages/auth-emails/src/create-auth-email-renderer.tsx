@@ -34,7 +34,7 @@ export interface AuthEmailRendererOptions {
   lang?: string
 }
 
-/** The `renderEmail` for `createMagicLinkAuth`: React Email templates rendered to HTML + plain text. */
+/** The `renderEmail` for `createAuthEngine`: React Email templates rendered to HTML + plain text. */
 export const createAuthEmailRenderer = <TCtx extends AuthContext = AuthContext>({
   brand,
   copy: copyOverrides,

@@ -1,4 +1,4 @@
-import type { MagicLinkAuth } from '../create-auth.js'
+import type { AuthEngine } from '../auth-engine.js'
 import { AuthError } from '../errors.js'
 import type { AuthContext, AuthUser } from '../ports.js'
 import { createResponseHeaders } from './cors-headers.js'
@@ -60,7 +60,7 @@ export type AuthHandlersOptions<TCtx> = AuthRoutesOptions &
  * Google) as ready Lambda handlers, for a host with no controller envelope of its own.
  */
 export const createAuthHandlers = <TUser extends AuthUser, TMe, TCtx extends AuthContext>(
-  auth: MagicLinkAuth<TUser, TMe, TCtx>,
+  auth: AuthEngine<TUser, TMe, TCtx>,
   options: AuthHandlersOptions<TCtx>,
 ) => {
   const routes = createAuthRoutes(auth, options)

@@ -7,7 +7,7 @@ token / session / rate-limit stores and mailer in as small interfaces (`src/port
 counterpart: `@wl/auth-fe`.
 
 A host can run several instances side by side (e.g. one over a customers table, one over a staff
-table); each host's wiring is one `createMagicLinkAuth(...)` call. Google sign-in is optional
+table); each host's wiring is one `createAuthEngine(...)` call. Google sign-in is optional
 (see [Google sign-in](#google-sign-in)). A sibling API can call `verifySession` to
 honour the same cookie.
 
@@ -24,7 +24,7 @@ honour the same cookie.
 
 | Export                                                                                                                                                | What it is                                                                                                                                                                                                                                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createMagicLinkAuth(config)`                                                                                                                         | The engine: `requestMagicLink`, `sendInviteLink`, `verifyMagicLink`, `refreshSession`, `logout`, `requireUser`, `authenticate`, `getMe`, `issueSession`, cookie helpers, and `google` when configured.                                                                                                    |
+| `createAuthEngine(config)`                                                                                                                            | The engine: `requestMagicLink`, `sendInviteLink`, `verifyMagicLink`, `refreshSession`, `logout`, `requireAccessToken`, `authenticate`, `getMe`, `issueSession`, cookie helpers, and `google` when configured.                                                                                             |
 | `createAuthRoutes(auth, { corsHeaders, clientIp, requestMagicLinkMessage? })`                                                                         | The five endpoints as Lambda bodies (`requestMagicLink`, `verifyMagicLink`, `refresh`, `logout`, `me`), each `{ handle, fallbackResponse?, clearCookiesOn401? }`, plus the optional `googleStart` and `googleCallback` when the engine has `google`. `clientIp` is required: see [Client IP](#client-ip). |
 | `extractSourceIp(event, trustedProxyHops = 0)`                                                                                                        | The rate-limit client IP: `sourceIp`, or the X-Forwarded-For entry `trustedProxyHops` from the right.                                                                                                                                                                                                     |
 | `createAuthHandlers(auth, { corsHeaders, clientIp, requestMagicLinkMessage?, context?, toErrorResponse?, onError? })`                                 | `createAuthRoutes` + `toLambdaHandler` in one call: the five endpoints as ready Lambda handlers, plus `googleStart` and `googleCallback` when the engine has `google`.                                                                                                                                    |
@@ -34,7 +34,7 @@ honour the same cookie.
 | `sanitizeRedirectUrl`, `extractAccessToken`, `extractRefreshToken`, `buildClearCookies`, …                                                            | The pure helpers the engine is built from.                                                                                                                                                                                                                                                                |
 | Types `GoogleSignInConfig`, `GoogleIdentity`, `GoogleSignInError`, `GoogleSignIn`, `GoogleStartResult`, `GoogleCallbackInput`, `GoogleCallbackResult` | The Google config, the identity `resolveUser` receives, the `auth_error` reasons, and the shape of `auth.google`.                                                                                                                                                                                         |
 
-### `createMagicLinkAuth` config
+### `createAuthEngine` config
 
 | Key                                                                     | Required | Meaning                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ----------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,22 +52,22 @@ honour the same cookie.
 | `hasAccess`, `rolesOf`, `onSignIn`                                      | no       | Allowlist predicate (default `invited === true`), roles claim (default `roles ?? []`), sign-in side effects.                                                                                                                                                                                                                                                                                                        |
 | `minResponseMs`                                                         | no       | Floor on `requestMagicLink`'s response time, every outcome included (default 0). See "Timing" below.                                                                                                                                                                                                                                                                                                                |
 | `google`                                                                | no       | `{ clientId, clientSecret, redirectUri, hostedDomains?, errorPath = '/auth/sign-in', resolveUser?, fetch? }`. Absent: the engine has no `google` member and no Google routes exist. See [Google sign-in](#google-sign-in).                                                                                                                                                                                          |
-| `cookies`, `rateLimits`, `validate`, `createError`, `notInvitedMessage` | no       | Cookie names/paths (default `access_token` `/`, `refresh_token` `/api/v1/auth`), budgets (5/email, 20/IP per hour…), validators, error mapping.                                                                                                                                                                                                                                                                     |
+| `cookies`, `rateLimits`, `validate`, `createError`, `notInvitedMessage` | no       | Cookie names/paths (default `__Host-access_token` on `/`, `__Secure-refresh_token` on `/api/v1/auth`; see [Session cookies](#session-cookies)), budgets (5/email, 20/IP per hour…), validators, error mapping.                                                                                                                                                                                                      |
 
 `magicLink.baseUrl` must be an absolute http(s) URL and every TTL (`jwt.*TtlSec`, `magicLink.*TtlMin`) a
 positive integer, or construction throws: a bad TTL would otherwise fail only after verify spent the link.
 The same goes for every `rateLimits` budget and `windowSec` (positive integers), `keyPrefix` (a non-empty
 string; `null` or `undefined` keeps any default) and `jwt.refreshGraceSec` (a non-negative integer): a NaN or 0 budget would refuse every request.
 
-Every flow takes its input object first and the host context second: `requestMagicLink(input, ctx)`,
-`verifyMagicLink({ rawToken, ...meta }, ctx)`, `refreshSession({ refreshToken, ...meta }, ctx)`.
+Every sign-in flow takes its input object first and the host context second: `requestMagicLink(input, ctx)`,
+`verifyMagicLink({ token, ...meta }, ctx)`, `refreshSession({ refreshToken, ...meta }, ctx)`.
 
 ### Invariants the engine keeps
 
 - No user row is ever created by auth; the allowlist is re-asked at request, verify, refresh,
   `authenticate` **and** `getMe`. A refresh, `authenticate` or `getMe` by a no-longer-allowed user
   answers `NOT_INVITED` 403 and revokes all their sessions, so a later re-invite starts clean. A
-  failed revoke is logged and the 403 stands. `requireUser` reads the JWT only, so a revoke reaches
+  failed revoke is logged and the 403 stands. `requireAccessToken` reads the JWT only, so a revoke reaches
   it when the access token expires (`jwt.accessTtlSec`): authorise from `authenticate` where that
   lag matters.
 - A replayed (already rotated) refresh token revokes every session of its user, unless it arrives
@@ -119,7 +119,7 @@ membership by design.
 ### Host wiring
 
 ```ts
-const auth = createMagicLinkAuth<Customer, Me, Options>({
+const auth = createAuthEngine<Customer, Me, Options>({
   users: { findByEmail: repo.getByEmail, findById: repo.getById },
   magicTokens,
   sessions,
@@ -157,7 +157,7 @@ CloudFront cookie allowlist, and outbound HTTPS for the Lambdas (below).
 Wiring:
 
 ```ts
-const auth = createMagicLinkAuth<Customer, Me, Options>({
+const auth = createAuthEngine<Customer, Me, Options>({
   // …as above…
   google: {
     clientId,
@@ -179,10 +179,10 @@ export const googleCallback = handlers.googleCallback
 
 Two serverless routes, both `GET`, both answer a `302` with `Location` and `Cache-Control: no-store`:
 
-| Route            | Path (as you map it)                  | Reads                                        |
-| ---------------- | ------------------------------------- | -------------------------------------------- |
-| `googleStart`    | any, e.g. `/api/v1/auth/google/start` | `?redirect=` (sanitised like a magic link's) |
-| `googleCallback` | the path of `redirectUri`             | `code`, `state`, `error`                     |
+| Route            | Path (as you map it)                  | Reads                                          |
+| ---------------- | ------------------------------------- | ---------------------------------------------- |
+| `googleStart`    | any, e.g. `/api/v1/auth/google/start` | `?redirectTo=` (sanitised like a magic link's) |
+| `googleCallback` | the path of `redirectUri`             | `code`, `state`, `error`                       |
 
 Because the keys are optional, `(typeof routes)[keyof typeof routes]` now includes `undefined`. A host
 that indexes the routes generically wraps it in `NonNullable<…>`.
@@ -256,9 +256,22 @@ The `Google sign-in failed` log carries `{ data: { reason, step } }` and never a
 Google `sub`; cancellations log at info, store errors at error, the rest at warn. The rate budget is
 `rateLimits.perIpVerify`, keyed `${keyPrefix}:google:ip:<ip>`.
 
+### Session cookies
+
+Both are `HttpOnly; Secure; SameSite=Lax` with no `Domain`; a host cannot turn that off.
+
+| Cookie                   | Path           | Prefix                                                                                                                                 |
+| ------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `__Host-access_token`    | `/`            | `__Host-`: only this host can set it, so a sibling subdomain cannot plant one. It needs `Path=/`; another path throws at construction. |
+| `__Secure-refresh_token` | `/api/v1/auth` | `__Secure-`: only over https. The narrow path keeps the long-lived token off every other request, which rules `__Host-` out.           |
+
+Keep these names: a cookie belongs to its host, so two apps do not clash. Set your own only when two apps share
+one host. A CDN that forwards cookies by name, and a WAF or log that masks them by name, must know both. Every
+service that reads the access cookie must be deployed together with a change of its name.
+
 ### Client IP
 
-The per-IP rate limits key on the client IP. Everything left of the hops you trust in
+The per-IP rate limits key on the client IP, and for IPv6 on its `/64`: one customer owns all the addresses in it. Everything left of the hops you trust in
 `X-Forwarded-For` is client-supplied, so `clientIp.trustedProxyHops` must count exactly the proxies
 you run in front of API Gateway:
 
@@ -343,7 +356,7 @@ store contract kit), so files can move without touching a host.
 
 | Path                               | Owns                                                                                                                                                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `create-auth.ts`, `auth-config.ts` | The composition root: the host config and `createMagicLinkAuth`, which wires `session/` and the sign-in method from it.                                                                                |
+| `auth-engine.ts`, `auth-config.ts` | The composition root: the host config and `createAuthEngine`, which wires `session/` and the sign-in method from it.                                                                                   |
 | `ports.ts`                         | What the host implements: user / token / session stores, rate limiter, mailer, logger.                                                                                                                 |
 | `errors.ts`, `tokens.ts`           | `AuthError` and its codes; JWT signing and verifying, raw link tokens.                                                                                                                                 |
 | `rate-limit.ts`                    | Budgets, their defaults, and the gate every flow counts against.                                                                                                                                       |

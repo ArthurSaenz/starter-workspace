@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ACCESS_SECRET, IDENTITY, createFakes, invitedUser } from '../../__tests__/helpers/fakes.js'
 import { createGoogleStub, googleConfig } from '../../__tests__/helpers/google-stub.js'
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { createAuthHandlers, toLambdaHandler } from '../handler.js'
 import { createAuthRoutes } from '../routes.js'
 import type { LambdaResult } from '../types.js'
@@ -20,7 +20,7 @@ const corsHeaders = () => {
 const setup = (withGoogle = true) => {
   const fakes = createFakes([invitedUser()])
   const stub = createGoogleStub()
-  const auth = createMagicLinkAuth({ ...fakes.config, ...(withGoogle ? { google: googleConfig(stub) } : {}) })
+  const auth = createAuthEngine({ ...fakes.config, ...(withGoogle ? { google: googleConfig(stub) } : {}) })
   const options = { corsHeaders, clientIp: { trustedProxyHops: 0 } }
   const handlers = createAuthHandlers(auth, options)
 
@@ -43,7 +43,7 @@ const startAndAuthorize = async (
   stub: ReturnType<typeof createGoogleStub>,
   redirect = '/trips',
 ) => {
-  const started = await handlers.googleStart!({ queryStringParameters: { redirect } })
+  const started = await handlers.googleStart!({ queryStringParameters: { redirectTo: redirect } })
   const { Location: location } = started.headers!
   const code = stub.authorize(location!)
   const state = new URL(location!).searchParams.get('state')!
@@ -79,7 +79,7 @@ describe('google routes', () => {
   it('googleStart 302s to Google with a state cookie scoped to the callback path, no-store', async () => {
     const { handlers } = setup()
 
-    for (const queryStringParameters of [{ redirect: '/trips' }, null]) {
+    for (const queryStringParameters of [{ redirectTo: '/trips' }, null]) {
       const result = await handlers.googleStart!({ queryStringParameters })
       const { Location: location, ...headers } = result.headers!
 

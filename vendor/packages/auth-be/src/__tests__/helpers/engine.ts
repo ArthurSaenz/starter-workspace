@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 
-import { createMagicLinkAuth } from '../../create-auth.js'
+import { createAuthEngine } from '../../auth-engine.js'
 import { AuthError } from '../../errors.js'
 import type { createFakes } from './fakes.js'
 import { tokenFromEmail } from './fakes.js'
@@ -11,11 +11,11 @@ export const cookieValue = (cookie: string): string => {
 
 /** The full round trip: request a link, read it out of the fake mailbox, verify it. */
 export const signIn = async (fakes: ReturnType<typeof createFakes>, email = 'ada@example.com') => {
-  const auth = createMagicLinkAuth(fakes.config)
+  const auth = createAuthEngine(fakes.config)
 
-  await auth.requestMagicLink({ email, redirectUrl: '/trips' })
+  await auth.requestMagicLink({ email, redirectTo: '/trips' })
 
-  return { auth, result: await auth.verifyMagicLink({ rawToken: tokenFromEmail(fakes.sent.at(-1)!) }) }
+  return { auth, result: await auth.verifyMagicLink({ token: tokenFromEmail(fakes.sent.at(-1)!) }) }
 }
 
 export const expectAuthError = async (promise: Promise<unknown>, code: string, status: number) => {

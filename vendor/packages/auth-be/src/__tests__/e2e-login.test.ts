@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMagicLinkAuth } from '../create-auth.js'
+import { createAuthEngine } from '../auth-engine.js'
 import { createE2eLogin, parseAllowedEmails, safeSecretEqual } from '../e2e-login.js'
 import { expectAuthError } from './helpers/engine.js'
 import { createFakes, invitedUser } from './helpers/fakes.js'
@@ -10,7 +10,7 @@ const SECRET = 's'.repeat(32)
 
 const setup = (secret = SECRET, user = invitedUser({ roles: [] })) => {
   const fakes = createFakes([user])
-  const auth = createMagicLinkAuth(fakes.config)
+  const auth = createAuthEngine(fakes.config)
 
   const resolveAccount = vi.fn(async () => {
     return user
@@ -106,7 +106,7 @@ describe('createE2eLogin', () => {
     const fakes = createFakes([invitedUser()])
 
     const e2e = createE2eLogin({
-      issueSession: createMagicLinkAuth(fakes.config).issueSession,
+      issueSession: createAuthEngine(fakes.config).issueSession,
       secret: '',
       allowedEmails: [],
       resolveAccount: vi.fn(),

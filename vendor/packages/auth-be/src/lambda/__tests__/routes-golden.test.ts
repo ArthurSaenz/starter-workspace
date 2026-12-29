@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createFakes, invitedUser, tokenFromEmail } from '../../__tests__/helpers/fakes.js'
-import { createAuthHandlers, createMagicLinkAuth } from '../../index.js'
+import { createAuthEngine, createAuthHandlers } from '../../index.js'
 import type { LambdaResult } from '../../index.js'
 
 // Imports only the public barrel and the fakes, so moving internal files cannot change this file.
@@ -26,7 +26,7 @@ const normalise = (result: LambdaResult) => {
 
 const setup = () => {
   const fakes = createFakes([invitedUser()])
-  const auth = createMagicLinkAuth(fakes.config)
+  const auth = createAuthEngine(fakes.config)
 
   const handlers = createAuthHandlers(auth, {
     corsHeaders: () => {
@@ -70,7 +70,7 @@ describe('golden route responses', () => {
       statusCode: 200,
       headers: HEADERS,
       multiValueHeaders: { 'Set-Cookie': [ACCESS_COOKIE, REFRESH_COOKIE] },
-      body: '{"ok":true,"redirect":"/"}',
+      body: '{"ok":true,"redirectTo":"/"}',
     })
   })
 
