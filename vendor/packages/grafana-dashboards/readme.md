@@ -5,11 +5,22 @@ brand repo holds the rendered copy, which Terraform and the dashboard checks rea
 
 ## Use
 
-A brand names itself in `devops/grafana/shared-dashboards.json`:
+A brand names itself and lists its endpoints in `devops/grafana/shared-dashboards.json`:
 
 ```json
-{ "brand": "hulyo", "brandTitle": "Hulyo" }
+{
+  "brand": "hulyo",
+  "brandTitle": "Hulyo",
+  "applications": {
+    "client": {
+      "/api/v1/order/{orderId}/status": "backend-api-v1-prod-getOrderStatus"
+    }
+  }
+}
 ```
+
+`applications` fills the pickers of `92-endpoints`: application name, then public path, then full Lambda name.
+`{x}` in a path means one path segment. Only paths under `/api/v1` of the website distribution have edge logs.
 
 From the repo root:
 
@@ -20,10 +31,11 @@ node vendor/packages/grafana-dashboards/src/bin.ts --check  # exit 1 when a copy
 
 ## Tokens
 
-| Token             | Value        | Used in                                           |
-| ----------------- | ------------ | ------------------------------------------------- |
-| `__BRAND__`       | `brand`      | data source uids, tags, Athena workgroup names    |
-| `__BRAND_TITLE__` | `brandTitle` | link titles, the `<Brand>Observability` namespace |
+| Token              | Value                             | Used in                                           |
+| ------------------ | --------------------------------- | ------------------------------------------------- |
+| `__BRAND__`        | `brand`                           | data source uids, tags, Athena workgroup names    |
+| `__BRAND_TITLE__`  | `brandTitle`                      | link titles, the `<Brand>Observability` namespace |
+| `__APPLICATIONS__` | `applications` as Grafana options | the `application` variable of `92-endpoints`      |
 
 ## Change a shared dashboard
 
@@ -33,6 +45,7 @@ node vendor/packages/grafana-dashboards/src/bin.ts --check  # exit 1 when a copy
 
 ## Add a dashboard
 
-A dashboard qualifies when its JSON is equal in every brand after the brand names are replaced by the tokens.
+A dashboard qualifies when its JSON is equal in every brand after the tokens are replaced. A token may hold a
+list that the brand owns.
 The file name is `<uid>.json`. Shared dashboards take the numbers 90 to 99; a brand numbers its own from 00.
 Each template carries the tag `shared` and starts its `description` with the generated-file notice.
