@@ -13,12 +13,14 @@ export type {
   GoogleStartResult,
 } from './google/google-sign-in.js'
 export {
+  ACCESS_COOKIE_NAME,
   buildAccessCookie,
   buildClearCookies,
   buildRefreshCookie,
   extractAccessToken,
   extractRefreshToken,
   parseCookieHeader,
+  REFRESH_COOKIE_NAME,
   resolveCookieOptions,
 } from './http/cookies.js'
 export type { CookieOptions, ResolvedCookieOptions } from './http/cookies.js'

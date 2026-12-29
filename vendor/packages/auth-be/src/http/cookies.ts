@@ -26,7 +26,7 @@ const BEARER_PREFIX = 'Bearer '
 
 const assertHostPrefix = (name: string, path: string): void => {
   // The browser drops such a cookie without a word, and nobody could sign in.
-  if (name.startsWith(HOST_PREFIX) && path !== '/') {
+  if (name.toLowerCase().startsWith(HOST_PREFIX.toLowerCase()) && path !== '/') {
     throw new Error(
       `auth: cookie ${name} needs the path "/", not "${path}"; name it without ${HOST_PREFIX} or drop the path`,
     )
@@ -76,7 +76,9 @@ export const parseCookieHeader = (header: string | undefined): Record<string, st
 
     if (eq === -1) continue
 
-    const name = part.slice(0, eq).trim()
+    // Not `trim`: it also drops Unicode spaces, and then `\u2000__Host-x`, which any sibling subdomain may set,
+    // would pass for `__Host-x`.
+    const name = part.slice(0, eq).replace(/^[\t ]+/, '')
 
     if (!name) continue
 

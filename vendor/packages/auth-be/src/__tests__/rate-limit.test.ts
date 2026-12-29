@@ -53,6 +53,7 @@ describe('ipBucket', () => {
     ['the long spelling', '2001:0db8:0001:0002:0000:0000:0000:0001'],
     ['upper case', '2001:DB8:1:2::1'],
     ['brackets', '[2001:db8:1:2::1]'],
+    ['brackets and a port', '[2001:db8:1:2:3:4:5:6]:443'],
     ['a zone id', '2001:db8:1:2::1%eth0'],
   ])('gives %s the same budget', (_label, address) => {
     expect(ipBucket(address)).toBe(ipBucket('2001:db8:1:2::1'))

@@ -310,6 +310,8 @@ export const report = staffGuard({ allowSchedule: true }, async (event, { sessio
   with a **403**. A deploy probe that expects the gateway's own 401 then still notices a lost authorizer.
 - `fromEngine` checks the origin of a cookie request before it calls the engine. `trustedOrigins` is
   required; an empty list refuses every request that has an `Origin`. A bearer request skips the check.
+- Let the types of `fromEngine` be inferred, or pass both, the user and the context: with one given, the context
+  falls back to `AuthContext`.
 - A store that is down throws. It is never reported as "signed out". A host that sets `createError` gets its
   own error thrown, not a call of `onDenied`.
 - `onDecision` sees every outcome (`allow`, `schedule`, `deny`, `error`) with a reason, for logs and metrics.
@@ -474,7 +476,8 @@ Both are `HttpOnly; Secure; SameSite=Lax` with no `Domain`; a host cannot turn t
 
 Keep these names: a cookie belongs to its host, so two apps do not clash. Set your own only when two apps share
 one host. A CDN that forwards cookies by name, and a WAF or log that masks them by name, must know both. Every
-service that reads the access cookie must be deployed together with a change of its name.
+service that reads the access cookie must be deployed together with a change of its name. After such a change, revoke
+every session opened before it: browsers can no longer sign those out, and their refresh tokens live on.
 
 ### Client IP
 
@@ -554,7 +557,7 @@ Accepted on purpose; each has what a host does about it.
 | Anyone can spend a victim's per-email budget (5 links/hour): in `silent` mode the caller sees OK and the victim gets nothing. Keying by email + IP would reopen mail bombing from rotating IPs.                                         | Tune `rateLimits` if it bites; staff can sign in with Google meanwhile, which has no per-email budget. Rate-limit warnings log the raw client IP, on purpose.                                                            |
 | Login CSRF on verify: an attacker can make a victim's browser redeem the attacker's link and land in the attacker's account. Low impact on invite-only tools: it needs an allowed account, and the victim sees the attacker's identity. | Nothing: accepted for invite-only tools. Google sign-in does not have this half: the state cookie binds the callback to the browser that started it.                                                                     |
 | The raw link token rides in a GET query string (to the SPA, then `GET verify`), so it can land in CloudFront or API Gateway access logs. It is single-use, hashed at rest, and dies in 15 min (72 h for an invite).                     | Keep query strings out of CloudFront standard logs, or restrict who reads them. A Google `code` in a log is useless: see [Google sign-in](#google-sign-in).                                                              |
-| FE: a `/me` failure that is not a 401 (5xx, network) settles `unauthenticated`, so a blip sends the user to sign-in with valid cookies. Fail-closed by design.                                                                          | Nothing: the cookies are still valid, so a reload once the API answers restores the session.                                                                                                                             |
+| FE: on a cold load, a `/me` failure that is not a 401 (5xx, network) settles `unauthenticated`, so a blip sends the user to sign-in with valid cookies. On an open page the user stays.                                                 | Nothing: the cookies are still valid, so a reload once the API answers restores the session.                                                                                                                             |
 | Email matching: the engine lower-cases the address, then calls `findByEmail(lowercased)`. A row stored as `Ada@example.com` never matches.                                                                                              | Store emails lower-cased, or look them up case-insensitively; migrate existing rows. The same holds for Google, and Gmail aliases (`@googlemail.com`, dots, `+tags`) are separate strings the engine does not normalise. |
 | The Lambda adapter reads API Gateway REST (v1) events only.                                                                                                                                                                             | For HTTP API (v2), call the engine directly (see [Extending](#extending)).                                                                                                                                               |
 | `rateLimits.keyPrefix` defaults to `'magic'` and also namespaces the refresh budget. The name is historical; renaming it would re-key live budgets.                                                                                     | Keep it.                                                                                                                                                                                                                 |

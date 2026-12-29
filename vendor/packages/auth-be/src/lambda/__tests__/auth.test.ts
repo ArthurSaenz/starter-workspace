@@ -223,6 +223,24 @@ describe('auth.handlers', () => {
     expect(callback).toMatchObject({ statusCode: 302, headers: { Location: `${ORIGIN}/trips` } })
   })
 
+  it('ignores the names from before the rename: they land on /', async () => {
+    const stub = createGoogleStub()
+    const { auth, sent } = setup({ google: googleConfig(stub) })
+
+    await auth.handlers.requestMagicLink({ body: '{"email":"ada@example.com","redirectUrl":"/trips"}' })
+    expect(sent[0]!.url).not.toContain('redirect')
+
+    const started = await auth.handlers.googleStart({ queryStringParameters: { redirect: '/trips' } })
+    const { Location: location } = started.headers!
+
+    const callback = await auth.handlers.googleCallback({
+      headers: { cookie: cookieHeader(started.multiValueHeaders!['Set-Cookie']!) },
+      queryStringParameters: { code: stub.authorize(location!), state: new URL(location!).searchParams.get('state')! },
+    })
+
+    expect(callback.headers).toMatchObject({ Location: `${ORIGIN}/` })
+  })
+
   it('logs a store failure and answers 500, but does not log a refused sign-in', async () => {
     const { auth, fakes, user, logger } = setup()
     const { headers } = await signInAs(auth, user)

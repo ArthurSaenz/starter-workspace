@@ -78,8 +78,9 @@ const toIPv4 = (groups: string[]): string => {
 export const ipBucket = (ipAddress: string | undefined): string => {
   if (!ipAddress) return 'unknown'
 
-  // Brackets and a zone id are spelling, not address.
-  const address = ipAddress.replaceAll(/[[\]]/g, '').split('%', 1).join('')
+  // Brackets, a port after them and a zone id are spelling, not address.
+  const bare = /^\[([^\]]+)\](?::\d+)?$/.exec(ipAddress)?.[1] ?? ipAddress
+  const address = bare.split('%', 1).join('')
 
   if (isIPv4(address) || !isIPv6(address)) return ipAddress
 

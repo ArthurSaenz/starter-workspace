@@ -30,6 +30,7 @@ describe('resolveCookieOptions', () => {
   it.each([
     ['access', { accessPath: '/api' }],
     ['refresh', { refreshName: '__Host-refresh' }],
+    ['lower-case', { accessName: '__host-a', accessPath: '/api' }],
   ])('refuses a __Host- %s cookie on a narrower path, which the browser would silently drop', (_label, options) => {
     expect(() => {
       return resolveCookieOptions(options)
@@ -63,6 +64,12 @@ describe('building cookies', () => {
 })
 
 describe('parseCookieHeader', () => {
+  it.each(['\u2000', '\u00A0', '\uFEFF'])('does not take a planted %j-prefixed name for the real one', (space) => {
+    const cookie = `__Host-access_token=real; ${space}__Host-access_token=planted`
+
+    expect(extractAccessToken({ cookie })).toBe('real')
+  })
+
   it.each<[string | undefined, Record<string, string>]>([
     [undefined, {}],
     ['', {}],
