@@ -231,6 +231,16 @@ describe('results', () => {
     expect((await auth.signIn.magicLink({ email: 'a@b.com' })).error?.message).toBe('Missing access token')
   })
 
+  it('answers, and does not hang, for a token that cannot be encoded', async () => {
+    const { auth } = createTestClient({
+      verifyMagicLink: () => {
+        return errorResponse(401, { type: 'INVALID_OR_EXPIRED_TOKEN' })
+      },
+    })
+
+    expect((await auth.verifyMagicLink({ token: '\uD800' })).error?.code).toBe('INVALID_OR_EXPIRED_TOKEN')
+  })
+
   it('refuses a 2xx verify body without ok: true', async () => {
     const { auth, api } = createTestClient({
       verifyMagicLink: () => {

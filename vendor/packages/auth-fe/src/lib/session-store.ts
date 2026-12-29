@@ -11,7 +11,7 @@ import type {
 } from './auth-types.js'
 import { createCookieQueue } from './cookie-queue.js'
 import { createRefreshClock } from './refresh-clock.js'
-import { CALLER_LIMIT_MS, withTimeout } from './timing.js'
+import { ANSWER_LIMIT_MS, CALLER_LIMIT_MS, withTimeout } from './timing.js'
 
 type SessionResult<TUser> = AuthResult<{ user: TUser } | null>
 type VerifyResult<TUser> = AuthResult<{ user: TUser; redirectTo?: string }>
@@ -47,8 +47,8 @@ const hasEndedSession = (error: AuthClientError): boolean => {
   return error.status === 401 || (error.status === 403 && error.code === 'NOT_INVITED')
 }
 
-const timeoutError = (action: string): AuthClientError => {
-  return { code: 'TIMEOUT', message: `Auth API: no answer to ${action} in ${CALLER_LIMIT_MS / 1000} s` }
+const timeoutError = (action: string, limitMs: number): AuthClientError => {
+  return { code: 'TIMEOUT', message: `Auth API: no answer to ${action} in ${limitMs / 1000} s` }
 }
 
 /** The session and the sign-in form's state, with the actions that change them. */
@@ -104,11 +104,18 @@ export const createSessionStore = <TUser>(
   const startGeneration = (change: 'start' | 'end') => {
     generation += 1
     lastChange = change
+
+    if (change === 'start') hasSentLogout = false
   }
 
   const endSession = (error: AuthClientError | null) => {
     startGeneration('end')
     setSession({ ...SIGNED_OUT, error })
+  }
+
+  /** Checks in its turn: a link accepted since, here or in another tab, owns the cookies now. */
+  const repeatLogout = async () => {
+    if (lastChange === 'end' && !clock.hasRecentRefresh()) await api.logout()
   }
 
   const settleRefresh = (error: AuthClientError | null, startedIn: number): RefreshAnswer => {
@@ -128,7 +135,7 @@ export const createSessionStore = <TUser>(
 
     // Too late, but its cookies have landed: over those of a new user, or after the sign-out.
     if (lastChange === 'start') void reloadSession()
-    else if (!error && hasSentLogout) void enterQueue(api.logout)
+    else if (!error && hasSentLogout) void enterQueue(repeatLogout)
 
     return { outcome: 'expired' }
   }
@@ -169,12 +176,19 @@ export const createSessionStore = <TUser>(
 
     inFlightRefresh ??= requestRefresh()
 
-    return withTimeout(inFlightRefresh, CALLER_LIMIT_MS, { outcome: 'unreachable', error: timeoutError('refresh') })
+    return withTimeout(inFlightRefresh, CALLER_LIMIT_MS, {
+      outcome: 'unreachable',
+      error: timeoutError('refresh', CALLER_LIMIT_MS),
+    })
+  }
+
+  const askMe = (): Promise<AuthResult<TUser>> => {
+    return withTimeout(api.me(), ANSWER_LIMIT_MS, fail(timeoutError('/me', ANSWER_LIMIT_MS)))
   }
 
   /** `null`: there is no answer to publish, because the session has ended or changed meanwhile. */
   const askWhoIsSignedIn = async (startedIn: number): Promise<AuthResult<TUser> | null> => {
-    const first = await api.me()
+    const first = await askMe()
 
     if (first.error?.status !== 401 || generation !== startedIn) return first
 
@@ -184,7 +198,7 @@ export const createSessionStore = <TUser>(
 
     if (answer.outcome === 'unreachable') return fail(answer.error)
 
-    return generation === startedIn ? api.me() : null
+    return generation === startedIn ? askMe() : null
   }
 
   const publish = (result: AuthResult<TUser>): SessionResult<TUser> => {
@@ -243,7 +257,11 @@ export const createSessionStore = <TUser>(
 
     setForm({ loading: true, error: null })
 
-    const { error } = await api.requestMagicLink({ email, redirectTo })
+    const { error } = await withTimeout(
+      api.requestMagicLink({ email, redirectTo }),
+      ANSWER_LIMIT_MS,
+      fail(timeoutError('the link request', ANSWER_LIMIT_MS)),
+    )
 
     if (error) {
       setForm({ loading: false, error })
@@ -259,19 +277,33 @@ export const createSessionStore = <TUser>(
   const verifyAndLoad = async (token: string): Promise<VerifyResult<TUser>> => {
     const signOutsBefore = signOutCount
 
+    // The cookies are set whether or not anybody still waits, so this runs for a late answer too.
+    const openLink = async () => {
+      const result = await api.verifyMagicLink(token)
+
+      if (result.error) return result
+
+      if (signOutCount === signOutsBefore) {
+        clock.mark()
+        startGeneration('start')
+        // Never the previous user, not even while the new one loads. `unknown`, because
+        // `unauthenticated` would start the host's redirect to the sign-in page.
+        setSession(UNKNOWN)
+      } else if (hasSentLogout) {
+        // The logout went ahead of this answer, so it could not end the session the link has opened.
+        await api.logout()
+      }
+
+      return result
+    }
+
     const verified = await new Promise<AuthResult<{ redirectTo?: string }>>((resolve) => {
-      void enterQueue(async () => {
-        const result = await api.verifyMagicLink(token)
+      void enterQueue(() => {
+        const request = openLink()
 
-        if (!result.error && signOutCount === signOutsBefore) {
-          clock.mark()
-          startGeneration('start')
-          // Never the previous user, not even while the new one loads. `unknown`, because
-          // `unauthenticated` would start the host's redirect to the sign-in page.
-          setSession(UNKNOWN)
-        }
+        void withTimeout(request, ANSWER_LIMIT_MS, fail(timeoutError('the link', ANSWER_LIMIT_MS))).then(resolve)
 
-        resolve(result)
+        return request
       })
     })
 
@@ -318,7 +350,7 @@ export const createSessionStore = <TUser>(
     startGeneration('end')
 
     const { answer } = await startLogout()
-    const result = await withTimeout(answer, CALLER_LIMIT_MS, fail(timeoutError('sign-out')))
+    const result = await withTimeout(answer, CALLER_LIMIT_MS, fail(timeoutError('sign-out', CALLER_LIMIT_MS)))
 
     clock.clear()
     // A second generation: a /me sent while the logout was on its way must not sign the user back in.

@@ -70,7 +70,7 @@ The first five answer `{ data, error }` (except `signIn.google`) and never rejec
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the API's own, e.g. `RATE_LIMITED` | The `type` of the error body.                                                                                                                                          |
 | `SESSION_UNAVAILABLE`              | The link was accepted, but the user could not be loaded. The link is spent, so do not offer a new one: a button that calls `getSession()` and then navigates is right. |
-| `NETWORK_ERROR`, `TIMEOUT`         | No answer, or none in 10 s.                                                                                                                                            |
+| `NETWORK_ERROR`, `TIMEOUT`         | No answer, or none in time: 10 s for a refresh or a sign-out, 30 s for the rest.                                                                                       |
 | `INVALID_RESPONSE`, `UNKNOWN`      | A 2xx with an unexpected body; a failure without a `type`.                                                                                                             |
 
 `getSession()` answers a signed-out visitor with `{ data: null, error: null }`. An `error` means it could not find out.
@@ -96,7 +96,7 @@ The first five answer `{ data, error }` (except `signIn.google`) and never rejec
   another refresh next to it: the API reads one token sent twice as theft and ends every session of the user.
 - **Refresh, verify and sign-out take turns**, across tabs, because each one writes the cookies.
 - **`auth.fetch`** covers the API's origin, except the routes that send a link, verify, refresh or log out. It
-  repeats nothing once another user has signed in, and it does not repeat a `ReadableStream` body.
+  repeats nothing once another user has signed in in this tab, and it does not repeat a `ReadableStream` body.
 - **Sign-out** changes the screen when the logout has settled. On a dead connection that takes up to 20 s:
   disable the button while the promise is open.
 
@@ -107,6 +107,10 @@ Known limits:
 - A refresh in another tab that takes over 10 s can outlive a sign-out. After `NETWORK_ERROR` or `TIMEOUT` from
   `signOut` the session on the server may still live.
 - Without Web Locks (an insecure origin) or with storage blocked, all of this holds per tab.
+- When another tab signs in as somebody else, this tab shows the old user until its next `getSession()`, and its
+  requests, a repeat by `auth.fetch` included, already carry the new cookies.
+- Two versions of the UI open side by side, before and after an upgrade to this client, do not take turns with each
+  other. The API's grace window covers a double refresh.
 - A cold load during an outage shows the sign-in page, with `error` set.
 
 ## Containers

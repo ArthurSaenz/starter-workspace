@@ -115,6 +115,51 @@ describe('/me answers', () => {
     expect(sessionOf(auth)).toEqual({ user: USER, status: 'authenticated', code: 'UNKNOWN' })
   })
 
+  it('a 401 with an unreachable refresh leaves an unknown visitor signed out, with the reason', async () => {
+    const { auth } = createTestClient({
+      me: unauthorized,
+      refresh: () => {
+        return errorResponse(429, { type: 'RATE_LIMITED' })
+      },
+    })
+
+    expect((await auth.getSession()).error?.code).toBe('RATE_LIMITED')
+    expect(sessionOf(auth)).toEqual({ user: null, status: 'unauthenticated', code: 'RATE_LIMITED' })
+  })
+
+  it('answers the second error when /me fails in another way after a good refresh', async () => {
+    const { auth, api } = createTestClient(
+      {
+        me: inTurn(unauthorized, () => {
+          return errorResponse(503, { type: 'MAINTENANCE' })
+        }),
+        refresh: refreshed,
+      },
+      SIGNED_IN,
+    )
+
+    expect((await auth.getSession()).error).toMatchObject({ code: 'MAINTENANCE', status: 503 })
+    expect(sessionOf(auth)).toEqual({ user: USER, status: 'authenticated', code: 'MAINTENANCE' })
+    expect(api.countOf('me')).toBe(2)
+  })
+
+  it.each(['signOut', 'expireSession'] as const)('%s clears the error', async (action) => {
+    const { auth } = createTestClient(
+      {
+        me: () => {
+          return errorResponse(503)
+        },
+      },
+      SIGNED_IN,
+    )
+
+    await auth.getSession()
+    expect(sessionOf(auth).code).toBe('UNKNOWN')
+
+    await auth[action]()
+    expect(sessionOf(auth)).toEqual({ user: null, status: 'unauthenticated', code: null })
+  })
+
   it('403 NOT_INVITED signs out and says why', async () => {
     const { auth, api } = createTestClient(
       {
@@ -493,6 +538,138 @@ describe('time limits', () => {
 
     expect(api.countOf('logout')).toBe(2)
     expect(localStorage.getItem(STAMP_KEY)).toBeNull()
+  })
+
+  it('that second logout is not sent when the old refresh fails', async () => {
+    const slow = deferred()
+    const { auth, api } = createTestClient({ refresh: slow.handler }, SIGNED_IN)
+
+    void auth.refreshSession()
+    await vi.advanceTimersByTimeAsync(0)
+    void auth.signOut()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([api.countOf('refresh'), api.countOf('logout')]).toEqual([1, 1])
+
+    slow.resolve(unauthorized())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.countOf('logout')).toBe(1)
+  })
+
+  it('nor when the session was only expired on screen, even after an earlier sign-out', async () => {
+    const slow = deferred()
+    const { auth, api } = createTestClient({ refresh: slow.handler }, SIGNED_IN)
+
+    await auth.signOut()
+    await auth.verifyMagicLink({ token: 't' })
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    void auth.refreshSession()
+    await vi.advanceTimersByTimeAsync(0)
+    auth.expireSession()
+    slow.resolve(refreshed())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.countOf('refresh')).toBe(1)
+    expect(api.countOf('logout')).toBe(1)
+  })
+
+  it('nor when a link was accepted in this tab before its turn, even with storage blocked', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    const slow = deferred()
+    const link = deferred()
+    const { auth, api } = createTestClient({ refresh: slow.handler, verifyMagicLink: link.handler }, SIGNED_IN)
+
+    void auth.refreshSession()
+    await vi.advanceTimersByTimeAsync(0)
+    void auth.signOut()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([api.countOf('refresh'), api.countOf('logout')]).toEqual([1, 1])
+
+    const verifying = auth.verifyMagicLink({ token: 't' })
+
+    slow.resolve(refreshed())
+    await vi.advanceTimersByTimeAsync(0)
+    link.resolve(okResponse({ ok: true }))
+
+    expect((await verifying).data?.user).toEqual(USER)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(api.countOf('logout')).toBe(1)
+
+    getItem.mockRestore()
+  })
+
+  it('nor when another tab signed in just before its turn', async () => {
+    const slow = deferred()
+    const { auth, api } = createTestClient({ refresh: slow.handler }, SIGNED_IN)
+
+    void auth.refreshSession()
+    await vi.advanceTimersByTimeAsync(0)
+    void auth.signOut()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([api.countOf('refresh'), api.countOf('logout')]).toEqual([1, 1])
+
+    // What a link accepted in another tab leaves behind.
+    localStorage.setItem(STAMP_KEY, String(Date.now()))
+    slow.resolve(refreshed())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.countOf('logout')).toBe(1)
+  })
+
+  it('a link accepted after the logout went out is logged out again', async () => {
+    const link = deferred()
+    const { auth, api } = createTestClient({ verifyMagicLink: link.handler }, SIGNED_IN)
+    const verifying = auth.verifyMagicLink({ token: 't' })
+
+    void auth.signOut()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(api.countOf('logout')).toBe(1)
+
+    link.resolve(okResponse({ ok: true }))
+
+    expect((await verifying).error?.code).toBe('SESSION_UNAVAILABLE')
+    expect(api.countOf('logout')).toBe(2)
+    expect(sessionOf(auth)).toMatchObject({ user: null, status: 'unauthenticated' })
+  })
+
+  it('no call hangs: /me, the link request and the link answer TIMEOUT at 30 s', async () => {
+    const never = deferred().handler
+    const { auth } = createTestClient({ me: never, requestMagicLink: never, verifyMagicLink: never })
+
+    const answers = Promise.all([
+      auth.getSession(),
+      auth.signIn.magicLink({ email: 'a@b.com' }),
+      auth.verifyMagicLink({ token: 't' }),
+    ])
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(
+      (await answers).map((answer) => {
+        return answer.error?.code
+      }),
+    ).toEqual(['TIMEOUT', 'TIMEOUT', 'TIMEOUT'])
+  })
+
+  it('a link accepted after its caller gave up still opens the session', async () => {
+    const link = deferred()
+    const { auth } = createTestClient({ verifyMagicLink: link.handler }, { initialSession: null })
+    const verifying = auth.verifyMagicLink({ token: 't' })
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await verifying).error?.code).toBe('TIMEOUT')
+
+    link.resolve(okResponse({ ok: true }))
+
+    await vi.waitFor(() => {
+      expect(sessionOf(auth).status).toBe('unknown')
+    })
+
+    expect((await auth.getSession()).data).toEqual({ user: USER })
   })
 
   it('a sign-out without an answer ends on screen after 10 s', async () => {

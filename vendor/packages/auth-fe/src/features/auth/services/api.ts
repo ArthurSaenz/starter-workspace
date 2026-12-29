@@ -83,7 +83,7 @@ export const createAuthApi = <TUser>(options: AuthClientOptions<TUser>, doFetch:
     },
     verifyMagicLink: async (token) => {
       const url = urlOf('verifyMagicLink')
-      const { data: response, error } = await send(`${url}?token=${encodeURIComponent(token)}`, 'GET')
+      const { data: response, error } = await send(`${url}?token=${encodeURIComponent(token.toWellFormed())}`, 'GET')
 
       if (error) return fail(error)
 

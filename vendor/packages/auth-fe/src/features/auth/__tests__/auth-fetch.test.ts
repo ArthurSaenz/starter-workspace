@@ -69,6 +69,8 @@ describe('auth.fetch', () => {
     ['another origin', 'https://bucket.s3.amazonaws.com/file'],
     ['the refresh route', `${URLS.refresh}?by=host`],
     ['the logout route', URLS.logout],
+    ['the link request route', URLS.requestMagicLink],
+    ['the verify route', `${URLS.verifyMagicLink}?token=t`],
   ])('leaves a 401 from %s alone', async (_label, url) => {
     const { auth, api } = createHost([unauthorized])
 
