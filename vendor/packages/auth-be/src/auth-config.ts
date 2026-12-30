@@ -47,7 +47,10 @@ export interface AuthEngineConfig<TUser extends AuthUser, TMe, TCtx extends Auth
   minResponseMs?: number
   /** The allowlist; re-asked at request, verify AND refresh so a revoke ends running sessions. */
   hasAccess?: (user: TUser) => boolean
-  /** Copied into the access token. Informational: authorise from the loaded row, not from the claim. */
+  /**
+   * Copied into the access token. Informational there: authorise from the loaded row, not from the claim.
+   * `createAuth` also asks it, on the loaded row, for the roles behind `can`.
+   */
   rolesOf?: (user: TUser) => string[]
   /** Side effects of a successful sign-in (mark the email verified, record the login…). */
   onSignIn?: (user: TUser, ctx?: TCtx) => Promise<void>

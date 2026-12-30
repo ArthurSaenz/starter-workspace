@@ -5,13 +5,14 @@ import { AuthError } from '../errors.js'
 import type { CookieOptions } from '../http/cookies.js'
 import type { OriginPolicy } from '../http/request-origin.js'
 import { checkRequestOrigin } from '../http/request-origin.js'
-import { assertBaseUrl, assertSecretPair } from '../magic-link/config.js'
+import { assertBaseUrl, assertSecretPair, defaultRolesOf } from '../magic-link/config.js'
 import type { MagicLinkEmailKind } from '../magic-link/email.js'
+import type { Permissions } from '../permissions.js'
 import type { AuthContext, AuthLogger, AuthUser, MagicTokenStore, RateLimiter, SessionStore } from '../ports.js'
 import { createResponseHeaders } from './cors-headers.js'
 import type { EngineSession } from './engine-source.js'
 import { fromEngine } from './engine-source.js'
-import type { Guard, GuardDecision } from './guard.js'
+import type { Guard, GuardAccess, GuardDecision, GuardOptions, WithTable } from './guard.js'
 import { createGuard } from './guard.js'
 import { createAuthHandlers, defaultErrorResponse } from './handler.js'
 import type { SessionSource } from './session-source.js'
@@ -54,7 +55,10 @@ type EngineOptions<TUser extends AuthUser, TMe> = Pick<
   | 'uninvitedRequest'
 >
 
-export interface AuthConfig<TUser extends AuthUser, TMe = DefaultMe> extends EngineOptions<TUser, TMe> {
+export interface AuthConfig<TUser extends AuthUser, TMe = DefaultMe, TRequest = never> extends EngineOptions<
+  TUser,
+  TMe
+> {
   /** Names this app in its tokens (issuer and audience), so another app's token never opens it. */
   appId: string
   /** Where the SPA lives. The emailed link points here and requests from this origin are trusted. */
@@ -71,6 +75,8 @@ export interface AuthConfig<TUser extends AuthUser, TMe = DefaultMe> extends Eng
   basePath?: string
   /** Other hostnames that serve this same app and API. A UI on another origin than the API stays refused. */
   trustedOrigins?: readonly string[]
+  /** Turns on `can` in `protect`. The roles come from `rolesOf`, or from `user.roles` without it. */
+  permissions?: WithTable<TRequest, Permissions<TRequest>>
   /** What `GET me` answers with (default `{ id, email, roles }`). */
   toMe?: (user: TUser) => TMe
   magicLink?: Omit<EngineConfig<TUser, TMe>['magicLink'], 'baseUrl'>
@@ -98,11 +104,11 @@ type AuthHandler = (event: LambdaEvent) => Promise<LambdaResult>
 // Google sends the browser to the callback from its own site; the state cookie protects that route.
 const NAVIGATION_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(['googleStart', 'googleCallback'])
 
-export interface Auth<TUser extends AuthUser, TMe> {
+export interface Auth<TUser extends AuthUser, TMe, TRequest = never> {
   /** One Lambda handler per auth route. The Google ones answer 404 without a `google` config. */
   handlers: Record<RouteName, AuthHandler>
   /** Wraps a handler so that it runs only for a signed-in user, freshly loaded from `users`. */
-  protect: Guard<EngineSession<TUser>, LambdaResult>
+  protect: Guard<EngineSession<TUser>, LambdaResult, TRequest>
   /** The engine, for server code: `auth.api.sendInviteLink(…)`. Throws when the config is invalid. */
   readonly api: AuthEngine<TUser, TMe, AuthContext>
 }
@@ -117,12 +123,14 @@ const errorResponse = (error: unknown): LambdaResult => {
   return { statusCode, headers: responseHeaders(), body: JSON.stringify(body) }
 }
 
-const defaultToMe = (user: AuthUser): DefaultMe => {
-  return { id: String(user.id), email: user.email, roles: user.roles ?? [] }
+const createDefaultToMe = <TUser extends AuthUser>(rolesOf: (user: TUser) => string[]) => {
+  return (user: TUser): DefaultMe => {
+    return { id: String(user.id), email: user.email, roles: rolesOf(user) }
+  }
 }
 
 const toEngineConfig = <TUser extends AuthUser, TMe>(
-  config: AuthConfig<TUser, TMe>,
+  config: Omit<AuthConfig<TUser, TMe>, 'permissions'>,
   logger: AuthLogger,
 ): EngineConfig<TUser, TMe> => {
   const { appId, baseUrl, secrets, storage, sendMagicLink } = config
@@ -149,7 +157,7 @@ const toEngineConfig = <TUser extends AuthUser, TMe>(
     magicLink: { ...config.magicLink, baseUrl: baseUrl! },
     cookies: { ...config.cookies, refreshPath: config.basePath ?? DEFAULT_BASE_PATH },
     // Without `toMe`, `TMe` is its default, `DefaultMe`.
-    toMe: config.toMe ?? (defaultToMe as unknown as (user: TUser) => TMe),
+    toMe: config.toMe ?? (createDefaultToMe(config.rolesOf ?? defaultRolesOf) as unknown as (user: TUser) => TMe),
     // `sendMagicLink` renders and sends in one step. The engine treats a throwing renderer like a
     // throwing mailer, so it runs here and nothing is left for the mailer.
     renderEmail: async ({ to, link, expMin, kind }) => {
@@ -174,9 +182,10 @@ const toEngineConfig = <TUser extends AuthUser, TMe>(
  * Nothing is checked or built until the first request, so a missing secret fails auth requests with a
  * logged error and never the import of a module.
  */
-export const createAuth = <TUser extends AuthUser, TMe = DefaultMe>(
-  config: AuthConfig<TUser, TMe>,
-): Auth<TUser, TMe> => {
+export const createAuth = <TUser extends AuthUser, TMe = DefaultMe, TRequest = never>(
+  config: AuthConfig<TUser, TMe, TRequest>,
+): Auth<TUser, TMe, TRequest> => {
+  const { permissions, rolesOf = defaultRolesOf } = config
   const logger = config.logger ?? globalThis.console
   const ctx: AuthContext = { logger }
 
@@ -250,6 +259,13 @@ export const createAuth = <TUser extends AuthUser, TMe = DefaultMe>(
     }
   }
 
+  const access: GuardAccess<EngineSession<TUser>, TRequest> | undefined = permissions && {
+    permissions,
+    rolesOf: ({ user }) => {
+      return rolesOf(user)
+    },
+  }
+
   return {
     handlers: Object.fromEntries(
       ROUTE_NAMES.map((route) => {
@@ -257,12 +273,14 @@ export const createAuth = <TUser extends AuthUser, TMe = DefaultMe>(
       }),
     ) as Record<RouteName, AuthHandler>,
 
-    protect: createGuard<EngineSession<TUser>, LambdaResult>({
+    protect: createGuard<EngineSession<TUser>, LambdaResult, TRequest>({
       source: {
         read: (event) => {
           return resolve().source.read(event)
         },
       },
+      // TypeScript cannot resolve `WithTable` for a type parameter.
+      access: access as GuardOptions<EngineSession<TUser>, LambdaResult, TRequest>['access'],
       onDenied: errorResponse,
       onDecision: config.onDecision,
     }),

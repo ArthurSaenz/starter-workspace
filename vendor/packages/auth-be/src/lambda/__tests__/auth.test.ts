@@ -3,9 +3,11 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createFakes, invitedUser } from '../../__tests__/helpers/fakes.js'
 import type { TestUser } from '../../__tests__/helpers/fakes.js'
 import { createGoogleStub, googleConfig } from '../../__tests__/helpers/google-stub.js'
+import type { PermissionRequest } from '../../permissions.js'
+import { createPermissions } from '../../permissions.js'
 import { signInAs } from '../../testing/index.js'
 import { verifyAccessToken } from '../../tokens.js'
-import type { AuthConfig, SendMagicLinkInput } from '../auth.js'
+import type { AuthConfig, DefaultMe, SendMagicLinkInput } from '../auth.js'
 import { createAuth } from '../auth.js'
 
 const ORIGIN = 'https://app.test'
@@ -459,5 +461,78 @@ describe('auth.protect', () => {
     })
 
     await expect(handler({ headers }, {})).rejects.toThrow('db is down')
+  })
+})
+
+describe('permissions', () => {
+  const TABLE = { user: {}, billing: { billing: ['read', 'write'] } } as const
+  const permissions = createPermissions(TABLE)
+
+  const setupPermissions = (rolesOf?: (user: TestUser) => string[]) => {
+    const user = invitedUser({ roles: ['user', 'billing'] })
+    const fakes = createFakes([user])
+
+    const config = {
+      appId: 'test-app',
+      baseUrl: ORIGIN,
+      secrets: SECRETS,
+      users: fakes.userStore,
+      storage: { magicTokens: fakes.magicTokens, sessions: fakes.sessionStore, rateLimiter: fakes.rateLimiter },
+      sendMagicLink: async () => {},
+      trustedProxyHops: 0,
+      ...(rolesOf && { rolesOf }),
+    }
+
+    const auth = createAuth({ ...config, permissions })
+
+    const handler = auth.protect({ can: { billing: ['write'] } }, async () => {
+      return { statusCode: 200, body: 'paid' }
+    })
+
+    return { user, fakes, config, auth, handler }
+  }
+
+  it('reads the roles of the loaded user, so a demotion applies on the next request', async () => {
+    const { auth, user, fakes, handler } = setupPermissions()
+    const { headers } = await signInAs(auth, user)
+
+    expect(await handler({ headers }, {})).toMatchObject({ statusCode: 200 })
+
+    fakes.users.set('u1', { ...user, roles: ['user'] })
+
+    expect(await handler({ headers }, {})).toMatchObject({ statusCode: 403 })
+  })
+
+  it('shows the UI the roles that `can` checks when the host maps them', async () => {
+    const { auth, user, handler } = setupPermissions(() => {
+      return ['user']
+    })
+
+    const { headers } = await signInAs(auth, user)
+
+    expect(await handler({ headers }, {})).toMatchObject({ statusCode: 403 })
+    expect(JSON.parse((await auth.handlers.me({ headers })).body)).toMatchObject({ roles: ['user'] })
+  })
+
+  it('takes inferred types or all of them, and refuses a table with only some', () => {
+    const { auth, config } = setupPermissions()
+
+    const handler = async () => {
+      return { statusCode: 200, body: '' }
+    }
+
+    // @ts-expect-error a typo in the resource
+    auth.protect({ can: { biling: ['read'] } }, handler)
+
+    const explicit = createAuth<TestUser, DefaultMe, PermissionRequest<typeof TABLE>>({ ...config, permissions })
+
+    explicit.protect({ can: { billing: ['read'] } }, handler)
+    expectTypeOf(auth.protect).toEqualTypeOf<typeof explicit.protect>()
+
+    // @ts-expect-error the request type is missing
+    createAuth<TestUser>({ ...config, permissions })
+
+    // @ts-expect-error `can` needs `permissions`
+    createAuth(config).protect({ can: { billing: ['read'] } }, handler)
   })
 })

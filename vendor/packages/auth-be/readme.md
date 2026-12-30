@@ -111,7 +111,8 @@ database and run the [store contract kit](#store-contract-kit) against them.
 | `trustedProxyHops`                                                                                         | yes      | See [Client IP](#client-ip).                                                                                                                    |
 | `basePath`                                                                                                 | no       | Where the routes are mounted (default `/api/v1/auth`). A wrong value makes every refresh fail: the browser sends the refresh cookie only there. |
 | `trustedOrigins`                                                                                           | no       | Other hostnames that serve this same app and API. A UI on another origin than the API stays refused.                                            |
-| `toMe`                                                                                                     | no       | What `GET me` answers with (default `{ id, email, roles }`).                                                                                    |
+| `toMe`                                                                                                     | no       | What `GET me` answers with (default `{ id, email, roles }`, with the roles of `rolesOf`).                                                       |
+| `permissions`                                                                                              | no       | Turns on `can` in `protect`. See [Permissions](#permissions).                                                                                   |
 | `google`                                                                                                   | no       | Turns on `handlers.googleStart` and `handlers.googleCallback`; without it both answer 404. See [Google sign-in](#google-sign-in).               |
 | `jwt`                                                                                                      | no       | `{ issuer, audience, accessTtlSec, refreshTtlSec, refreshGraceSec }`. The first two override `appId`.                                           |
 | `magicLink`                                                                                                | no       | `{ verifyPath, ttlMin, inviteTtlMin }`.                                                                                                         |
@@ -322,6 +323,56 @@ export const report = staffGuard({ allowSchedule: true }, async (event, { sessio
 `@wl/auth-be/testing` helps to keep it that way. `gatewayEvent({ sub, roles })` is the event a handler gets
 behind the authorizer. `findUnprotectedRoutes(manifest, publicRoutes)` lists the routes of a parsed
 `serverless.yml` that are neither protected nor on an explicit public list.
+
+### Permissions
+
+A role says who the caller is, a permission says what the caller may do. The host writes one table; the server
+and the UI read the same one.
+
+```ts
+// permissions.ts, plain data that both sides can import
+export const ROLE_PERMISSIONS = {
+  operator: {},
+  billing: { billing: ['read', 'write'] },
+} as const
+```
+
+```ts
+import { createPermissions } from '@wl/auth-be/permissions'
+
+const permissions = createPermissions(ROLE_PERMISSIONS)
+
+// With createAuth: roles come from `rolesOf`, or from `user.roles` without it.
+const auth = createAuth({ …, permissions })
+export const report = auth.protect({ can: { billing: ['read'] } }, async (event, { session }) => …)
+
+// With createGuard: say where the session keeps its roles.
+const staffGuard = createGuard({
+  source: fromGateway(),
+  access: { permissions, rolesOf: ({ roles }) => roles },
+  onDenied,
+})
+export const pay = staffGuard({ can: { billing: ['write'] } }, async (event, { session }) => …)
+
+// In a UI
+const canPay = permissions.check(user?.roles, { billing: ['write'] })
+```
+
+- **The server decides.** The check in a UI only hides what would answer 403.
+- A UI imports `@wl/auth-be/permissions` and never the root of the package, which holds the token code.
+- The roles of one user add up. Every action of every resource in `can` is needed. For "one or the other", or a
+  rule about one record, use `authorize`. Both can stand on one route, and then both must pass.
+- A table cannot take a right away. Drop the roles of a restricted session before the guard, for example in
+  the `authorize` of [the gateway layer](#add-the-gateway-layer).
+- An unknown role grants nothing. An empty request (`can: {}`) refuses everybody. The refusal is a 403, and
+  `onDecision` gets the reason `permission` (`rule` for `authorize`) and the `can` of the route.
+- **A route without `can` is open to every signed-in caller**, as before. Keep a list of the routes with the
+  permission each one needs, and test it against the handlers.
+- A schedule let in with `allowSchedule` has no caller, so nothing is checked.
+- Write the table `as const`. Then a typo in a route does not compile. A table typed as `Record<string, …>`
+  accepts any name, and the typo is only a 403.
+- Let the types of `createAuth` and `createGuard` be inferred, or pass all of them. With only some, the table is
+  refused with "not assignable to type 'undefined'" or "'never'".
 
 ### Add the gateway layer
 
@@ -567,14 +618,15 @@ Accepted on purpose; each has what a host does about it.
 
 ## Layout
 
-One folder per concern; `src/index.ts` is the only public entry (plus `src/testing/index.ts` for the
-store contract kit), so files can move without touching a host.
+One folder per concern; `src/index.ts` is the public entry (plus `src/permissions.ts`, which a browser may import, and
+`src/testing/index.ts` for the store contract kit), so files can move without touching a host.
 
 | Path                               | Owns                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auth-engine.ts`, `auth-config.ts` | The composition root: the host config and `createAuthEngine`, which wires `session/` and the sign-in method from it.                                                                                                                                                                                                                                     |
 | `ports.ts`                         | What the host implements: user / token / session stores, rate limiter, mailer, logger.                                                                                                                                                                                                                                                                   |
 | `errors.ts`, `tokens.ts`           | `AuthError` and its codes; JWT signing and verifying, raw link tokens.                                                                                                                                                                                                                                                                                   |
+| `permissions.ts`                   | `@wl/auth-be/permissions`: the role table and its check. It imports nothing.                                                                                                                                                                                                                                                                             |
 | `rate-limit.ts`                    | Budgets, their defaults, and the gate every flow counts against.                                                                                                                                                                                                                                                                                         |
 | `http/`                            | Framework-free request helpers: `headers.ts`, `cookies.ts`, `redirect.ts`, `request-origin.ts`.                                                                                                                                                                                                                                                          |
 | `session/`                         | What a session does whichever way it was opened: `session-issuer.ts` (mint, rotate), `session-service.ts` (refresh, logout, request readers), `verify-session.ts` (for a sibling API).                                                                                                                                                                   |

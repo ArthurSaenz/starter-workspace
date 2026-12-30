@@ -127,6 +127,14 @@ All take render props, and need `<AuthProvider client={auth}>` above them.
 - `RequireAuthContainer({ onUnauthenticated, onSignedOut, fallback, hasAccess?, renderDenied?, children })`. Mounts
   `children` only for a signed-in user whom `hasAccess` accepts. This is display, not a control: the API must refuse.
 
+To hide what a role may not do, check the table of the server with
+[`@wl/auth-be/permissions`](../auth-be/readme.md#permissions). `me` must answer with `roles`:
+
+```tsx
+const { user } = auth.useSession()
+const canPay = permissions.check(user?.roles, { billing: ['write'] })
+```
+
 Every target handed to a callback went through `safeRedirect`: an in-app path, else `/`.
 
 ## Google

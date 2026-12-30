@@ -47,7 +47,7 @@ export type {
 export { fromGateway } from './lambda/gateway-context.js'
 export type { FromGatewayOptions, GatewaySession } from './lambda/gateway-context.js'
 export { createGuard } from './lambda/guard.js'
-export type { Guard, GuardDecision, GuardedHandler, GuardOptions, GuardRules } from './lambda/guard.js'
+export type { Guard, GuardAccess, GuardDecision, GuardedHandler, GuardOptions, GuardRules } from './lambda/guard.js'
 export { createAuthHandlers, toLambdaHandler } from './lambda/handler.js'
 export type { AuthHandlersOptions, ToLambdaHandlerOptions } from './lambda/handler.js'
 export { createAuthRoutes } from './lambda/routes.js'

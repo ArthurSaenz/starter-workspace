@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { AuthError } from '../../errors.js'
+import type { PermissionRequest } from '../../permissions.js'
+import { createPermissions } from '../../permissions.js'
 import { gatewayEvent } from '../../testing/gateway-event.js'
 import { fromEngine } from '../engine-source.js'
 import type { GatewaySession } from '../gateway-context.js'
@@ -219,5 +221,168 @@ describe('createGuard', () => {
 
     // @ts-expect-error a source that reads a cookie must say which origins it trusts
     fromEngine(vi.fn(), {})
+  })
+})
+
+const TABLE = { operator: {}, billing: { billing: ['read', 'write'] } } as const
+
+const onDenied = (error: AuthError) => {
+  return { statusCode: error.status }
+}
+
+const rolesOf = ({ roles }: GatewaySession) => {
+  return roles
+}
+
+const setupAccess = () => {
+  const onDecision = vi.fn()
+  const access = { permissions: createPermissions(TABLE), rolesOf }
+
+  const run = vi.fn(async (_event: GuardEvent, _request: unknown) => {
+    return { statusCode: 200 }
+  })
+
+  const authorize = (session: GatewaySession): boolean => {
+    return session.sub !== 'blocked'
+  }
+
+  return { run, onDecision, guard: createGuard({ source: fromGateway(), access, authorize, onDenied, onDecision }) }
+}
+
+describe('can', () => {
+  it('lets a caller with the permission in and reports what the route asked for', async () => {
+    const { guard, run, onDecision } = setupAccess()
+    const event = gatewayEvent({ sub: 'u1', roles: ['operator', 'billing'] })
+    const can = { billing: ['read'] } as const
+
+    expect(await guard({ can }, run)(event, context)).toEqual({ statusCode: 200 })
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({
+      outcome: 'allow',
+      session: { sub: 'u1', roles: ['operator', 'billing'] },
+      event,
+      can,
+    })
+  })
+
+  it('refuses a caller without it, with its own reason', async () => {
+    const { guard, run, onDecision } = setupAccess()
+    const event = gatewayEvent({ sub: 'u1', roles: ['operator'] })
+    const can = { billing: ['write'] } as const
+
+    expect(await guard({ can }, run)(event, context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({
+      outcome: 'deny',
+      reason: 'permission',
+      session: { sub: 'u1', roles: ['operator'] },
+      event,
+      can,
+    })
+  })
+
+  it('reports the permission when the source refuses, and no `can` when the route asks for none', async () => {
+    const { guard, run, onDecision } = setupAccess()
+    const can = { billing: ['read'] } as const
+
+    await guard({ can }, run)({}, context)
+    expect(await guard(run)(gatewayEvent({ sub: 'u1' }), context)).toEqual({ statusCode: 200 })
+
+    expect(onDecision.mock.calls[0]![0]).toStrictEqual({
+      outcome: 'deny',
+      reason: 'no_gateway_context',
+      event: {},
+      can,
+    })
+
+    expect(onDecision.mock.calls[1]![0]).toMatchObject({ outcome: 'allow' })
+    expect(onDecision.mock.calls[1]![0]).not.toHaveProperty('can')
+  })
+
+  it.each([
+    ['the base rule', 'blocked', ['billing'], true, 'rule'],
+    ['the route rule', 'u1', ['billing'], false, 'rule'],
+    ['the permission', 'u1', ['operator'], true, 'permission'],
+    ['the route rule before the permission', 'u1', ['operator'], false, 'rule'],
+  ])('adds to authorize: refused by %s', async (_name, sub, roles, routeRule, reason) => {
+    const { guard, run, onDecision } = setupAccess()
+
+    const authorize = () => {
+      return routeRule
+    }
+
+    const handler = guard({ authorize, can: { billing: ['read'] } }, run)
+
+    expect(await handler(gatewayEvent({ sub, roles }), context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+    expect(onDecision.mock.calls[0]![0]).toMatchObject({ outcome: 'deny', reason })
+  })
+
+  it('refuses everybody on an empty or a lost `can`', async () => {
+    const { guard, run } = setupAccess()
+    const event = gatewayEvent({ sub: 'u1', roles: ['billing'] })
+
+    expect(await guard({ can: {} }, run)(event, context)).toEqual({ statusCode: 403 })
+    // @ts-expect-error untyped code can still pass it
+    expect(await guard({ can: undefined }, run)(event, context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('checks a `can` that the rules object inherits', async () => {
+    const { guard, run } = setupAccess()
+    const rules = Object.create({ can: { billing: ['read'] } }) as { can: { billing: ['read'] } }
+
+    expect(await guard(rules, run)(gatewayEvent({ sub: 'u1', roles: ['operator'] }), context)).toEqual({
+      statusCode: 403,
+    })
+  })
+
+  it('lets a real schedule past it, and not the same event over HTTP', async () => {
+    const { guard, run } = setupAccess()
+    const handler = guard({ allowSchedule: true, can: { billing: ['read'] } }, run)
+
+    expect(await handler(SCHEDULE, context)).toEqual({ statusCode: 200 })
+    expect(await handler({ ...SCHEDULE, requestContext: {} }, context)).toEqual({ statusCode: 403 })
+    expect(run).toHaveBeenCalledExactlyOnceWith(SCHEDULE, { session: null, context })
+  })
+
+  it('refuses on a guard without a table, and does not compile there', async () => {
+    const { run } = setupAccess()
+    const guard = createGuard({ source: fromGateway(), onDenied })
+
+    // @ts-expect-error `can` needs `access`
+    const handler = guard({ can: { billing: ['read'] } }, run)
+
+    expect(await handler(gatewayEvent({ sub: 'u1', roles: ['billing'] }), context)).toEqual({ statusCode: 403 })
+  })
+
+  it('takes inferred types or all of them, and refuses a table with only some', () => {
+    const { guard, run } = setupAccess()
+    const access = { permissions: createPermissions(TABLE), rolesOf }
+    const source = fromGateway()
+
+    interface Denied {
+      statusCode: number
+    }
+
+    const explicit = createGuard<GatewaySession, Denied, PermissionRequest<typeof TABLE>>({ source, access, onDenied })
+
+    explicit({ can: { billing: ['write'] } }, run)
+    expectTypeOf(guard).toExtend<typeof explicit>()
+
+    // @ts-expect-error the request type is missing
+    createGuard<GatewaySession, Denied>({ source, access, onDenied })
+    createGuard<GatewaySession, Denied>({ source, onDenied })
+
+    // @ts-expect-error a table needs to know where the roles are
+    createGuard({ source, access: { permissions: createPermissions(TABLE) }, onDenied })
+
+    // @ts-expect-error a typo in the resource
+    guard({ can: { biling: ['read'] } }, run)
+    // @ts-expect-error a typo in the action
+    guard({ can: { billing: ['raed'] } }, run)
+    // @ts-expect-error an empty list asks for nothing
+    guard({ can: { billing: [] } }, run)
   })
 })
