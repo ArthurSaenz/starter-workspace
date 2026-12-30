@@ -105,7 +105,7 @@ interface Variable {
 
 interface Dashboard {
   templating: { list: Variable[] }
-  panels: { targets?: { rawSQL?: string }[]; transformations?: { id: string }[] }[]
+  panels: { title: string; targets?: { rawSQL?: string }[]; transformations?: { id: string }[] }[]
 }
 
 describe('templates', () => {
@@ -170,6 +170,23 @@ describe('templates', () => {
         query: ['$', '{application.endpoints}'].join(''),
       }),
     )
+  })
+
+  it('92-endpoints.json counts CORS preflight requests in one panel only', () => {
+    const { panels } = JSON.parse(readFileSync(join(dir, '92-endpoints.json'), 'utf8')) as Dashboard
+
+    const withPreflight = panels
+      .filter(({ targets = [] }) => {
+        return targets.some(({ rawSQL }) => {
+          return rawSQL !== undefined && !rawSQL.includes("cs_method <> 'OPTIONS'")
+        })
+      })
+      .map(({ title }) => {
+        return title
+      })
+
+    // The function never sees a preflight, so counting it makes the edge and Lambda numbers disagree.
+    expect(withPreflight).toEqual(['Methods and status codes'])
   })
 
   it('92-endpoints.json copies the values before it filters percentiles', () => {
