@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { buildScreenViewEvent, extractCampaignDetails } from '../screen-view'
+import { buildScreenViewEvent, createScreenViewTracker, extractCampaignDetails } from '../screen-view'
 
 const BASE = 'https://www.example.com/hotels'
 
@@ -50,6 +50,14 @@ describe('buildScreenViewEvent', () => {
     expect(buildScreenViewEvent({ title: 'x', url }).params.screen_class).toBe(screenClass)
   })
 
+  it.each([
+    ['/hotels?utm_source=Firebase&utm_id=1', '/hotels'],
+    ['/hotels?fld%5B0%5D=a+b&utm_source=x&to=%D7%90', '/hotels?fld%5B0%5D=a+b&to=%D7%90'],
+    ['/hotels?my_utm_source=1', '/hotels?my_utm_source=1'],
+  ])('drops utm_* from %s and keeps every other parameter as it was', (url, screenClass) => {
+    expect(buildScreenViewEvent({ title: 'x', url }).params.screen_class).toBe(screenClass)
+  })
+
   it('adds the campaign of the link that opened the screen', () => {
     const campaign = extractCampaignDetails(`${BASE}?utm_source=pushwoosh&utm_id=as434fds`)
 
@@ -66,5 +74,90 @@ describe('buildScreenViewEvent', () => {
       screen_name: 'Hotels',
       screen_class: '/hotels',
     })
+  })
+})
+
+describe('createScreenViewTracker', () => {
+  const LINK = `${BASE}?utm_source=Firebase&utm_id=1`
+  const HOTELS = { title: 'Hotels', url: '/hotels' }
+  const HOME = { title: 'Home', url: '/' }
+
+  const setup = () => {
+    const logEvent = vi.fn()
+
+    const getSources = () => {
+      return logEvent.mock.calls.map(([event]) => {
+        return [event.params.screen_class, event.params.source]
+      })
+    }
+
+    return { tracker: createScreenViewTracker({ logEvent }), getSources }
+  }
+
+  it('gives the campaign to the next screen only', () => {
+    const { tracker, getSources } = setup()
+
+    tracker.expectCampaign(LINK)
+    tracker.trackScreen(HOTELS)
+    tracker.trackScreen(HOME)
+
+    expect(getSources()).toEqual([
+      ['/hotels', 'Firebase'],
+      ['/', undefined],
+    ])
+  })
+
+  it('drops an unused campaign when a link without one follows', () => {
+    const { tracker, getSources } = setup()
+
+    tracker.expectCampaign(LINK)
+    tracker.expectCampaign(BASE)
+    tracker.trackScreen(HOTELS)
+
+    expect(getSources()).toEqual([['/hotels', undefined]])
+  })
+
+  it('cancels its own campaign, not the one of a later link', () => {
+    const { tracker, getSources } = setup()
+
+    const cancelFirst = tracker.expectCampaign(LINK)
+
+    tracker.expectCampaign(`${BASE}?utm_source=second`)
+    cancelFirst()
+    tracker.trackScreen(HOTELS)
+
+    const cancelThird = tracker.expectCampaign(LINK)
+
+    cancelThird()
+    tracker.trackScreen(HOME)
+
+    expect(getSources()).toEqual([
+      ['/hotels', 'second'],
+      ['/', undefined],
+    ])
+  })
+
+  it('repeats the last screen for a link that points at it, once', () => {
+    const { tracker, getSources } = setup()
+
+    tracker.trackScreen(HOTELS)
+    tracker.expectCampaign(LINK)
+    tracker.repeatLastScreen()
+    tracker.repeatLastScreen()
+
+    expect(getSources()).toEqual([
+      ['/hotels', undefined],
+      ['/hotels', 'Firebase'],
+    ])
+  })
+
+  it('keeps the campaign for the first screen when nothing was tracked yet', () => {
+    const { tracker, getSources } = setup()
+
+    tracker.expectCampaign(LINK)
+    tracker.repeatLastScreen()
+    tracker.trackScreen(HOTELS)
+
+    expect(getSources()).toEqual([['/hotels', 'Firebase']])
   })
 })

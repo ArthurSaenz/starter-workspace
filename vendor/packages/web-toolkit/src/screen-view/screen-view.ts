@@ -60,7 +60,18 @@ export const extractCampaignDetails = (url: string): CampaignDetails | null => {
 const toRelativeUrl = (url: string): string => {
   const parsed = parseUrl(url, 'https://localhost')
 
-  return parsed ? parsed.pathname + parsed.search : url
+  if (!parsed) return url
+
+  // Split by hand: `URLSearchParams` would re-encode the parameters that stay.
+  const query = parsed.search
+    .slice(1)
+    .split('&')
+    .filter((pair) => {
+      return pair && !pair.startsWith('utm_')
+    })
+    .join('&')
+
+  return query ? `${parsed.pathname}?${query}` : parsed.pathname
 }
 
 /**
@@ -68,7 +79,7 @@ const toRelativeUrl = (url: string): string => {
  *
  * @param args - The screen to report.
  * @param args.title - The page title, identical to the website's `page_title`.
- * @param args.url - The page URL; only its path and query are sent, never the WebView origin.
+ * @param args.url - The page URL; only its path and query are sent, without the WebView origin and `utm_*`.
  * @param args.campaign - Pass it only for the screen a deep link or push opened, not for later screens.
  * @returns The event to hand to the Firebase plugin's `logEvent`.
  * @see https://firebase.google.com/docs/analytics/screenviews
@@ -81,3 +92,51 @@ export const buildScreenViewEvent = (args: BuildScreenViewEventArgs): ScreenView
     params: { ...campaign, screen_name: title, screen_class: toRelativeUrl(url) },
   }
 }
+
+type Screen = Pick<BuildScreenViewEventArgs, 'title' | 'url'>
+
+interface CreateScreenViewTrackerArgs {
+  logEvent: (event: ScreenViewEvent) => void
+}
+
+/**
+ * Sends `screen_view` events and gives the campaign of a deep link or push to the one screen that link opened.
+ *
+ * @param args - The tracker's dependencies.
+ * @param args.logEvent - Hands the event to the Firebase plugin.
+ */
+export const createScreenViewTracker = (args: CreateScreenViewTrackerArgs) => {
+  const { logEvent } = args
+
+  let lastScreen: Screen | null = null
+  let pendingCampaign: CampaignDetails | null = null
+
+  const trackScreen = (screen: Screen) => {
+    const campaign = pendingCampaign
+
+    lastScreen = screen
+    pendingCampaign = null
+
+    logEvent(buildScreenViewEvent({ ...screen, campaign }))
+  }
+
+  /** Call right before navigating to the link. The returned function drops the campaign if the user goes elsewhere. */
+  const expectCampaign = (linkUrl: string) => {
+    const campaign = extractCampaignDetails(linkUrl)
+
+    pendingCampaign = campaign
+
+    return () => {
+      if (pendingCampaign === campaign) pendingCampaign = null
+    }
+  }
+
+  /** For a link to the screen already open: no navigation follows, so nothing else would report the campaign. */
+  const repeatLastScreen = () => {
+    if (pendingCampaign && lastScreen) trackScreen(lastScreen)
+  }
+
+  return { trackScreen, expectCampaign, repeatLastScreen }
+}
+
+export type ScreenViewTracker = ReturnType<typeof createScreenViewTracker>

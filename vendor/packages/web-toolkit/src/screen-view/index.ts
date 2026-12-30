@@ -1,2 +1,2 @@
-export { buildScreenViewEvent, extractCampaignDetails } from './screen-view'
-export type { CampaignDetails, ScreenViewEvent } from './screen-view'
+export { buildScreenViewEvent, createScreenViewTracker, extractCampaignDetails } from './screen-view'
+export type { CampaignDetails, ScreenViewEvent, ScreenViewTracker } from './screen-view'
