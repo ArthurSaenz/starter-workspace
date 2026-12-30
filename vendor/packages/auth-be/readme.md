@@ -374,6 +374,38 @@ const canPay = permissions.check(user?.roles, { billing: ['write'] })
 - Let the types of `createAuth` and `createGuard` be inferred, or pass all of them. With only some, the table is
   refused with "not assignable to type 'undefined'" or "'never'".
 
+### Fresh access
+
+A token is as old as its `accessTtlSec` allows, 15 minutes by default. For most routes that is fine: they need no
+read of the store. A route that moves money, shows personal data or manages access should not wait that long.
+Mark it `fresh`, and the guard asks the store again before the handler runs.
+
+```ts
+const staffGuard = createGuard({
+  source: fromGateway(),
+  access: { permissions, rolesOf: ({ roles }) => roles },
+  // `null`: this person has no access any more.
+  loadFresh: async (session) => {
+    const row = await staff.find(session.sub)
+
+    // Only what the token holds too: the gateway may have cut its roles down.
+    return row && { ...session, roles: session.roles.filter((role) => row.roles.includes(role)) }
+  },
+  onDenied,
+})
+
+export const pay = staffGuard({ can: { billing: ['write'] }, fresh: true }, async (event, { session }) => …)
+```
+
+- The rules run twice, on the token and on the loaded session, and both must pass. So `fresh` takes access away at
+  once, and a new role still needs a new token. The handler gets the loaded session, so `loadFresh` must not put
+  into it what the token lacks.
+- `null` is a 403 with the reason `revoked`. A store that is down throws, and the handler does not run.
+- `fresh` on a guard without `loadFresh` refuses everybody, with the reason `no_fresh_source`.
+- `createAuth` and `fromEngine` load the user on every request, so they need no `fresh`. `auth.protect` accepts it;
+  a guard over `fromEngine` needs a `loadFresh` for it.
+- A schedule let in with `allowSchedule` has no caller to load.
+
 ### Add the gateway layer
 
 Use it when several services share one REST API and one session, or when much anonymous traffic hits

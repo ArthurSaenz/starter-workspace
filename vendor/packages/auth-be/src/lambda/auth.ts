@@ -281,6 +281,10 @@ export const createAuth = <TUser extends AuthUser, TMe = DefaultMe, TRequest = n
       },
       // TypeScript cannot resolve `WithTable` for a type parameter.
       access: access as GuardOptions<EngineSession<TUser>, LambdaResult, TRequest>['access'],
+      // The source has just loaded the user.
+      loadFresh: async (session) => {
+        return session
+      },
       onDenied: errorResponse,
       onDecision: config.onDecision,
     }),

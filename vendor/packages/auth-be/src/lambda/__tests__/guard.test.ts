@@ -386,3 +386,125 @@ describe('can', () => {
     guard({ can: { billing: [] } }, run)
   })
 })
+
+describe('fresh', () => {
+  const setupFresh = (load?: (session: GatewaySession) => Promise<GatewaySession | null>) => {
+    const loadFresh = load && vi.fn(load)
+    const onDecision = vi.fn()
+
+    const run = vi.fn(async (_event: GuardEvent, request: { session: GatewaySession | null }) => {
+      return { statusCode: 200, roles: request.session?.roles }
+    })
+
+    const guard = createGuard({
+      source: fromGateway(),
+      access: { permissions: createPermissions(TABLE), rolesOf },
+      loadFresh,
+      onDenied,
+      onDecision,
+    })
+
+    return { guard, run, loadFresh, onDecision }
+  }
+
+  const can = { billing: ['write'] } as const
+  const event = gatewayEvent({ sub: 'u1', roles: ['operator', 'billing'] })
+  const tokenSession = { sub: 'u1', roles: ['operator', 'billing'] }
+
+  it('hands the handler the session it has just loaded', async () => {
+    const { guard, run, loadFresh, onDecision } = setupFresh(async (session) => {
+      return { ...session, roles: ['billing'] }
+    })
+
+    expect(await guard({ can, fresh: true }, run)(event, context)).toEqual({ statusCode: 200, roles: ['billing'] })
+    expect(loadFresh).toHaveBeenCalledExactlyOnceWith(tokenSession, event)
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({
+      outcome: 'allow',
+      session: { sub: 'u1', roles: ['billing'] },
+      event,
+      can,
+    })
+  })
+
+  it.each([
+    ['the person is gone', null, 'revoked', tokenSession],
+    ['the role is gone', { sub: 'u1', roles: ['operator'] }, 'permission', { sub: 'u1', roles: ['operator'] }],
+  ])('refuses at once when %s, whatever the token says', async (_name, loaded, reason, session) => {
+    const { guard, run, onDecision } = setupFresh(async () => {
+      return loaded
+    })
+
+    expect(await guard({ can, fresh: true }, run)(event, context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({ outcome: 'deny', reason, session, event, can })
+  })
+
+  it.each(['base', 'route'])('asks the %s `authorize` about the loaded session too', async (place) => {
+    const loaded = { sub: 'u1', roles: ['operator'] }
+    const onDecision = vi.fn()
+    const run = vi.fn()
+
+    const guard = createGuard({
+      source: fromGateway(),
+      ...(place === 'base' && { authorize: hasBilling }),
+      loadFresh: async () => {
+        return loaded
+      },
+      onDenied,
+      onDecision,
+    })
+
+    const handler = guard({ fresh: true, ...(place === 'route' && { authorize: hasBilling }) }, run)
+
+    expect(await handler(event, context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({ outcome: 'deny', reason: 'rule', session: loaded, event })
+  })
+
+  it('never widens a session: what the token does not allow is refused before the store is asked', async () => {
+    const { guard, run, loadFresh } = setupFresh(async () => {
+      return { sub: 'u1', roles: ['billing'] }
+    })
+
+    const restricted = gatewayEvent({ sub: 'u1', roles: ['read-only'] })
+
+    expect(await guard({ can, fresh: true }, run)(restricted, context)).toEqual({ statusCode: 403 })
+    expect(loadFresh).not.toHaveBeenCalled()
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('fails the request when the store is down', async () => {
+    const down = new Error('redis is down')
+
+    const { guard, run, onDecision } = setupFresh(async () => {
+      throw down
+    })
+
+    await expect(guard({ can, fresh: true }, run)(event, context)).rejects.toBe(down)
+    expect(run).not.toHaveBeenCalled()
+    expect(onDecision).toHaveBeenCalledExactlyOnceWith({ outcome: 'error', error: down, event })
+  })
+
+  it('refuses everybody when the guard cannot load anyone', async () => {
+    const { guard, run, onDecision } = setupFresh()
+
+    expect(await guard({ fresh: true }, run)(event, context)).toEqual({ statusCode: 403 })
+    expect(run).not.toHaveBeenCalled()
+    expect(onDecision.mock.calls[0]![0]).toMatchObject({ outcome: 'deny', reason: 'no_fresh_source' })
+  })
+
+  it('asks the store only for a route that wants it, and never for a schedule', async () => {
+    const { guard, run, loadFresh } = setupFresh(async (session) => {
+      return session
+    })
+
+    await guard({ can }, run)(event, context)
+    await guard({ can, fresh: false }, run)(event, context)
+    await guard({ can, fresh: true, allowSchedule: true }, run)(SCHEDULE, context)
+
+    expect(run).toHaveBeenCalledTimes(3)
+    expect(loadFresh).not.toHaveBeenCalled()
+  })
+})

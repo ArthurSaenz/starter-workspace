@@ -30,6 +30,14 @@ export interface GuardOptions<TSession, TDenied, TRequest = never> {
   authorize?: (session: TSession) => boolean
   /** The role table behind `can`, and where this session keeps its roles. */
   access?: WithTable<TRequest, GuardAccess<TSession, TRequest>> | undefined
+  /**
+   * Reads the caller again from the host's store, for the routes with `fresh: true`. `null` means the access is
+   * gone. Throw when the store is down: the request then fails and never runs on the old session.
+   *
+   * The handler gets the answer as its session, so keep what the old session lacks out of it: a gateway may have
+   * cut its roles down on purpose.
+   */
+  loadFresh?: ((session: TSession, event: GuardEvent) => Promise<TSession | null>) | undefined
   /** Builds the refusal in the host's own envelope, CORS headers included, or throws the host's error. */
   onDenied: (error: AuthError, event: GuardEvent) => TDenied | Promise<TDenied>
   /** For logs and metrics. `event` still holds the session cookie: never log it whole. */
@@ -40,6 +48,11 @@ export interface GuardRules<TSession, TRequest = never> {
   authorize?: (session: TSession) => boolean
   /** Every listed action of every listed resource. Adds to `authorize` and never replaces it. */
   can?: TRequest
+  /**
+   * Does not take the word of a token that may be minutes old: asks `loadFresh` before the handler runs. For
+   * money, personal data and access management.
+   */
+  fresh?: boolean
   /** Lets an EventBridge invocation through. It has no caller, so the handler's `session` is then nullable. */
   allowSchedule?: boolean
 }
@@ -79,11 +92,11 @@ const checkScheduled = (event: GuardEvent): boolean => {
 export const createGuard = <TSession, TDenied, TRequest = never>(
   options: GuardOptions<TSession, TDenied, TRequest>,
 ): Guard<TSession, TDenied, TRequest> => {
-  const { source, access, onDenied, onDecision } = options
+  const { source, access, loadFresh, onDenied, onDecision } = options
 
-  const readSession = async (event: GuardEvent) => {
+  const reportFailure = async <TValue>(event: GuardEvent, read: () => TValue | Promise<TValue>): Promise<TValue> => {
     try {
-      return await source.read(event)
+      return await read()
     } catch (error) {
       onDecision?.({ outcome: 'error', error, event })
 
@@ -121,7 +134,9 @@ export const createGuard = <TSession, TDenied, TRequest = never>(
         return handler(event, { session: null, context })
       }
 
-      const read = await readSession(event)
+      const read = await reportFailure(event, () => {
+        return source.read(event)
+      })
 
       if ('refusal' in read) {
         onDecision?.({ outcome: 'deny', reason: read.reason, event, ...asked })
@@ -129,14 +144,34 @@ export const createGuard = <TSession, TDenied, TRequest = never>(
         return onDenied(read.refusal, event)
       }
 
-      const { session } = read
-
-      const reason = findRefusal(session)
-
-      if (reason) {
-        onDecision?.({ outcome: 'deny', reason, session, event, ...asked })
+      const deny = (reason: string, refused: TSession) => {
+        onDecision?.({ outcome: 'deny', reason, session: refused, event, ...asked })
 
         return onDenied(new AuthError({ message: 'Forbidden', code: 'FORBIDDEN', status: 403 }), event)
+      }
+
+      const reason = findRefusal(read.session)
+
+      if (reason) return deny(reason, read.session)
+
+      let { session } = read
+
+      if (rules.fresh) {
+        if (!loadFresh) return deny('no_fresh_source', session)
+
+        const loaded = await reportFailure(event, () => {
+          return loadFresh(session, event)
+        })
+
+        if (!loaded) return deny('revoked', session)
+
+        // After the check of the old session and not in place of it: a fresh row may only take access away, so a
+        // session that was restricted on purpose stays restricted.
+        const freshReason = findRefusal(loaded)
+
+        if (freshReason) return deny(freshReason, loaded)
+
+        session = loaded
       }
 
       onDecision?.({ outcome: 'allow', session, event, ...asked })

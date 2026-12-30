@@ -503,6 +503,17 @@ describe('permissions', () => {
     expect(await handler({ headers }, {})).toMatchObject({ statusCode: 403 })
   })
 
+  it('takes `fresh`, which changes nothing here: the user is always loaded', async () => {
+    const { auth, user } = setupPermissions()
+    const { headers } = await signInAs(auth, user)
+
+    const handler = auth.protect({ can: { billing: ['write'] }, fresh: true }, async (_event, { session }) => {
+      return { statusCode: 200, body: session.user.email }
+    })
+
+    expect(await handler({ headers }, {})).toEqual({ statusCode: 200, body: 'ada@example.com' })
+  })
+
   it('shows the UI the roles that `can` checks when the host maps them', async () => {
     const { auth, user, handler } = setupPermissions(() => {
       return ['user']
